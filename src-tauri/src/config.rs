@@ -17,12 +17,25 @@ pub struct Espace {
     pub distant: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Config {
     #[serde(default)]
     pub espaces: Vec<Espace>,
     #[serde(default)]
     pub espace_actif: Option<String>,
+    /// Minutes sans modification avant le commit et l'envoi automatiques.
+    #[serde(default = "inactivite_par_defaut")]
+    pub inactivite_minutes: u32,
+}
+
+fn inactivite_par_defaut() -> u32 {
+    5
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config { espaces: Vec::new(), espace_actif: None, inactivite_minutes: inactivite_par_defaut() }
+    }
 }
 
 impl Config {
@@ -86,9 +99,17 @@ mod tests {
                 distant: None,
             }],
             espace_actif: Some("pro".into()),
+            inactivite_minutes: 10,
         };
         enregistrer(d.path(), &config).unwrap();
         assert_eq!(charger(d.path()).unwrap(), config);
+    }
+
+    #[test]
+    fn une_config_ancienne_recoit_le_delai_par_defaut() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("config.json"), r#"{"espaces":[],"espace_actif":null}"#).unwrap();
+        assert_eq!(charger(d.path()).unwrap().inactivite_minutes, 5);
     }
 
     #[test]

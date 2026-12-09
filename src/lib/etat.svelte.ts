@@ -1,5 +1,4 @@
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import * as api from "./api";
 import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
@@ -27,6 +26,8 @@ export const etat = $state({
   pret: false,
   espaces: [] as api.Espace[],
   espaceActif: null as string | null,
+  /** Minutes sans modification avant la synchronisation automatique. */
+  inactiviteMinutes: 5,
   arbre: [] as api.Noeud[],
   /** Dossiers dépliés, par clé `espace:chemin`. */
   deplies: {} as Record<string, boolean>,
@@ -54,6 +55,16 @@ export const pont = {
   insererBloc: (_bloc: string): void => {},
   remplacer: (_id: number, _texte: string): void => {},
   oublier: (_id: number): void => {},
+  /** Place le curseur au début d'une ligne (numérotée à partir de 1) de l'onglet actif. */
+  allerALigne: (_ligne: number): void => {},
+};
+
+/** Points d'accroche de la synchronisation, branchés par `synchro.svelte.ts`. */
+export const crochets = {
+  /** Un fichier de l'espace a changé, dans Carnet ou ailleurs. */
+  modification: (_espace: string): void => {},
+  /** Entrée de menu que ce module ne traite pas lui-même. */
+  menu: (_identifiant: string): void => {},
 };
 
 /** Élément en cours de glisser-déposer dans l'arborescence. */
@@ -86,6 +97,7 @@ export function ongletActif(): Onglet | undefined {
 
 function appliquerConfig(config: api.Config) {
   etat.espaces = config.espaces;
+  etat.inactiviteMinutes = config.inactivite_minutes;
   const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
   etat.espaceActif = actif?.id ?? null;
   etat.dossierCourant = "";
@@ -113,8 +125,13 @@ export async function changerEspace(id: string) {
   await rafraichirArbre();
 }
 
-export async function ajouterEspace(nom: string, chemin: string): Promise<boolean> {
-  const config = await essayer(() => api.ajouterEspace(nom, chemin));
+export async function ajouterEspace(
+  nom: string,
+  chemin: string,
+  distant: string | null = null,
+  token: string | null = null,
+): Promise<boolean> {
+  const config = await essayer(() => api.ajouterEspace(nom, chemin, distant, token));
   if (!config) return false;
   appliquerConfig(config);
   await rafraichirArbre();
@@ -180,6 +197,7 @@ export function marquerModifie(id: number) {
   const onglet = etat.onglets.find((o) => o.id === id);
   if (!onglet) return;
   onglet.modifie = true;
+  crochets.modification(onglet.espace);
   clearTimeout(minuteries.get(id));
   minuteries.set(id, setTimeout(() => void enregistrer(id), DELAI_SAUVEGARDE));
 }
@@ -232,6 +250,7 @@ export function menuEspaces(x: number, y: number) {
       action: () => void changerEspace(espace.id),
     })),
     { libelle: "Ajouter un espace...", action: () => (etat.dialogueEspace = true), separateur: true },
+    { libelle: "Dépôt distant...", action: () => crochets.menu("depot-distant") },
     { libelle: "Retirer cet espace de Carnet", action: () => void retirerEspaceActif() },
   ]);
 }
@@ -368,6 +387,7 @@ export async function supprimer(noeud: api.Noeud) {
 
 async function surModifications(modifications: api.Modification[]) {
   for (const { espace, chemins } of modifications) {
+    crochets.modification(espace);
     if (espace === etat.espaceActif) void rafraichirArbre();
     for (const onglet of etat.onglets) {
       if (onglet.espace !== espace || onglet.modifie || !chemins.includes(onglet.chemin)) continue;
@@ -406,6 +426,8 @@ function surMenu(identifiant: string) {
     case "fermer-onglet":
       if (etat.actif !== null) void fermerOnglet(etat.actif);
       break;
+    default:
+      crochets.menu(identifiant);
   }
 }
 
@@ -417,7 +439,4 @@ export async function initialiser() {
 
   await listen<api.Modification[]>("fichiers-modifies", (e) => void surModifications(e.payload));
   await listen<string>("menu", (e) => surMenu(e.payload));
-  await getCurrentWindow().onCloseRequested(async () => {
-    await enregistrerTout();
-  });
 }

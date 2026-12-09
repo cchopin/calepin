@@ -2,7 +2,10 @@
   import { onMount } from "svelte";
   import BarreEtat from "./lib/composants/BarreEtat.svelte";
   import BarreLaterale from "./lib/composants/BarreLaterale.svelte";
+  import DialogueConflits from "./lib/composants/DialogueConflits.svelte";
+  import DialogueDistant from "./lib/composants/DialogueDistant.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
+  import DialogueSecrets from "./lib/composants/DialogueSecrets.svelte";
   import DialogueTableau from "./lib/composants/DialogueTableau.svelte";
   import Editeur from "./lib/composants/Editeur.svelte";
   import FilAriane from "./lib/composants/FilAriane.svelte";
@@ -10,8 +13,12 @@
   import MenuContextuel from "./lib/composants/MenuContextuel.svelte";
   import Onglets from "./lib/composants/Onglets.svelte";
   import { creerEspacesParDefaut, etat, initialiser } from "./lib/etat.svelte";
+  import { demarrer, synchro } from "./lib/synchro.svelte";
 
-  onMount(() => void initialiser());
+  onMount(async () => {
+    await initialiser();
+    await demarrer();
+  });
 </script>
 
 {#if etat.pret && etat.espaces.length === 0}
@@ -46,6 +53,18 @@
 {#if etat.menu}<MenuContextuel />{/if}
 {#if etat.dialogueEspace}<DialogueEspace />{/if}
 {#if etat.dialogueTableau}<DialogueTableau />{/if}
+{#if synchro.dialogueDistant}<DialogueDistant />{/if}
+{#if synchro.conflits}<DialogueConflits espace={synchro.conflits} />{/if}
+{#if synchro.secrets}<DialogueSecrets espace={synchro.secrets} />{/if}
+
+{#if synchro.fermeture}
+  <div class="fermeture" role="status">
+    <div>
+      <strong>Enregistrement et envoi des notes...</strong>
+      <span>Carnet se ferme juste après. Quittez de nouveau pour ne pas attendre.</span>
+    </div>
+  </div>
+{/if}
 
 {#if etat.erreur}
   <div class="bandeau-erreur" role="alert">
@@ -110,6 +129,28 @@
     margin: 22px 0 14px;
   }
   .precision {
+    font-size: 12px;
+  }
+  .fermeture {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .fermeture div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 22px;
+    border-radius: 10px;
+    background: var(--fond);
+    border: 1px solid var(--bord);
+    box-shadow: var(--ombre);
+  }
+  .fermeture span {
+    color: var(--texte-discret);
     font-size: 12px;
   }
   .bandeau-erreur {

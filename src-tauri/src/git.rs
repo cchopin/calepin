@@ -1,0 +1,1008 @@
+//! Synchronisation Git d'un espace, par le binaire `git` du système : l'agent SSH, la
+//! configuration de l'utilisateur et, plus tard, les filtres de chiffrement s'appliquent tels quels.
+//!
+//! Lors d'un rebase, Git appelle « ours » la version du dépôt distant et « theirs » le commit
+//! local rejoué. Ce module parle de version distante et de version locale.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::LazyLock;
+
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+
+use crate::erreur::{Erreur, Resultat};
+use crate::fichiers;
+use crate::secrets::{self, Trouvaille};
+
+struct Sortie {
+    ok: bool,
+    stdout: Vec<u8>,
+    stderr: String,
+}
+
+impl Sortie {
+    fn texte(&self) -> String {
+        String::from_utf8_lossy(&self.stdout).trim().to_string()
+    }
+}
+
+fn commande(racine: &Path, args: &[&str]) -> Command {
+    let mut c = Command::new("git");
+    c.current_dir(racine)
+        // Noms de fichiers accentués tels quels, messages en anglais stable pour les reconnaître.
+        .args(["-c", "core.quotepath=false"])
+        .args(args)
+        .env("LC_ALL", "C")
+        // Jamais de question posée dans un terminal invisible : mieux vaut un échec clair.
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        // Les chemins de notes sont pris à la lettre, jamais comme des motifs.
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .stdin(Stdio::null());
+    // Git ne remonte jamais vers un dépôt qui engloberait le dossier de l'espace.
+    if let Some(parent) = racine.canonicalize().ok().as_deref().and_then(Path::parent) {
+        c.env("GIT_CEILING_DIRECTORIES", parent);
+    }
+    if std::env::var_os("GIT_SSH_COMMAND").is_none() {
+        c.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o ConnectTimeout=15");
+    }
+    if cfg!(test) {
+        // Les tests ne dépendent pas de la configuration Git de la machine.
+        c.env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_NOSYSTEM", "1");
+    }
+    c
+}
+
+fn git(racine: &Path, args: &[&str]) -> Resultat<Sortie> {
+    let sortie = commande(racine, args)
+        .output()
+        .map_err(|e| Erreur::message(format!("impossible de lancer git : {e}")))?;
+    Ok(Sortie {
+        ok: sortie.status.success(),
+        stdout: sortie.stdout,
+        stderr: String::from_utf8_lossy(&sortie.stderr).trim().to_string(),
+    })
+}
+
+/// Lance git et renvoie sa sortie, ou une erreur lisible s'il échoue.
+fn git_ok(racine: &Path, args: &[&str]) -> Resultat<String> {
+    let sortie = git(racine, args)?;
+    if sortie.ok {
+        Ok(sortie.texte())
+    } else {
+        Err(Erreur::message(expliquer(&sortie.stderr)))
+    }
+}
+
+/// Traduit les échecs les plus courants ; sinon garde la fin du message de git.
+fn expliquer(stderr: &str) -> String {
+    let bas = stderr.to_lowercase();
+    let connu = [
+        ("permission denied (publickey", "accès refusé par le serveur : la clé SSH n'est pas acceptée ou l'agent SSH est vide"),
+        ("could not resolve host", "serveur du dépôt injoignable (réseau ou nom d'hôte)"),
+        ("could not read username", "authentification requise : ajoutez un token GitHub pour ce dépôt"),
+        ("authentication failed", "authentification refusée : le token GitHub est absent, expiré ou sans droit sur ce dépôt"),
+        ("repository not found", "dépôt distant introuvable, ou accès refusé"),
+        ("connection timed out", "le serveur du dépôt ne répond pas"),
+        ("operation timed out", "le serveur du dépôt ne répond pas"),
+        ("host key verification failed", "clé d'hôte SSH inconnue : connectez-vous une fois au serveur depuis un terminal"),
+        ("non-fast-forward", "le dépôt distant a changé pendant l'envoi : relancez la synchronisation"),
+        ("fetch first", "le dépôt distant a changé pendant l'envoi : relancez la synchronisation"),
+    ];
+    for (motif, message) in connu {
+        if bas.contains(motif) {
+            return message.to_string();
+        }
+    }
+    let lignes: Vec<&str> = stderr.lines().filter(|l| !l.trim().is_empty()).collect();
+    let fin = lignes[lignes.len().saturating_sub(3)..].join(" ");
+    if fin.is_empty() { "git a échoué sans message".to_string() } else { format!("git : {fin}") }
+}
+
+static URL_ADMISE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:https://|ssh://|file://|/|[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+:)[^\s]+$").unwrap());
+
+/// Refuse les adresses qui pourraient être prises pour une option ou un transport exotique.
+pub fn valider_url(url: &str) -> Resultat<&str> {
+    let url = url.trim();
+    if url.starts_with('-') || !URL_ADMISE.is_match(url) {
+        return Err(Erreur::message(
+            "adresse de dépôt non reconnue : attendu https://..., ssh://... ou git@serveur:chemin",
+        ));
+    }
+    Ok(url)
+}
+
+// --- État ---
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+pub struct EtatSynchro {
+    pub depot: bool,
+    pub distant: Option<String>,
+    /// Fichiers modifiés, ajoutés ou supprimés depuis le dernier commit.
+    pub modifications: usize,
+    /// Commits locaux absents du dépôt distant.
+    pub a_envoyer: usize,
+    pub conflit: bool,
+}
+
+pub fn est_depot(racine: &Path) -> bool {
+    racine.join(".git").exists()
+}
+
+fn dossier_git(racine: &Path) -> PathBuf {
+    racine.join(".git")
+}
+
+fn rebase_en_cours(racine: &Path) -> bool {
+    dossier_git(racine).join("rebase-merge").exists() || dossier_git(racine).join("rebase-apply").exists()
+}
+
+fn a_des_commits(racine: &Path) -> Resultat<bool> {
+    Ok(git(racine, &["rev-parse", "--verify", "-q", "HEAD"])?.ok)
+}
+
+fn branche(racine: &Path) -> Resultat<String> {
+    let sortie = git(racine, &["symbolic-ref", "--short", "-q", "HEAD"])?;
+    Ok(if sortie.ok && !sortie.texte().is_empty() { sortie.texte() } else { "main".to_string() })
+}
+
+fn ref_distante(racine: &Path, branche: &str) -> Resultat<bool> {
+    Ok(git(racine, &["rev-parse", "--verify", "-q", &format!("refs/remotes/origin/{branche}")])?.ok)
+}
+
+pub fn distant(racine: &Path) -> Resultat<Option<String>> {
+    let sortie = git(racine, &["remote", "get-url", "origin"])?;
+    Ok((sortie.ok && !sortie.texte().is_empty()).then(|| sortie.texte()))
+}
+
+fn liste_z(sortie: &Sortie) -> Vec<String> {
+    sortie
+        .stdout
+        .split(|o| *o == 0)
+        .filter(|morceau| !morceau.is_empty())
+        .map(|morceau| String::from_utf8_lossy(morceau).into_owned())
+        .collect()
+}
+
+fn fichiers_en_conflit(racine: &Path) -> Resultat<Vec<String>> {
+    Ok(liste_z(&git(racine, &["diff", "--name-only", "--diff-filter=U", "-z"])?))
+}
+
+pub fn etat(racine: &Path) -> Resultat<EtatSynchro> {
+    if !est_depot(racine) {
+        return Ok(EtatSynchro::default());
+    }
+    let distant = distant(racine)?;
+    let modifications = liste_z(&git(racine, &["status", "--porcelain", "-z", "--untracked-files=all"])?).len();
+    let branche = branche(racine)?;
+    let a_envoyer = if distant.is_none() || !a_des_commits(racine)? {
+        0
+    } else {
+        let plage =
+            if ref_distante(racine, &branche)? { format!("origin/{branche}..HEAD") } else { "HEAD".to_string() };
+        git_ok(racine, &["rev-list", "--count", &plage])?.parse().unwrap_or(0)
+    };
+    Ok(EtatSynchro {
+        depot: true,
+        distant,
+        modifications,
+        a_envoyer,
+        conflit: rebase_en_cours(racine) || !fichiers_en_conflit(racine)?.is_empty(),
+    })
+}
+
+// --- Dépôt et dépôt distant ---
+
+/// Les identifiants https sont lus et rangés dans le Trousseau macOS.
+const ASSISTANT: &str = "credential.helper=osxkeychain";
+
+/// Vrai si le dossier, sans être lui-même un dépôt, se trouve dans le dépôt d'un autre projet.
+fn dans_un_autre_depot(racine: &Path) -> bool {
+    !est_depot(racine)
+        && Command::new("git")
+            .current_dir(racine)
+            .args(["rev-parse", "--is-inside-work-tree"])
+            .stdin(Stdio::null())
+            .output()
+            .is_ok_and(|s| s.status.success() && String::from_utf8_lossy(&s.stdout).trim() == "true")
+}
+
+pub fn initialiser(racine: &Path) -> Resultat<()> {
+    if est_depot(racine) {
+        return Ok(());
+    }
+    if dans_un_autre_depot(racine) {
+        return Err(Erreur::message(
+            "ce dossier fait partie du dépôt Git d'un autre projet : Carnet ne le synchronise pas",
+        ));
+    }
+    git_ok(racine, &["init", "-q", "-b", "main"])?;
+    Ok(())
+}
+
+/// Clone `url` dans `destination`, qui doit être absente ou vide.
+pub fn cloner(url: &str, destination: &Path) -> Resultat<()> {
+    let url = valider_url(url)?;
+    let parent = destination.parent().ok_or_else(|| Erreur::message("dossier de destination invalide"))?;
+    std::fs::create_dir_all(parent)?;
+    let cible = destination.to_string_lossy();
+    git_ok(parent, &["-c", ASSISTANT, "clone", "-q", "--", url, &cible])?;
+    Ok(())
+}
+
+pub fn definir_distant(racine: &Path, url: Option<&str>) -> Resultat<()> {
+    initialiser(racine)?;
+    let existe = distant(racine)?.is_some();
+    match url.map(str::trim).filter(|u| !u.is_empty()) {
+        Some(url) => {
+            let url = valider_url(url)?;
+            git_ok(racine, &["remote", if existe { "set-url" } else { "add" }, "origin", url])?;
+        }
+        None if existe => {
+            git_ok(racine, &["remote", "remove", "origin"])?;
+        }
+        None => {}
+    }
+    Ok(())
+}
+
+fn hote_https(url: &str) -> Resultat<&str> {
+    url.strip_prefix("https://")
+        .and_then(|reste| reste.split('/').next())
+        .map(|h| h.rsplit('@').next().unwrap_or(h))
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| Erreur::message("un token ne sert que pour une adresse https://"))
+}
+
+fn identifiants(racine: &Path, assistant: &str, action: &str, entree: &str) -> Resultat<Sortie> {
+    let mut enfant = commande(racine, &["-c", assistant, "credential", action])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| Erreur::message(format!("impossible de lancer git : {e}")))?;
+    enfant.stdin.take().expect("entrée de git").write_all(entree.as_bytes())?;
+    let sortie = enfant.wait_with_output()?;
+    Ok(Sortie {
+        ok: sortie.status.success(),
+        stdout: sortie.stdout,
+        stderr: String::from_utf8_lossy(&sortie.stderr).trim().to_string(),
+    })
+}
+
+/// Confie un token au Trousseau macOS par l'assistant d'identification de git.
+/// Le token passe par l'entrée standard, jamais par la ligne de commande ni par un fichier.
+pub fn enregistrer_token(racine: &Path, url: &str, token: &str) -> Resultat<()> {
+    enregistrer_token_avec(racine, url, token, ASSISTANT)
+}
+
+fn enregistrer_token_avec(racine: &Path, url: &str, token: &str, assistant: &str) -> Resultat<()> {
+    let hote = hote_https(url)?;
+    let token = token.trim();
+    if token.is_empty() || token.contains(char::is_whitespace) {
+        return Err(Erreur::message("token invalide"));
+    }
+    let demande = format!("protocol=https\nhost={hote}\n");
+    let depot = identifiants(
+        racine,
+        assistant,
+        "approve",
+        &format!("{demande}username=x-access-token\npassword={token}\n\n"),
+    )?;
+    if !depot.ok {
+        return Err(Erreur::message(expliquer(&depot.stderr)));
+    }
+    // Relecture : un assistant absent échoue en silence, autant le savoir tout de suite.
+    let relu = identifiants(racine, assistant, "fill", &format!("{demande}\n"))?;
+    let conserve = relu.ok && relu.texte().lines().any(|l| l.strip_prefix("password=") == Some(token));
+    if !conserve {
+        return Err(Erreur::message("le Trousseau n'a pas conservé le token"));
+    }
+    Ok(())
+}
+
+// --- Commit ---
+
+/// Identité de secours quand git n'en connaît aucune, pour que le commit reste possible.
+fn identite(racine: &Path) -> Resultat<Vec<&'static str>> {
+    let connue = git(racine, &["config", "user.name"])?.ok && git(racine, &["config", "user.email"])?.ok;
+    Ok(if connue { vec![] } else { vec!["-c", "user.name=Carnet", "-c", "user.email=carnet@localhost"] })
+}
+
+fn avec_identite<'a>(racine: &Path, args: &[&'a str]) -> Resultat<Vec<&'a str>> {
+    let mut complet: Vec<&str> = identite(racine)?;
+    complet.extend_from_slice(args);
+    Ok(complet)
+}
+
+const TAILLE_MAX_ANALYSE: u64 = 2 * 1024 * 1024;
+
+/// Secrets présents dans les fichiers ajoutés ou modifiés de l'index.
+fn secrets_indexes(racine: &Path) -> Resultat<Vec<Trouvaille>> {
+    let ignores = secrets::charger_ignores(racine);
+    let mut trouvailles = Vec::new();
+    for chemin in liste_z(&git(racine, &["diff", "--cached", "--name-only", "--diff-filter=AM", "-z"])?) {
+        if chemin == secrets::FICHIER_IGNORES {
+            continue;
+        }
+        let fichier = racine.join(&chemin);
+        let lisible = std::fs::metadata(&fichier).map(|m| m.is_file() && m.len() <= TAILLE_MAX_ANALYSE);
+        if !lisible.unwrap_or(false) {
+            continue;
+        }
+        // Les fichiers binaires (images) ne sont pas du texte valide et sont laissés de côté.
+        if let Ok(texte) = std::fs::read_to_string(&fichier) {
+            trouvailles.extend(secrets::analyser(&chemin, &texte, &ignores));
+        }
+    }
+    Ok(trouvailles)
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Commit {
+    Rien,
+    Fait,
+    Bloque(Vec<Trouvaille>),
+}
+
+/// Enregistre toutes les modifications dans un commit, sauf si un secret est détecté.
+pub fn committer(racine: &Path, message: &str) -> Resultat<Commit> {
+    git_ok(racine, &["add", "-A"])?;
+    if git(racine, &["diff", "--cached", "--quiet"])?.ok {
+        return Ok(Commit::Rien);
+    }
+    let trouvailles = secrets_indexes(racine)?;
+    if !trouvailles.is_empty() {
+        // Rien ne reste préparé : le prochain essai repartira des fichiers du disque.
+        if a_des_commits(racine)? {
+            git(racine, &["reset", "-q"])?;
+        } else {
+            git(racine, &["rm", "-r", "-q", "--cached", "."])?;
+        }
+        return Ok(Commit::Bloque(trouvailles));
+    }
+    git_ok(racine, &avec_identite(racine, &["commit", "-q", "-m", message])?)?;
+    Ok(Commit::Fait)
+}
+
+// --- Synchronisation ---
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Issue {
+    /// Rien à faire, ou tout a été envoyé et reçu.
+    AJour,
+    /// Pas de dépôt distant : les modifications sont enregistrées dans le dépôt local.
+    Local,
+    Conflit,
+    Secrets,
+}
+
+#[derive(Serialize, Debug)]
+pub struct Bilan {
+    pub issue: Issue,
+    pub secrets: Vec<Trouvaille>,
+    pub etat: EtatSynchro,
+}
+
+fn bilan(racine: &Path, issue: Issue, secrets: Vec<Trouvaille>) -> Resultat<Bilan> {
+    Ok(Bilan { issue, secrets, etat: etat(racine)? })
+}
+
+fn pousser(racine: &Path) -> Resultat<()> {
+    if distant(racine)?.is_none() || !a_des_commits(racine)? {
+        return Ok(());
+    }
+    let branche = branche(racine)?;
+    git_ok(racine, &["-c", ASSISTANT, "push", "-q", "-u", "origin", &branche])?;
+    Ok(())
+}
+
+/// Rejoue les commits locaux sur `cible`. Renvoie `false` si un conflit arrête le rebase.
+fn rebaser(racine: &Path, cible: &str) -> Resultat<bool> {
+    let rebase = git(racine, &avec_identite(racine, &["rebase", "-q", "--autostash", cible])?)?;
+    if rebase.ok {
+        Ok(true)
+    } else if rebase_en_cours(racine) {
+        Ok(false)
+    } else {
+        Err(Erreur::message(expliquer(&rebase.stderr)))
+    }
+}
+
+/// Remplace les commits locaux non envoyés par un seul, de même contenu.
+fn regrouper(racine: &Path, cible: &str, message: &str) -> Resultat<()> {
+    let base = git(racine, &["merge-base", "HEAD", cible])?;
+    let parent = base.texte();
+    let mut args = vec!["commit-tree", "HEAD^{tree}", "-m", message];
+    if base.ok {
+        args.extend(["-p", &parent]);
+    }
+    let commit = git_ok(racine, &avec_identite(racine, &args)?)?;
+    git_ok(racine, &["reset", "-q", "--soft", &commit])?;
+    Ok(())
+}
+
+/// Pendant un conflit, le disque garde la version de ce Mac, sans marqueurs de conflit :
+/// les notes restent lisibles et modifiables en attendant le choix.
+fn poser_versions_locales(racine: &Path) -> Resultat<()> {
+    for chemin in fichiers_en_conflit(racine)? {
+        let fichier = racine.join(&chemin);
+        match version(racine, ETAGE_LOCAL, &chemin)? {
+            Some(octets) => std::fs::write(fichier, octets)?,
+            None => {
+                let _ = std::fs::remove_file(fichier);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Commit des modifications locales, récupération du dépôt distant (rebase), puis envoi.
+/// `message` est le message du commit automatique.
+pub fn synchroniser(racine: &Path, message: &str) -> Resultat<Bilan> {
+    initialiser(racine)?;
+    if rebase_en_cours(racine) {
+        return bilan(racine, Issue::Conflit, vec![]);
+    }
+    if let Commit::Bloque(trouvailles) = committer(racine, message)? {
+        return bilan(racine, Issue::Secrets, trouvailles);
+    }
+    if distant(racine)?.is_none() {
+        return bilan(racine, Issue::Local, vec![]);
+    }
+
+    git_ok(racine, &["-c", ASSISTANT, "fetch", "-q", "origin"])?;
+    let branche = branche(racine)?;
+    if ref_distante(racine, &branche)? {
+        let cible = format!("origin/{branche}");
+        if !a_des_commits(racine)? {
+            git_ok(racine, &["reset", "-q", "--hard", &cible])?;
+        } else {
+            let locaux: usize = git_ok(racine, &["rev-list", "--count", &format!("{cible}..HEAD")])?.parse().unwrap_or(0);
+            let mut abouti = rebaser(racine, &cible)?;
+            if !abouti && locaux > 1 {
+                // Plusieurs commits en attente : ils sont regroupés pour que le conflit oppose
+                // le dernier état de ce Mac au dépôt distant, en une seule question.
+                git_ok(racine, &["rebase", "--abort"])?;
+                regrouper(racine, &cible, message)?;
+                abouti = rebaser(racine, &cible)?;
+            }
+            if !abouti {
+                poser_versions_locales(racine)?;
+                return bilan(racine, Issue::Conflit, vec![]);
+            }
+        }
+    }
+    pousser(racine)?;
+    bilan(racine, Issue::AJour, vec![])
+}
+
+// --- Conflits ---
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Conflit {
+    pub chemin: String,
+    /// Contenu venu du dépôt distant ; `None` si le fichier y a été supprimé.
+    pub distante: Option<String>,
+    /// Contenu de ce Mac ; `None` si le fichier y a été supprimé.
+    pub locale: Option<String>,
+    /// Fichier non textuel (image) : les deux versions ne peuvent pas être affichées.
+    pub binaire: bool,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Choix {
+    Distante,
+    Locale,
+    /// Garde la version distante sous le nom d'origine et la version locale dans une copie.
+    Deux,
+}
+
+/// Étages de l'index pendant un rebase : 2 = dépôt distant, 3 = commit local rejoué.
+const ETAGE_DISTANT: u8 = 2;
+const ETAGE_LOCAL: u8 = 3;
+
+fn version(racine: &Path, etage: u8, chemin: &str) -> Resultat<Option<Vec<u8>>> {
+    let sortie = git(racine, &["show", &format!(":{etage}:{chemin}")])?;
+    Ok(sortie.ok.then_some(sortie.stdout))
+}
+
+pub fn conflits(racine: &Path) -> Resultat<Vec<Conflit>> {
+    fichiers_en_conflit(racine)?
+        .into_iter()
+        .map(|chemin| {
+            let distante = version(racine, ETAGE_DISTANT, &chemin)?;
+            let locale = std::fs::read(racine.join(&chemin)).ok();
+            let texte = |v: Option<Vec<u8>>| v.map(String::from_utf8);
+            let (d, l) = (texte(distante), texte(locale));
+            let binaire = matches!(d, Some(Err(_))) || matches!(l, Some(Err(_)));
+            Ok(Conflit {
+                chemin,
+                distante: if binaire { None } else { d.and_then(Result::ok) },
+                locale: if binaire { None } else { l.and_then(Result::ok) },
+                binaire,
+            })
+        })
+        .collect()
+}
+
+/// Nom libre pour la copie locale : « note (version locale 2026-12-09 14h30).md ».
+fn chemin_copie(original: &Path, horodatage: &str) -> PathBuf {
+    let base = original.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let extension = original.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let mut n = 1;
+    loop {
+        let suffixe = if n == 1 { String::new() } else { format!(" {n}") };
+        let candidat = original.with_file_name(format!("{base} (version locale {horodatage}{suffixe}){extension}"));
+        if !candidat.exists() {
+            return candidat;
+        }
+        n += 1;
+    }
+}
+
+/// Résout le conflit d'un fichier. La version locale est celle du disque, modifications
+/// faites pendant le conflit comprises. Rien n'est perdu sans que l'utilisateur l'ait choisi.
+pub fn resoudre(racine: &Path, chemin: &str, choix: Choix, horodatage: &str) -> Resultat<()> {
+    let cible = fichiers::resoudre(racine, chemin)?;
+    if !fichiers_en_conflit(racine)?.iter().any(|c| c == chemin) {
+        return Err(Erreur::message(format!("ce fichier n'est pas en conflit : {chemin}")));
+    }
+    let distante = version(racine, ETAGE_DISTANT, chemin)?;
+
+    let prendre_distante = || -> Resultat<()> {
+        match &distante {
+            Some(octets) => {
+                if let Some(parent) = cible.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&cible, octets)?;
+            }
+            None => {
+                let _ = std::fs::remove_file(&cible);
+            }
+        }
+        Ok(())
+    };
+
+    match choix {
+        Choix::Locale => {}
+        Choix::Distante => prendre_distante()?,
+        // Si une seule des deux versions existe, la garder ne perd rien.
+        Choix::Deux if distante.is_some() => {
+            if cible.exists() {
+                let copie = chemin_copie(&cible, horodatage);
+                std::fs::copy(&cible, &copie)?;
+                let relatif = copie.strip_prefix(racine).unwrap_or(&copie).to_string_lossy().into_owned();
+                git_ok(racine, &["add", "--", &relatif])?;
+            }
+            prendre_distante()?;
+        }
+        Choix::Deux => {}
+    }
+    if cible.exists() {
+        git_ok(racine, &["add", "--", chemin])?;
+    } else {
+        git_ok(racine, &["rm", "-q", "--cached", "--ignore-unmatch", "--", chemin])?;
+    }
+    Ok(())
+}
+
+/// Reprend la synchronisation une fois les conflits résolus.
+pub fn continuer(racine: &Path) -> Resultat<Bilan> {
+    for _ in 0..500 {
+        if !fichiers_en_conflit(racine)?.is_empty() {
+            poser_versions_locales(racine)?;
+            return bilan(racine, Issue::Conflit, vec![]);
+        }
+        if !rebase_en_cours(racine) {
+            pousser(racine)?;
+            return bilan(racine, Issue::AJour, vec![]);
+        }
+        // Les notes modifiées pendant le conflit rejoignent le commit en cours.
+        git_ok(racine, &["add", "-A"])?;
+        let trouvailles = secrets_indexes(racine)?;
+        if !trouvailles.is_empty() {
+            return bilan(racine, Issue::Secrets, trouvailles);
+        }
+        let suite = git(racine, &avec_identite(racine, &["-c", "core.editor=true", "rebase", "--continue"])?)?;
+        if suite.ok || !fichiers_en_conflit(racine)?.is_empty() {
+            continue;
+        }
+        // Le commit rejoué n'apporte plus rien (la version distante a été retenue) : on le passe.
+        let saut = git(racine, &avec_identite(racine, &["rebase", "--skip"])?)?;
+        if !saut.ok && fichiers_en_conflit(racine)?.is_empty() && rebase_en_cours(racine) {
+            return Err(Erreur::message(expliquer(&saut.stderr)));
+        }
+    }
+    Err(Erreur::message("la reprise de la synchronisation n'aboutit pas"))
+}
+
+/// Abandonne la récupération en cours : l'espace revient à son état d'avant la synchronisation.
+/// Les notes modifiées pendant le conflit gardent leur dernier contenu.
+pub fn abandonner(racine: &Path) -> Resultat<()> {
+    if !rebase_en_cours(racine) {
+        return Ok(());
+    }
+    let en_conflit = fichiers_en_conflit(racine)?;
+    let mut a_garder = Vec::new();
+    for chemin in liste_z(&git(racine, &["diff", "--name-only", "-z"])?) {
+        let Ok(disque) = std::fs::read(racine.join(&chemin)) else { continue };
+        if en_conflit.contains(&chemin) && version(racine, ETAGE_LOCAL, &chemin)?.as_ref() == Some(&disque) {
+            continue;
+        }
+        a_garder.push((chemin, disque));
+    }
+    git_ok(racine, &["rebase", "--abort"])?;
+    for (chemin, octets) in a_garder {
+        std::fs::write(racine.join(chemin), octets)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    struct Banc {
+        _dossier: tempfile::TempDir,
+        distant: PathBuf,
+        a: PathBuf,
+        b: PathBuf,
+    }
+
+    /// Un dépôt distant nu et deux postes, A et B, qui le clonent.
+    fn banc() -> Banc {
+        let dossier = tempfile::tempdir().unwrap();
+        let distant = dossier.path().join("distant.git");
+        fs::create_dir(&distant).unwrap();
+        git_ok(&distant, &["init", "-q", "--bare", "-b", "main"]).unwrap();
+        let a = dossier.path().join("a");
+        let b = dossier.path().join("b");
+        fs::create_dir(&a).unwrap();
+        definir_distant(&a, Some(distant.to_str().unwrap())).unwrap();
+        fs::write(a.join("note.md"), "ligne 1\nligne 2\nligne 3\n").unwrap();
+        assert_eq!(synchroniser(&a, "notes: initial").unwrap().issue, Issue::AJour);
+        cloner(distant.to_str().unwrap(), &b).unwrap();
+        Banc { _dossier: dossier, distant, a, b }
+    }
+
+    fn lire(dossier: &Path, nom: &str) -> String {
+        fs::read_to_string(dossier.join(nom)).unwrap()
+    }
+
+    fn journal(dossier: &Path) -> Vec<String> {
+        git_ok(dossier, &["log", "--format=%s"]).unwrap().lines().map(String::from).collect()
+    }
+
+    #[test]
+    fn valide_les_adresses_de_depot() {
+        for bonne in ["https://github.com/u/notes.git", "git@github.com:u/notes.git", "ssh://git@hote:22/u/n.git", "/chemin/local.git"] {
+            assert!(valider_url(bonne).is_ok(), "{bonne}");
+        }
+        for mauvaise in ["--upload-pack=touch /tmp/x", "ext::sh -c id", "http://github.com/u/n.git", "notes", "", "https://a b"] {
+            assert!(valider_url(mauvaise).is_err(), "{mauvaise}");
+        }
+    }
+
+    #[test]
+    fn un_dossier_sans_depot_n_a_pas_d_etat() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(etat(d.path()).unwrap(), EtatSynchro::default());
+    }
+
+    #[test]
+    fn sans_distant_les_modifications_sont_committees_localement() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("a.md"), "a").unwrap();
+        let bilan = synchroniser(d.path(), "notes: premier").unwrap();
+        assert_eq!(bilan.issue, Issue::Local);
+        assert_eq!(bilan.etat, EtatSynchro { depot: true, ..Default::default() });
+        assert_eq!(journal(d.path()), ["notes: premier"]);
+        // Sans modification, pas de commit vide.
+        synchroniser(d.path(), "notes: second").unwrap();
+        assert_eq!(journal(d.path()), ["notes: premier"]);
+    }
+
+    #[test]
+    fn suit_les_modifications_et_les_commits_a_envoyer() {
+        let banc = banc();
+        assert_eq!(etat(&banc.a).unwrap().modifications, 0);
+        fs::write(banc.a.join("nouvelle.md"), "x").unwrap();
+        fs::write(banc.a.join("note.md"), "modifiée").unwrap();
+        assert_eq!(etat(&banc.a).unwrap().modifications, 2);
+        assert_eq!(committer(&banc.a, "notes: deux").unwrap(), Commit::Fait);
+        let e = etat(&banc.a).unwrap();
+        assert_eq!((e.modifications, e.a_envoyer), (0, 1));
+        assert_eq!(committer(&banc.a, "notes: rien").unwrap(), Commit::Rien);
+    }
+
+    #[test]
+    fn envoie_et_recoit_entre_deux_postes() {
+        let banc = banc();
+        fs::write(banc.a.join("de-a.md"), "depuis A").unwrap();
+        assert_eq!(synchroniser(&banc.a, "notes: A").unwrap().issue, Issue::AJour);
+        fs::write(banc.b.join("de-b.md"), "depuis B").unwrap();
+        let bilan = synchroniser(&banc.b, "notes: B").unwrap();
+        assert_eq!(bilan.issue, Issue::AJour);
+        assert_eq!(bilan.etat.a_envoyer, 0);
+        assert_eq!(lire(&banc.b, "de-a.md"), "depuis A");
+        synchroniser(&banc.a, "notes: A2").unwrap();
+        assert_eq!(lire(&banc.a, "de-b.md"), "depuis B");
+        // Historique linéaire : le commit de B est rejoué après celui de A.
+        assert_eq!(journal(&banc.a), ["notes: B", "notes: A", "notes: initial"]);
+    }
+
+    #[test]
+    fn fusionne_sans_conflit_des_modifications_eloignees() {
+        let banc = banc();
+        fs::write(banc.a.join("note.md"), "ligne 1 par A\nligne 2\nligne 3\n").unwrap();
+        synchroniser(&banc.a, "notes: A").unwrap();
+        fs::write(banc.b.join("note.md"), "ligne 1\nligne 2\nligne 3 par B\n").unwrap();
+        assert_eq!(synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&banc.b, "note.md"), "ligne 1 par A\nligne 2\nligne 3 par B\n");
+    }
+
+    /// A et B modifient la même ligne ; A envoie d'abord, B se retrouve en conflit.
+    fn banc_en_conflit() -> Banc {
+        let banc = banc();
+        fs::write(banc.a.join("note.md"), "version de A\n").unwrap();
+        synchroniser(&banc.a, "notes: A").unwrap();
+        fs::write(banc.b.join("note.md"), "version de B\n").unwrap();
+        let bilan = synchroniser(&banc.b, "notes: B").unwrap();
+        assert_eq!(bilan.issue, Issue::Conflit);
+        assert!(bilan.etat.conflit);
+        banc
+    }
+
+    #[test]
+    fn un_conflit_presente_les_deux_versions() {
+        let banc = banc_en_conflit();
+        assert_eq!(
+            conflits(&banc.b).unwrap(),
+            [Conflit {
+                chemin: "note.md".into(),
+                distante: Some("version de A\n".into()),
+                locale: Some("version de B\n".into()),
+                binaire: false,
+            }]
+        );
+        // Tant que le conflit n'est pas résolu, rien n'est envoyé ni écrasé.
+        assert_eq!(synchroniser(&banc.b, "notes: encore").unwrap().issue, Issue::Conflit);
+        assert_eq!(git_ok(&banc.distant, &["log", "--format=%s", "-1"]).unwrap(), "notes: A");
+    }
+
+    #[test]
+    fn garder_la_version_locale() {
+        let banc = banc_en_conflit();
+        resoudre(&banc.b, "note.md", Choix::Locale, "x").unwrap();
+        assert_eq!(continuer(&banc.b).unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&banc.b, "note.md"), "version de B\n");
+        synchroniser(&banc.a, "notes: A2").unwrap();
+        assert_eq!(lire(&banc.a, "note.md"), "version de B\n");
+    }
+
+    #[test]
+    fn garder_la_version_distante() {
+        let banc = banc_en_conflit();
+        resoudre(&banc.b, "note.md", Choix::Distante, "x").unwrap();
+        let bilan = continuer(&banc.b).unwrap();
+        assert_eq!(bilan.issue, Issue::AJour);
+        assert_eq!(bilan.etat, EtatSynchro { depot: true, distant: bilan.etat.distant.clone(), ..Default::default() });
+        assert_eq!(lire(&banc.b, "note.md"), "version de A\n");
+    }
+
+    #[test]
+    fn garder_les_deux_versions() {
+        let banc = banc_en_conflit();
+        resoudre(&banc.b, "note.md", Choix::Deux, "2026-12-09 14h30").unwrap();
+        assert_eq!(continuer(&banc.b).unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&banc.b, "note.md"), "version de A\n");
+        assert_eq!(lire(&banc.b, "note (version locale 2026-12-09 14h30).md"), "version de B\n");
+        synchroniser(&banc.a, "notes: A2").unwrap();
+        assert_eq!(lire(&banc.a, "note (version locale 2026-12-09 14h30).md"), "version de B\n");
+    }
+
+    #[test]
+    fn abandonner_revient_a_l_etat_d_avant() {
+        let banc = banc_en_conflit();
+        abandonner(&banc.b).unwrap();
+        let e = etat(&banc.b).unwrap();
+        assert!(!e.conflit);
+        assert_eq!(lire(&banc.b, "note.md"), "version de B\n");
+        assert_eq!(journal(&banc.b)[0], "notes: B");
+    }
+
+    #[test]
+    fn conflit_entre_modification_et_suppression() {
+        let banc = banc();
+        fs::remove_file(banc.a.join("note.md")).unwrap();
+        synchroniser(&banc.a, "notes: suppression").unwrap();
+        fs::write(banc.b.join("note.md"), "toujours utile\n").unwrap();
+        assert_eq!(synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::Conflit);
+        let c = conflits(&banc.b).unwrap();
+        assert_eq!((c[0].distante.as_deref(), c[0].locale.as_deref()), (None, Some("toujours utile\n")));
+        resoudre(&banc.b, "note.md", Choix::Deux, "x").unwrap();
+        assert_eq!(continuer(&banc.b).unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&banc.b, "note.md"), "toujours utile\n");
+    }
+
+    #[test]
+    fn refuse_de_resoudre_un_fichier_hors_conflit_ou_hors_espace() {
+        let banc = banc_en_conflit();
+        assert!(resoudre(&banc.b, "absent.md", Choix::Locale, "x").is_err());
+        assert!(resoudre(&banc.b, "../a/note.md", Choix::Locale, "x").is_err());
+        assert!(resoudre(&banc.b, ".git/config", Choix::Distante, "x").is_err());
+    }
+
+    fn faux_token() -> String {
+        format!("ghp_{}", "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6")
+    }
+
+    #[test]
+    fn un_secret_bloque_le_commit_et_rien_n_est_envoye() {
+        let banc = banc();
+        fs::write(banc.a.join("propre.md"), "rien à signaler").unwrap();
+        fs::write(banc.a.join("fuite.md"), format!("# Accès\n\ntoken : {}\n", faux_token())).unwrap();
+        let bilan = synchroniser(&banc.a, "notes: fuite").unwrap();
+        assert_eq!(bilan.issue, Issue::Secrets);
+        assert_eq!(bilan.secrets.len(), 1);
+        assert_eq!((bilan.secrets[0].chemin.as_str(), bilan.secrets[0].ligne), ("fuite.md", 3));
+        assert_eq!(bilan.secrets[0].regle, "Token GitHub");
+        assert_eq!(journal(&banc.a), ["notes: initial"]);
+        assert_eq!(bilan.etat.modifications, 2);
+        assert!(git_ok(&banc.distant, &["log", "--format=%s"]).unwrap().lines().all(|l| l == "notes: initial"));
+    }
+
+    #[test]
+    fn un_secret_retire_ou_ignore_debloque_le_commit() {
+        let banc = banc();
+        fs::write(banc.a.join("fuite.md"), faux_token()).unwrap();
+        let bilan = synchroniser(&banc.a, "notes: fuite").unwrap();
+        secrets::ignorer(&banc.a, &bilan.secrets[0].empreinte).unwrap();
+        assert_eq!(synchroniser(&banc.a, "notes: accepté").unwrap().issue, Issue::AJour);
+        assert_eq!(journal(&banc.a)[0], "notes: accepté");
+
+        fs::write(banc.a.join("autre.md"), "password=Tr0ub4dor&3").unwrap();
+        assert_eq!(synchroniser(&banc.a, "notes: bis").unwrap().issue, Issue::Secrets);
+        fs::write(banc.a.join("autre.md"), "password=<dans le coffre>").unwrap();
+        assert_eq!(synchroniser(&banc.a, "notes: nettoyé").unwrap().issue, Issue::AJour);
+    }
+
+    #[test]
+    fn un_secret_bloque_aussi_le_tout_premier_commit() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("fuite.md"), faux_token()).unwrap();
+        assert_eq!(synchroniser(d.path(), "notes: premier").unwrap().issue, Issue::Secrets);
+        assert!(!a_des_commits(d.path()).unwrap());
+        assert_eq!(etat(d.path()).unwrap().modifications, 1);
+    }
+
+    #[test]
+    fn rejoint_un_depot_distant_deja_rempli() {
+        let banc = banc();
+        let c = banc.a.parent().unwrap().join("c");
+        fs::create_dir(&c).unwrap();
+        definir_distant(&c, Some(banc.distant.to_str().unwrap())).unwrap();
+        assert_eq!(synchroniser(&c, "notes: C").unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&c, "note.md"), "ligne 1\nligne 2\nligne 3\n");
+    }
+
+    #[test]
+    fn rejoint_un_depot_distant_avec_des_notes_deja_presentes() {
+        let banc = banc();
+        let c = banc.a.parent().unwrap().join("c");
+        fs::create_dir(&c).unwrap();
+        fs::write(c.join("ancienne.md"), "déjà là").unwrap();
+        assert_eq!(synchroniser(&c, "notes: avant").unwrap().issue, Issue::Local);
+        definir_distant(&c, Some(banc.distant.to_str().unwrap())).unwrap();
+        assert_eq!(synchroniser(&c, "notes: C").unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&c, "note.md"), "ligne 1\nligne 2\nligne 3\n");
+        synchroniser(&banc.a, "notes: A").unwrap();
+        assert_eq!(lire(&banc.a, "ancienne.md"), "déjà là");
+    }
+
+    #[test]
+    fn pendant_un_conflit_le_disque_garde_la_version_locale() {
+        let banc = banc_en_conflit();
+        assert_eq!(lire(&banc.b, "note.md"), "version de B\n");
+    }
+
+    #[test]
+    fn les_modifications_faites_pendant_un_conflit_sont_gardees() {
+        let banc = banc_en_conflit();
+        fs::write(banc.b.join("note.md"), "version de B, retouchée\n").unwrap();
+        fs::write(banc.b.join("nouvelle.md"), "écrite pendant le conflit").unwrap();
+        assert_eq!(conflits(&banc.b).unwrap()[0].locale.as_deref(), Some("version de B, retouchée\n"));
+        resoudre(&banc.b, "note.md", Choix::Locale, "x").unwrap();
+        assert_eq!(continuer(&banc.b).unwrap().issue, Issue::AJour);
+        synchroniser(&banc.a, "notes: A2").unwrap();
+        assert_eq!(lire(&banc.a, "note.md"), "version de B, retouchée\n");
+        assert_eq!(lire(&banc.a, "nouvelle.md"), "écrite pendant le conflit");
+    }
+
+    #[test]
+    fn abandonner_garde_les_modifications_faites_pendant_le_conflit() {
+        let banc = banc_en_conflit();
+        fs::write(banc.b.join("note.md"), "retouchée\n").unwrap();
+        abandonner(&banc.b).unwrap();
+        assert_eq!(lire(&banc.b, "note.md"), "retouchée\n");
+        assert!(!etat(&banc.b).unwrap().conflit);
+    }
+
+    #[test]
+    fn plusieurs_commits_en_attente_ne_posent_qu_une_question() {
+        let banc = banc();
+        fs::write(banc.a.join("note.md"), "version de A\n").unwrap();
+        synchroniser(&banc.a, "notes: A").unwrap();
+        for n in 1..=3 {
+            fs::write(banc.b.join("note.md"), format!("version {n} de B\n")).unwrap();
+            fs::write(banc.b.join(format!("b{n}.md")), "x").unwrap();
+            assert_eq!(committer(&banc.b, &format!("notes: B{n}")).unwrap(), Commit::Fait);
+        }
+        assert_eq!(synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::Conflit);
+        assert_eq!(lire(&banc.b, "note.md"), "version 3 de B\n");
+        resoudre(&banc.b, "note.md", Choix::Distante, "x").unwrap();
+        assert_eq!(continuer(&banc.b).unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&banc.b, "note.md"), "version de A\n");
+        assert!(banc.b.join("b3.md").exists());
+        assert_eq!(journal(&banc.b), ["notes: B", "notes: A", "notes: initial"]);
+    }
+
+    #[test]
+    fn une_note_modifiee_pendant_la_synchronisation_ne_la_bloque_pas() {
+        let banc = banc();
+        fs::write(banc.a.join("de-a.md"), "A").unwrap();
+        synchroniser(&banc.a, "notes: A").unwrap();
+        fs::write(banc.b.join("de-b.md"), "B").unwrap();
+        committer(&banc.b, "notes: B").unwrap();
+        // Frappe enregistrée entre le commit et la récupération.
+        fs::write(banc.b.join("note.md"), "en cours de frappe\n").unwrap();
+        git_ok(&banc.b, &["fetch", "-q", "origin"]).unwrap();
+        assert!(rebaser(&banc.b, "origin/main").unwrap());
+        assert_eq!(lire(&banc.b, "note.md"), "en cours de frappe\n");
+        assert_eq!(lire(&banc.b, "de-a.md"), "A");
+    }
+
+    #[test]
+    fn ne_touche_pas_au_depot_d_un_autre_projet() {
+        let d = tempfile::tempdir().unwrap();
+        // Dépôt englobant créé sans passer par `commande`, comme le ferait un autre outil.
+        assert!(Command::new("git").current_dir(d.path()).args(["init", "-q"]).status().unwrap().success());
+        let dedans = d.path().join("docs");
+        fs::create_dir(&dedans).unwrap();
+        fs::write(dedans.join("a.md"), "a").unwrap();
+        assert!(synchroniser(&dedans, "notes: x").is_err());
+        assert_eq!(etat(&dedans).unwrap(), EtatSynchro::default());
+        assert!(!dedans.join(".git").exists());
+        assert!(git(&dedans, &["status"]).is_ok_and(|s| !s.ok));
+    }
+
+    #[test]
+    fn range_le_token_par_l_assistant_et_le_relit() {
+        let d = tempfile::tempdir().unwrap();
+        let coffre = d.path().join("coffre");
+        let assistant = format!("credential.helper=store --file={}", coffre.display());
+        let token = faux_token();
+        enregistrer_token_avec(d.path(), "https://github.com/u/notes.git", &token, &assistant).unwrap();
+        assert!(fs::read_to_string(&coffre).unwrap().contains("@github.com"));
+        // Un assistant qui ne garde rien est signalé.
+        let muet = "credential.helper=cache --timeout=0 --socket=/dev/null/absent";
+        assert!(enregistrer_token_avec(d.path(), "https://github.com/u/notes.git", &token, muet).is_err());
+        assert!(enregistrer_token_avec(d.path(), "git@github.com:u/notes.git", &token, &assistant).is_err());
+        assert!(enregistrer_token_avec(d.path(), "https://github.com/u/notes.git", "a b", &assistant).is_err());
+    }
+
+    #[test]
+    fn explique_les_echecs_courants() {
+        assert!(expliquer("git@github.com: Permission denied (publickey).").contains("clé SSH"));
+        assert!(expliquer("fatal: could not read Username for 'https://github.com'").contains("token"));
+        assert_eq!(expliquer("ligne a\n\nfatal: autre chose"), "git : ligne a fatal: autre chose");
+    }
+}

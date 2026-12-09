@@ -10,7 +10,41 @@ export interface Espace {
 export interface Config {
   espaces: Espace[];
   espace_actif: string | null;
+  inactivite_minutes: number;
 }
+
+export interface EtatSynchro {
+  depot: boolean;
+  distant: string | null;
+  modifications: number;
+  a_envoyer: number;
+  conflit: boolean;
+}
+
+/** Secret détecté dans un fichier ; la valeur elle-même n'est jamais transmise. */
+export interface Trouvaille {
+  chemin: string;
+  ligne: number;
+  regle: string;
+  extrait: string;
+  empreinte: string;
+}
+
+export interface Bilan {
+  issue: "a-jour" | "local" | "conflit" | "secrets";
+  secrets: Trouvaille[];
+  etat: EtatSynchro;
+}
+
+export interface Conflit {
+  chemin: string;
+  /** `null` : fichier supprimé de ce côté (ou non textuel si `binaire`). */
+  distante: string | null;
+  locale: string | null;
+  binaire: boolean;
+}
+
+export type Choix = "locale" | "distante" | "deux";
 
 export interface Noeud {
   nom: string;
@@ -25,7 +59,21 @@ export interface Modification {
 }
 
 export const lireConfig = () => invoke<Config>("lire_config");
-export const ajouterEspace = (nom: string, chemin: string) => invoke<Config>("ajouter_espace", { nom, chemin });
+export const ajouterEspace = (nom: string, chemin: string, distant: string | null, token: string | null) =>
+  invoke<Config>("ajouter_espace", { nom, chemin, distant, token });
+
+export const etatSynchro = (espace: string) => invoke<EtatSynchro>("etat_synchro", { espace });
+export const synchroniser = (espace: string) => invoke<Bilan>("synchroniser", { espace });
+export const listerConflits = (espace: string) => invoke<Conflit[]>("lister_conflits", { espace });
+export const resoudreConflit = (espace: string, chemin: string, choix: Choix) =>
+  invoke<void>("resoudre_conflit", { espace, chemin, choix });
+export const continuerSynchro = (espace: string) => invoke<Bilan>("continuer_synchro", { espace });
+export const abandonnerSynchro = (espace: string) => invoke<EtatSynchro>("abandonner_synchro", { espace });
+export const ignorerSecret = (espace: string, empreinte: string) =>
+  invoke<void>("ignorer_secret", { espace, empreinte });
+export const definirDistant = (espace: string, url: string | null, token: string | null) =>
+  invoke<Config>("definir_distant", { espace, url, token });
+export const quitter = () => invoke<void>("quitter");
 export const creerEspacesParDefaut = () => invoke<Config>("creer_espaces_par_defaut");
 export const retirerEspace = (id: string) => invoke<Config>("retirer_espace", { id });
 export const definirEspaceActif = (id: string) => invoke<void>("definir_espace_actif", { id });

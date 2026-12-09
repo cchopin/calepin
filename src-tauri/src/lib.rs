@@ -3,7 +3,9 @@ pub mod config;
 pub mod erreur;
 pub mod espaces;
 pub mod fichiers;
+pub mod git;
 mod menu;
+pub mod secrets;
 pub mod surveillance;
 
 use std::sync::Mutex;
@@ -19,7 +21,7 @@ pub fn run() {
         .setup(|app| {
             let dossier_config = config::dossier_config()?;
             let config = config::charger(&dossier_config)?;
-            app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None) });
+            app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None), verrous: Mutex::default() });
             app.state::<Etat>().appliquer_espaces(app.handle());
 
             app.set_menu(menu::construire(app.handle())?)?;
@@ -42,6 +44,15 @@ pub fn run() {
             commandes::supprimer,
             commandes::enregistrer_image,
             commandes::exporter_fichier,
+            commandes::etat_synchro,
+            commandes::synchroniser,
+            commandes::lister_conflits,
+            commandes::resoudre_conflit,
+            commandes::continuer_synchro,
+            commandes::abandonner_synchro,
+            commandes::ignorer_secret,
+            commandes::definir_distant,
+            commandes::quitter,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Carnet");

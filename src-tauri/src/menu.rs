@@ -14,7 +14,8 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&PredefinedMenuItem::hide_others(app, Some("Masquer les autres"))?)
         .item(&PredefinedMenuItem::show_all(app, Some("Tout afficher"))?)
         .separator()
-        .item(&PredefinedMenuItem::quit(app, Some("Quitter Carnet"))?)
+        // Entrée propre à Carnet : les notes sont enregistrées et synchronisées avant de quitter.
+        .item(&MenuItemBuilder::with_id("quitter", "Quitter Carnet").accelerator("CmdOrCtrl+Q").build(app)?)
         .build()?;
 
     let fichier = SubmenuBuilder::new(app, "Fichier")
@@ -27,6 +28,13 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&MenuItemBuilder::with_id("enregistrer", "Enregistrer").accelerator("CmdOrCtrl+S").build(app)?)
         .item(&MenuItemBuilder::with_id("fermer-onglet", "Fermer l'onglet").accelerator("CmdOrCtrl+W").build(app)?)
+        .separator()
+        .item(
+            &MenuItemBuilder::with_id("synchroniser", "Synchroniser maintenant")
+                .accelerator("CmdOrCtrl+Shift+S")
+                .build(app)?,
+        )
+        .item(&MenuItemBuilder::with_id("depot-distant", "Dépôt distant...").build(app)?)
         .build()?;
 
     let edition = SubmenuBuilder::new(app, "Édition")

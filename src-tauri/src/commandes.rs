@@ -1,7 +1,8 @@
 //! Commandes exposées à l'interface.
 
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request};
@@ -12,17 +13,33 @@ use crate::config::{self, Config};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
 use crate::fichiers::{self, Noeud};
+use crate::git::{self, Bilan, Choix, Conflit, EtatSynchro};
+use crate::secrets;
 use crate::surveillance::{self, Surveillance};
 
 pub struct Etat {
     pub dossier_config: PathBuf,
     pub config: Mutex<Config>,
     pub surveillance: Mutex<Option<Surveillance>>,
+    /// Un verrou par espace : deux opérations Git ne se croisent jamais dans un même dépôt.
+    pub verrous: Mutex<HashMap<String, Arc<Mutex<()>>>>,
 }
 
 impl Etat {
     fn racine(&self, espace: &str) -> Resultat<PathBuf> {
         Ok(self.config.lock().unwrap().espace(espace)?.chemin.clone())
+    }
+
+    fn verrou(&self, espace: &str) -> Arc<Mutex<()>> {
+        self.verrous.lock().unwrap().entry(espace.to_string()).or_default().clone()
+    }
+
+    /// Exécute une opération Git sur un espace, seule dans son dépôt.
+    fn dans_depot<T>(&self, espace: &str, f: impl FnOnce(&Path) -> Resultat<T>) -> Resultat<T> {
+        let racine = self.racine(espace)?;
+        let verrou = self.verrou(espace);
+        let _garde = verrou.lock().unwrap_or_else(|e| e.into_inner());
+        f(&racine)
     }
 
     /// Applique une modification à la configuration et l'enregistre.
@@ -59,12 +76,48 @@ pub fn lire_config(etat: State<'_, Etat>) -> Config {
     etat.config.lock().unwrap().clone()
 }
 
-#[tauri::command]
-pub fn ajouter_espace(app: AppHandle, etat: State<'_, Etat>, nom: String, chemin: String) -> Resultat<Config> {
+fn non_vide(valeur: Option<String>) -> Option<String> {
+    valeur.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+/// Assistant d'ajout d'espace. Avec une adresse de dépôt : clonage si le dossier est absent
+/// ou vide, sinon le dossier existant est relié au dépôt. Sans adresse : dépôt local seul.
+#[tauri::command(async)]
+pub fn ajouter_espace(
+    app: AppHandle,
+    etat: State<'_, Etat>,
+    nom: String,
+    chemin: String,
+    distant: Option<String>,
+    token: Option<String>,
+) -> Resultat<Config> {
     let domicile = config::domicile()?;
+    let dossier = espaces::developper(&chemin, &domicile);
+    let distant = non_vide(distant);
+    {
+        // Les refus simples sont signalés avant tout clonage.
+        espaces::verifier(&etat.config.lock().unwrap(), &nom, &dossier)?;
+    }
+    if let Some(url) = &distant {
+        git::valider_url(url)?;
+        if let Some(token) = non_vide(token) {
+            git::enregistrer_token(&domicile, url, &token)?;
+        }
+        let vide = std::fs::read_dir(&dossier).map(|mut d| d.next().is_none()).unwrap_or(true);
+        if vide {
+            git::cloner(url, &dossier)?;
+        }
+    }
     let config = etat.modifier(|c| {
         let espace = espaces::ajouter(c, &nom, &chemin, &domicile)?;
-        c.espace_actif = Some(espace.id);
+        c.espace_actif = Some(espace.id.clone());
+        if let Some(url) = &distant {
+            git::definir_distant(&dossier, Some(url))?;
+            c.espaces.last_mut().expect("espace ajouté").distant = Some(url.clone());
+        } else if let Err(e) = git::initialiser(&dossier) {
+            // L'espace reste utilisable ; la synchronisation dira pourquoi elle ne se fait pas.
+            eprintln!("dépôt de l'espace {} non créé : {e}", espace.nom);
+        }
         Ok(())
     })?;
     etat.appliquer_espaces(&app);
@@ -188,4 +241,85 @@ pub fn exporter_fichier(app: AppHandle, requete: Request<'_>) -> Resultat<Option
     let chemin = choix.into_path().map_err(|e| Erreur::message(format!("emplacement inutilisable : {e}")))?;
     std::fs::write(&chemin, octets)?;
     Ok(Some(chemin.display().to_string()))
+}
+
+// --- Synchronisation Git ---
+
+fn maintenant(format: &str) -> String {
+    chrono::Local::now().format(format).to_string()
+}
+
+#[tauri::command(async)]
+pub fn etat_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<EtatSynchro> {
+    git::etat(&etat.racine(&espace)?)
+}
+
+/// Commit des modifications, récupération du dépôt distant puis envoi.
+#[tauri::command(async)]
+pub fn synchroniser(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
+    let message = format!("notes: mise à jour du {}", maintenant("%Y-%m-%d %H:%M"));
+    etat.dans_depot(&espace, |racine| git::synchroniser(racine, &message))
+}
+
+#[tauri::command(async)]
+pub fn lister_conflits(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<Conflit>> {
+    etat.dans_depot(&espace, git::conflits)
+}
+
+#[tauri::command(async)]
+pub fn resoudre_conflit(etat: State<'_, Etat>, espace: String, chemin: String, choix: Choix) -> Resultat<()> {
+    let horodatage = maintenant("%Y-%m-%d %Hh%M");
+    etat.dans_depot(&espace, |racine| git::resoudre(racine, &chemin, choix, &horodatage))
+}
+
+#[tauri::command(async)]
+pub fn continuer_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
+    etat.dans_depot(&espace, git::continuer)
+}
+
+#[tauri::command(async)]
+pub fn abandonner_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<EtatSynchro> {
+    etat.dans_depot(&espace, |racine| {
+        git::abandonner(racine)?;
+        git::etat(racine)
+    })
+}
+
+/// Accepte un secret signalé : seule son empreinte est consignée dans l'espace.
+#[tauri::command(async)]
+pub fn ignorer_secret(etat: State<'_, Etat>, espace: String, empreinte: String) -> Resultat<()> {
+    if empreinte.is_empty() || !empreinte.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(Erreur::message("empreinte invalide"));
+    }
+    etat.dans_depot(&espace, |racine| secrets::ignorer(racine, &empreinte))
+}
+
+/// Définit, change ou retire (adresse vide) le dépôt distant d'un espace.
+/// Le token, s'il est fourni, va dans le Trousseau ; il n'est écrit nulle part ailleurs.
+#[tauri::command(async)]
+pub fn definir_distant(
+    etat: State<'_, Etat>,
+    espace: String,
+    url: Option<String>,
+    token: Option<String>,
+) -> Resultat<Config> {
+    let url = non_vide(url);
+    etat.dans_depot(&espace, |racine| {
+        git::definir_distant(racine, url.as_deref())?;
+        if let (Some(url), Some(token)) = (&url, non_vide(token)) {
+            git::enregistrer_token(racine, url, &token)?;
+        }
+        Ok(())
+    })?;
+    etat.modifier(|c| {
+        if let Some(e) = c.espaces.iter_mut().find(|e| e.id == espace) {
+            e.distant = url.clone();
+        }
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn quitter(app: AppHandle) {
+    app.exit(0);
 }

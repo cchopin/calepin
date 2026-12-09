@@ -1,10 +1,15 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
   import { ajouterEspace, etat, signaler } from "../etat.svelte";
+  import { synchroniser } from "../synchro.svelte";
 
   let nom = $state("");
   let cheminSaisi = $state<string | null>(null);
+  let distant = $state("");
+  let token = $state("");
   let enCours = $state(false);
+
+  const https = $derived(distant.trim().startsWith("https://"));
 
   // Tant que le chemin n'a pas été modifié à la main, il suit le nom.
   const chemin = $derived(cheminSaisi ?? (nom.trim() ? `~/Carnet/${nom.trim()}` : ""));
@@ -28,9 +33,11 @@
     e.preventDefault();
     if (!valide || enCours) return;
     enCours = true;
-    const reussi = await ajouterEspace(nom, chemin);
+    const reussi = await ajouterEspace(nom, chemin, distant.trim() || null, https && token ? token : null);
     enCours = false;
-    if (reussi) fermer();
+    if (!reussi) return;
+    fermer();
+    if (etat.espaceActif) void synchroniser(etat.espaceActif, true);
   }
 </script>
 
@@ -69,9 +76,32 @@
       </span>
     </label>
     <p>Le dossier est créé s'il n'existe pas. Un dossier contenant déjà des notes est repris tel quel.</p>
+    <label>
+      Dépôt distant (facultatif)
+      <input
+        type="text"
+        bind:value={distant}
+        placeholder="git@github.com:compte/notes.git"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </label>
+    {#if https}
+      <label>
+        Token GitHub (facultatif)
+        <input type="password" bind:value={token} autocomplete="off" spellcheck="false" />
+      </label>
+      <p>Le token est rangé dans le Trousseau de macOS. Carnet ne l'écrit dans aucun fichier.</p>
+    {/if}
+    <p>
+      Avec une adresse, le dépôt est cloné si le dossier est vide ; sinon le dossier est relié au dépôt et les
+      notes des deux côtés sont réunies. Sans adresse, les versions restent sur ce Mac.
+    </p>
     <div class="boutons">
       <button type="button" onclick={fermer}>Annuler</button>
-      <button type="submit" class="principal" disabled={!valide || enCours}>Ajouter</button>
+      <button type="submit" class="principal" disabled={!valide || enCours}>
+        {enCours ? "Préparation..." : "Ajouter"}
+      </button>
     </div>
   </form>
 </div>

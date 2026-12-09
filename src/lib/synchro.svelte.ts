@@ -1,0 +1,157 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { tick } from "svelte";
+import * as api from "./api";
+import { crochets, enregistrerTout, etat, ouvrirNote, pont } from "./etat.svelte";
+import { aEnvoyer, suiviVide, type Suivi } from "./synchro";
+
+export const synchro = $state({
+  /** Suivi de chaque espace, par identifiant. */
+  suivis: {} as Record<string, Suivi>,
+  /** Espace dont le dialogue de conflits est ouvert. */
+  conflits: null as string | null,
+  /** Espace dont le dialogue des secrets est ouvert. */
+  secrets: null as string | null,
+  dialogueDistant: false,
+  /** Vrai pendant l'enregistrement et l'envoi qui précèdent la fermeture. */
+  fermeture: false,
+});
+
+const DELAI_FERMETURE = 20_000;
+const DELAI_RAFRAICHISSEMENT = 1500;
+
+const minuteries = new Map<string, ReturnType<typeof setTimeout>>();
+const rafraichissements = new Map<string, ReturnType<typeof setTimeout>>();
+
+const texteErreur = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+
+function suivi(espace: string): Suivi {
+  synchro.suivis[espace] ??= suiviVide();
+  return synchro.suivis[espace];
+}
+
+/** Répercute le résultat d'une synchronisation ; `ouvrir` montre le dialogue utile s'il y a lieu. */
+export function appliquerBilan(espace: string, bilan: api.Bilan, ouvrir: boolean) {
+  const s = suivi(espace);
+  s.etat = bilan.etat;
+  s.erreur = null;
+  s.secrets = bilan.secrets;
+  if (!ouvrir) return;
+  if (bilan.issue === "conflit") synchro.conflits = espace;
+  else if (bilan.issue === "secrets") synchro.secrets = espace;
+}
+
+export function signalerErreur(espace: string, e: unknown) {
+  suivi(espace).erreur = texteErreur(e);
+}
+
+/** Commit, récupération et envoi d'un espace. `manuel` : demandé par l'utilisateur. */
+export async function synchroniser(espace: string, manuel = false): Promise<void> {
+  const s = suivi(espace);
+  if (s.enCours) return;
+  clearTimeout(minuteries.get(espace));
+  minuteries.delete(espace);
+  s.enCours = true;
+  try {
+    await enregistrerTout();
+    appliquerBilan(espace, await api.synchroniser(espace), manuel);
+  } catch (e) {
+    s.erreur = texteErreur(e);
+    // Nouvel essai après le délai habituel, par exemple au retour du réseau.
+    planifier(espace);
+  } finally {
+    s.enCours = false;
+  }
+}
+
+function planifier(espace: string) {
+  clearTimeout(minuteries.get(espace));
+  const delai = Math.max(1, etat.inactiviteMinutes) * 60_000;
+  minuteries.set(espace, setTimeout(() => void synchroniser(espace), delai));
+}
+
+/** Relit l'état du dépôt peu après une modification, pour tenir l'indicateur à jour. */
+function rafraichirBientot(espace: string) {
+  clearTimeout(rafraichissements.get(espace));
+  rafraichissements.set(
+    espace,
+    setTimeout(async () => {
+      const s = suivi(espace);
+      if (s.enCours) return;
+      try {
+        const lu = await api.etatSynchro(espace);
+        if (!s.enCours) s.etat = lu;
+      } catch {
+        // L'état sera relu à la prochaine synchronisation.
+      }
+    }, DELAI_RAFRAICHISSEMENT),
+  );
+}
+
+/** Clic sur l'indicateur : ouvre ce qui demande une décision, sinon synchronise. */
+export function agir(espace: string) {
+  const s = suivi(espace);
+  if (s.etat?.conflit) synchro.conflits = espace;
+  else if (s.secrets.length > 0) synchro.secrets = espace;
+  else void synchroniser(espace, true);
+}
+
+export async function ouvrirSecret(espace: string, chemin: string, ligne: number) {
+  synchro.secrets = null;
+  await ouvrirNote(espace, chemin);
+  await tick();
+  pont.allerALigne(ligne);
+}
+
+// --- Fermeture ---
+
+let depart = false;
+
+/** Enregistre et envoie ce qui est en attente, puis quitte. Une seconde demande quitte sans attendre. */
+export async function quitter() {
+  if (depart) {
+    await api.quitter();
+    return;
+  }
+  depart = true;
+  synchro.fermeture = true;
+  try {
+    await enregistrerTout();
+    const envoi = Promise.all(
+      etat.espaces.map(async (espace) => {
+        try {
+          if (aEnvoyer(await api.etatSynchro(espace.id))) await api.synchroniser(espace.id);
+        } catch {
+          // Hors ligne ou dépôt indisponible : l'envoi se fera au prochain lancement.
+        }
+      }),
+    );
+    await Promise.race([envoi, new Promise((fin) => setTimeout(fin, DELAI_FERMETURE))]);
+  } finally {
+    await api.quitter();
+  }
+}
+
+// --- Démarrage ---
+
+/** À appeler une fois l'application prête : branche les déclencheurs et synchronise chaque espace. */
+export async function demarrer() {
+  crochets.modification = (espace) => {
+    planifier(espace);
+    rafraichirBientot(espace);
+  };
+  crochets.menu = (identifiant) => {
+    const actif = etat.espaceActif;
+    if (identifiant === "quitter") void quitter();
+    else if (identifiant === "synchroniser" && actif) void synchroniser(actif, true);
+    else if (identifiant === "depot-distant" && actif) synchro.dialogueDistant = true;
+  };
+  await getCurrentWindow().onCloseRequested((evenement) => {
+    evenement.preventDefault();
+    void quitter();
+  });
+
+  for (const espace of [...etat.espaces]) {
+    // Les dialogues ne s'ouvrent d'eux-mêmes que pour l'espace affiché.
+    await synchroniser(espace.id, espace.id === etat.espaceActif);
+  }
+}

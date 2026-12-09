@@ -2,6 +2,7 @@
   import { nomDeBase, titre } from "../chemins";
   import { etat, fermerOnglet } from "../etat.svelte";
   import Icone from "./Icone.svelte";
+  import IndicateurSynchro from "./IndicateurSynchro.svelte";
 </script>
 
 <div class="barre" data-tauri-drag-region>
@@ -40,6 +41,8 @@
       </div>
     {/each}
   </div>
+  <span class="pousse" data-tauri-drag-region></span>
+  <IndicateurSynchro />
 </div>
 
 <style>
@@ -58,6 +61,11 @@
     gap: 2px;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  .pousse {
+    flex: 1;
+    align-self: stretch;
+    min-width: 12px;
   }
   .onglet {
     position: relative;

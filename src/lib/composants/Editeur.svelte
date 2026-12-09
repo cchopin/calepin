@@ -182,6 +182,15 @@
       vue.dispatch({ ...insertionBloc(vue.state, bloc), scrollIntoView: true, userEvent: "input" });
       vue.focus();
     };
+    pont.allerALigne = (numero) => {
+      if (!vue || courant === null) return;
+      const ligne = vue.state.doc.line(Math.max(1, Math.min(numero, vue.state.doc.lines)));
+      vue.dispatch({
+        selection: { anchor: ligne.from },
+        effects: EditorView.scrollIntoView(ligne.from, { y: "center" }),
+      });
+      vue.focus();
+    };
     pont.oublier = (id) => {
       etats.delete(id);
       if (courant === id) courant = null;

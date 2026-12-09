@@ -2,6 +2,16 @@
 
 ## Non publié
 
+### Jalon 5 : synchronisation Git et détection de secrets
+
+- Chaque espace est un dépôt Git : récupération au lancement, commit et envoi automatiques après 5 minutes d'inactivité et à la fermeture.
+- Indicateur d'état dans la barre de titre, synchronisation à la demande (Cmd+Maj+S).
+- Conflits présentés côte à côte, avec le choix de garder une version ou les deux, sans jamais rien écraser.
+- Assistant d'ajout d'espace avec dépôt distant : clonage ou rattachement d'un dossier existant.
+- Authentification par l'agent SSH ou par un token GitHub rangé dans le Trousseau.
+- Détection de secrets avant chaque commit, avec indication de la note et de la ligne, et possibilité d'ignorer.
+- Quitter (Cmd+Q) enregistre désormais les notes en cours avant de fermer.
+
 ### Jalon 4 : diagrammes Mermaid
 
 - Rendu en direct des blocs `mermaid`, avec bascule entre le source et le diagramme.

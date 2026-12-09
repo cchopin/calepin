@@ -2,14 +2,14 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 4 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid). Voir `CHANGELOG.md`.
+État actuel : jalon 5 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
 - macOS 12 ou plus récent (Apple Silicon en priorité)
 - Rust stable (`rustup`)
 - Node.js 20 ou plus récent
-- Outils en ligne de commande Xcode (`xcode-select --install`)
+- Outils en ligne de commande Xcode (`xcode-select --install`), qui fournissent aussi `git`
 
 ## Installation et lancement
 
@@ -85,6 +85,32 @@ Limite connue : déplacer une note ne déplace pas encore ses images.
 
 Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés et les dossiers `assets` sont masqués.
 
+### Synchronisation Git
+
+Chaque espace est un dépôt Git local, avec ou sans dépôt distant. Carnet utilise le `git` du système.
+
+- **Automatique** : au lancement, chaque espace récupère le dépôt distant (rebase). Après 5 minutes sans modification, et à la fermeture, les changements sont enregistrés dans un commit `notes: mise à jour du AAAA-MM-JJ HH:MM` puis envoyés. Le délai se règle par `inactivite_minutes` dans `config.json`.
+- **À la demande** : menu Fichier > Synchroniser maintenant (Cmd+Maj+S), ou un clic sur l'indicateur.
+- **Indicateur**, en haut à droite : à jour, modifications locales, synchronisation en cours, erreur, conflit, envoi bloqué par un secret, ou « Enregistré sur ce Mac » quand l'espace n'a pas de dépôt distant. Le survol donne le détail, le clic droit les autres actions.
+- **Dépôt distant** : menu Fichier > Dépôt distant, ou champ « Dépôt distant » de l'assistant d'ajout d'espace. Avec une adresse, l'assistant clone le dépôt si le dossier est vide ; sinon il relie le dossier existant au dépôt et réunit les notes des deux côtés.
+- **Authentification** : une adresse SSH (`git@github.com:compte/notes.git`) passe par vos clés et l'agent SSH. Une adresse `https://` peut utiliser un token GitHub, saisi dans le dialogue et rangé dans le Trousseau de macOS ; Carnet ne l'écrit dans aucun fichier.
+- **Conflits** : quand une note a changé ici et dans le dépôt distant, rien n'est écrasé. Les deux versions s'affichent côte à côte, différences en évidence, et vous gardez celle de ce Mac, celle du dépôt, ou les deux (la version de ce Mac est alors conservée dans une copie « note (version locale date) »). En attendant votre choix, la note reste telle qu'elle était sur ce Mac. « Annuler la synchronisation » revient à l'état d'avant.
+
+Si plusieurs commits attendaient l'envoi au moment d'un conflit, ils sont regroupés en un seul pour ne poser la question qu'une fois.
+
+Un dossier situé dans le dépôt Git d'un autre projet n'est pas synchronisé : Carnet ne touche pas à ce dépôt.
+
+Limites connues : pas de récupération périodique en cours de session (seulement au lancement et à chaque envoi) ; une application lancée depuis le Finder ne voit pas un agent SSH défini seulement dans la configuration du shell (dans ce cas, déclarez-le par `IdentityAgent` dans `~/.ssh/config`).
+
+### Détection de secrets
+
+Avant chaque commit, les fichiers ajoutés ou modifiés sont examinés : tokens GitHub, clés AWS et Azure, clés privées, chaînes de connexion SQL Server avec mot de passe, mots de passe et clés d'API écrits en clair. Si un secret est trouvé, rien n'est enregistré dans l'historique ni envoyé, et un dialogue indique la note et la ligne.
+
+- « Ouvrir la note » place le curseur sur la ligne concernée.
+- « Ignorer ce secret » l'accepte durablement. Seule une empreinte est consignée, dans `.carnet/secrets-ignores.json`, jamais la valeur.
+
+Un mot de passe n'est signalé que s'il en a l'allure (au moins 8 caractères, lettres mêlées de chiffres ou de symboles) : « mot de passe : inchangé » ne bloque rien.
+
 ### Raccourcis
 
 | Raccourci | Action |
@@ -93,6 +119,7 @@ Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés 
 | Cmd+Maj+N | Nouveau dossier |
 | Cmd+S | Enregistrer tout de suite |
 | Cmd+W | Fermer l'onglet |
+| Cmd+Maj+S | Synchroniser l'espace maintenant |
 | Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | F2 | Renommer l'élément sélectionné dans l'arborescence |
@@ -101,9 +128,9 @@ Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés 
 ## Données
 
 - Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais.
-- Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, et un `.gitignore` qui exclut les fichiers système macOS.
+- Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
-Aucune télémétrie, aucun accès réseau : les images distantes ne sont pas chargées.
+Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.
 
 ## Structure du projet
 

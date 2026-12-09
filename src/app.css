@@ -115,6 +115,7 @@ button:disabled {
 }
 
 input[type="text"],
+input[type="password"],
 select {
   padding: 4px 8px;
   border: 1px solid var(--bord);
@@ -122,7 +123,8 @@ select {
   background: var(--fond);
 }
 
-input[type="text"] {
+input[type="text"],
+input[type="password"] {
   user-select: text;
   -webkit-user-select: text;
 }

@@ -60,24 +60,31 @@ pub fn preparer_dossier(chemin: &Path) -> Resultat<()> {
     Ok(())
 }
 
-pub fn ajouter(config: &mut Config, nom: &str, chemin: &str, domicile: &Path) -> Resultat<Espace> {
+/// Vérifie qu'un espace de ce nom peut être ajouté dans ce dossier, sans rien créer.
+pub fn verifier(config: &Config, nom: &str, chemin: &Path) -> Resultat<()> {
     let nom = nom.trim();
     if nom.is_empty() {
         return Err(Erreur::message("le nom de l'espace est vide"));
     }
-    let chemin = developper(chemin, domicile);
     if !chemin.is_absolute() {
         return Err(Erreur::message("le chemin de l'espace doit être absolu"));
     }
     if chemin.is_file() {
         return Err(Erreur::message("ce chemin désigne un fichier, pas un dossier"));
     }
-    if config.espaces.iter().any(|e| e.chemin == chemin) {
+    if config.espaces.iter().any(|e| e.chemin == *chemin) {
         return Err(Erreur::message("ce dossier est déjà un espace"));
     }
     if config.espaces.iter().any(|e| e.nom.eq_ignore_ascii_case(nom)) {
         return Err(Erreur::message("un espace porte déjà ce nom"));
     }
+    Ok(())
+}
+
+pub fn ajouter(config: &mut Config, nom: &str, chemin: &str, domicile: &Path) -> Resultat<Espace> {
+    let nom = nom.trim();
+    let chemin = developper(chemin, domicile);
+    verifier(config, nom, &chemin)?;
     preparer_dossier(&chemin)?;
     let espace = Espace { id: identifiant(nom, config), nom: nom.to_string(), chemin, distant: None };
     config.espaces.push(espace.clone());
