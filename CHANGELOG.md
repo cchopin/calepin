@@ -2,6 +2,19 @@
 
 ## Non publié
 
+### Confort d'écriture et robustesse
+
+- Rechercher et remplacer dans la note (Cmd+F), en français.
+- Menu Format : gras, italique, code, barré, case à cocher (Cmd+Entrée).
+- Plan de la note (Cmd+Maj+O) pour aller à un titre.
+- Onglets au clavier (Ctrl+Tab, Cmd+1 à Cmd+9), rouverts au lancement suivant.
+- Barre latérale masquable (Cmd+Option+S), taille de l'affichage (Cmd+Plus, Cmd+Moins, Cmd+0), étoile des favoris dans le fil d'Ariane.
+- Aide > « Raccourcis clavier ».
+- Un dialogue ouvert garde le clavier : la frappe ne part plus dans la note restée derrière. Une commande du menu referme la palette.
+- Corrections : nom de fichier trop long refusé avec un message clair ; réglages d'un espace abîmés signalés au lieu d'être écrasés ; configuration illisible mise de côté avec un avertissement ; note qui n'est pas du texte UTF-8 expliquée en français ; liens entre espaces résolus par l'identifiant avant le nom.
+- Messages de synchronisation plus clairs : verrou Git laissé par un arrêt brutal, disque plein, fichier de plus de 100 Mo, branche protégée, accès refusé, certificat, historiques sans rapport.
+- Batterie de tests de robustesse (`src-tauri/tests/robustesse.rs`).
+
 ### Confort d'usage, lot C
 
 - Actions : pastille des actions à faire aujourd'hui ou en retard, filtre « Aujourd'hui et en retard », notification de macOS le matin (désactivable).

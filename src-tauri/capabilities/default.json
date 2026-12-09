@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Droits de la fenêtre principale",
   "windows": ["main", "capture"],
-  "permissions": ["core:default", "core:window:allow-destroy", "core:window:allow-start-dragging", "dialog:default", "opener:allow-open-url", "opener:allow-default-urls"]
+  "permissions": ["core:default", "core:window:allow-destroy", "core:window:allow-start-dragging", "core:webview:allow-set-webview-zoom", "dialog:default", "opener:allow-open-url", "opener:allow-default-urls"]
 }

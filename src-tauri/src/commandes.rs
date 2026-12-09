@@ -494,6 +494,9 @@ pub fn definir_reglages(
         return Err(Erreur::message("le délai d'inactivité va de 1 à 240 minutes"));
     }
     let espace_reunions = non_vide(espace_reunions);
+    if let Some(id) = &espace_reunions {
+        etat.config.lock().unwrap().espace(id)?;
+    }
     let nouveau = raccourci_reunion.trim().to_string();
     let ancien = etat.config.lock().unwrap().raccourci_reunion.clone();
     if nouveau != ancien {
@@ -768,7 +771,8 @@ pub struct RetrolienSitue {
 /// puis celles des autres espaces qui écrivent `[[espace:note]]`.
 #[tauri::command(async)]
 pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<RetrolienSitue> {
-    let nom = etat.config.lock().unwrap().espace(&espace).map(|e| e.nom.clone()).unwrap_or_default();
+    let espaces: Vec<(String, String)> =
+        etat.config.lock().unwrap().espaces.iter().map(|e| (e.id.clone(), e.nom.clone())).collect();
     let Ok(index) = etat.index.read() else { return Vec::new() };
     let internes = index
         .retroliens(&espace, &chemin)
@@ -776,7 +780,7 @@ pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<
         .filter(|r| r.chemin != chemin)
         .map(|retrolien| RetrolienSitue { espace: espace.clone(), retrolien });
     let externes = index
-        .retroliens_externes(&espace, &[espace.as_str(), nom.as_str()], &chemin)
+        .retroliens_externes(&espace, &espaces, &chemin)
         .into_iter()
         .map(|(espace, retrolien)| RetrolienSitue { espace, retrolien });
     internes.chain(externes).collect()

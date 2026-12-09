@@ -68,6 +68,10 @@ pub fn valider_nom(nom: &str) -> Resultat<&str> {
     if nom.contains(['/', ':', '\0']) {
         return Err(Erreur::message("le nom ne peut pas contenir « / » ni « : »"));
     }
+    // macOS limite un nom à 255 octets ; il faut garder la place de l'extension et d'un numéro.
+    if nom.len() > 240 {
+        return Err(Erreur::message("le nom est trop long"));
+    }
     Ok(nom)
 }
 
@@ -112,7 +116,12 @@ fn lister_dossier(racine: &Path, dossier: &Path) -> Resultat<Vec<Noeud>> {
 }
 
 pub fn lire(racine: &Path, chemin: &str) -> Resultat<String> {
-    Ok(fs::read_to_string(resoudre(racine, chemin)?)?)
+    fs::read_to_string(resoudre(racine, chemin)?).map_err(|e| match e.kind() {
+        std::io::ErrorKind::InvalidData => {
+            Erreur::message("cette note n'est pas un texte lisible : son encodage n'est pas UTF-8")
+        }
+        _ => e.into(),
+    })
 }
 
 /// Écriture atomique : fichier temporaire dans le même dossier, puis renommage.

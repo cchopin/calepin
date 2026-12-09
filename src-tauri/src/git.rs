@@ -99,6 +99,17 @@ fn expliquer(stderr: &str) -> String {
         ("host key verification failed", "clé d'hôte SSH inconnue : connectez-vous une fois au serveur depuis un terminal"),
         ("non-fast-forward", "le dépôt distant a changé pendant l'envoi : relancez la synchronisation"),
         ("fetch first", "le dépôt distant a changé pendant l'envoi : relancez la synchronisation"),
+        (
+            "index.lock",
+            "un verrou Git est resté dans l'espace : une autre opération Git est en cours ou s'est interrompue. Si rien d'autre ne tourne, supprimez le fichier .git/index.lock de l'espace",
+        ),
+        ("no space left on device", "le disque est plein : rien n'a été enregistré dans l'historique"),
+        ("gh001", "GitHub refuse un fichier de plus de 100 Mo : retirez-le de l'espace"),
+        ("exceeds github's file size limit", "GitHub refuse un fichier de plus de 100 Mo : retirez-le de l'espace"),
+        ("protected branch", "la branche du dépôt distant est protégée : l'envoi direct est refusé"),
+        ("the requested url returned error: 403", "envoi refusé : le token GitHub n'a pas le droit d'écrire dans ce dépôt"),
+        ("ssl certificate problem", "certificat du serveur refusé : vérifiez le réseau (proxy d'entreprise ?)"),
+        ("unrelated histories", "le dépôt distant et l'espace n'ont pas d'historique commun"),
     ];
     for (motif, message) in connu {
         if bas.contains(motif) {
@@ -1444,6 +1455,10 @@ mod tests {
     fn explique_les_echecs_courants() {
         assert!(expliquer("git@github.com: Permission denied (publickey).").contains("clé SSH"));
         assert!(expliquer("fatal: could not read Username for 'https://github.com'").contains("token"));
+        assert!(expliquer("fatal: Unable to create '/x/.git/index.lock': File exists.").contains("verrou"));
+        assert!(expliquer("error: unable to write file: No space left on device").contains("disque est plein"));
+        assert!(expliquer("remote: error: GH001: Large files detected.").contains("100 Mo"));
+        assert!(expliquer("fatal: unable to access 'https://x/': The requested URL returned error: 403").contains("droit d'écrire"));
         assert_eq!(expliquer("ligne a\n\nfatal: autre chose"), "git : ligne a fatal: autre chose");
     }
 }

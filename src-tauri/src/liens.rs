@@ -272,6 +272,17 @@ pub fn separer_espace(cible: &str) -> Option<(&str, &str)> {
     (!espace.is_empty() && !note.is_empty() && !espace.contains('/')).then_some((espace, note))
 }
 
+/// Espace désigné par le préfixe d'un lien `[[espace:note]]`, parmi les espaces connus donnés
+/// par (identifiant, nom) : un identifiant l'emporte sur un nom, comme dans l'interface.
+pub fn espace_vise<'a>(prefixe: &str, espaces: &'a [(String, String)]) -> Option<&'a str> {
+    let voulu = cle(prefixe);
+    espaces
+        .iter()
+        .find(|(id, _)| cle(id) == voulu)
+        .or_else(|| espaces.iter().find(|(_, nom)| cle(nom) == voulu))
+        .map(|(id, _)| id.as_str())
+}
+
 /// Après le renommage ou le déplacement d'un dossier (`ancien` vers `nouveau`, déjà fait sur le
 /// disque), corrige dans toutes les notes de l'espace les liens que l'opération a détournés :
 /// ceux qui visent une note du dossier, et ceux des notes du dossier dont le voisinage a changé.

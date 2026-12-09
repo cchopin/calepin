@@ -276,11 +276,15 @@ impl Index {
     }
 
     /// Lignes des notes des autres espaces dont un lien `[[espace:note]]` désigne `chemin`.
-    /// `noms` donne les façons de nommer l'espace visé : son identifiant et son nom.
-    /// Renvoie l'espace de chaque note qui cite.
-    pub fn retroliens_externes(&self, espace: &str, noms: &[&str], chemin: &str) -> Vec<(String, Retrolien)> {
+    /// `espaces` liste les espaces connus par (identifiant, nom). Renvoie l'espace de chaque
+    /// note qui cite.
+    pub fn retroliens_externes(
+        &self,
+        espace: &str,
+        espaces: &[(String, String)],
+        chemin: &str,
+    ) -> Vec<(String, Retrolien)> {
         let chemins = self.chemins(espace);
-        let noms: Vec<String> = noms.iter().map(|n| liens::cle(n)).collect();
         let mut trouves: Vec<(String, Retrolien)> = Vec::new();
         for ((e, source), note) in &self.notes {
             if e == espace {
@@ -288,7 +292,7 @@ impl Index {
             }
             for lien in &note.liens {
                 let Some((vise, cible)) = liens::separer_espace(&lien.cible) else { continue };
-                if !noms.contains(&liens::cle(vise)) {
+                if liens::espace_vise(vise, espaces) != Some(espace) {
                     continue;
                 }
                 if liens::resoudre(cible, "", chemins.iter().map(String::as_str)) != Some(chemin) {
@@ -482,8 +486,12 @@ mod tests {
         i.definir("pro", "a.md", "[[Plan]]\n", 0);
         i.definir("perso", "b.md", "voir [[Pro:Plan]] et [[pro:Projets/Plan|le plan]]\n\npuis [[Travail : plan#Étapes]]\n", 0);
         i.definir("perso", "c.md", "[[Plan]] [[autres:Plan]] [[pro:Absente]]\n", 0);
+        let espaces: Vec<(String, String)> =
+            [("pro", "Travail"), ("perso", "Maison"), ("autres", "pro")].map(|(a, b)| (a.into(), b.into())).to_vec();
+        // « pro » est l'identifiant d'un espace et le nom d'un autre : l'identifiant l'emporte.
+        assert!(i.retroliens_externes("autres", &espaces, "Projets/Plan.md").is_empty());
         let trouves: Vec<(String, String, usize)> = i
-            .retroliens_externes("pro", &["pro", "Travail"], "Projets/Plan.md")
+            .retroliens_externes("pro", &espaces, "Projets/Plan.md")
             .into_iter()
             .map(|(e, r)| (e, r.chemin, r.ligne))
             .collect();

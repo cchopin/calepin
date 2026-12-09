@@ -67,6 +67,9 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
         .separator()
         .item(
+            &MenuItemBuilder::with_id("chercher-note", "Rechercher dans la note").accelerator("CmdOrCtrl+F").build(app)?,
+        )
+        .item(
             &MenuItemBuilder::with_id("rechercher", "Rechercher dans les notes")
                 .accelerator("CmdOrCtrl+Shift+F")
                 .build(app)?,
@@ -91,8 +94,25 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&diagrammes)
         .build()?;
 
+    let format = SubmenuBuilder::new(app, "Format")
+        .item(&MenuItemBuilder::with_id("format-gras", "Gras").accelerator("CmdOrCtrl+B").build(app)?)
+        .item(&MenuItemBuilder::with_id("format-italique", "Italique").accelerator("CmdOrCtrl+I").build(app)?)
+        .item(&MenuItemBuilder::with_id("format-code", "Code").accelerator("CmdOrCtrl+E").build(app)?)
+        .item(&MenuItemBuilder::with_id("format-barre", "Barré").accelerator("CmdOrCtrl+Shift+X").build(app)?)
+        .separator()
+        // Sans raccourci de menu : Cmd+Entrée sert aussi à valider la capture rapide.
+        .item(&MenuItemBuilder::with_id("format-case", "Cocher ou décocher la case").build(app)?)
+        .build()?;
+
     let affichage = SubmenuBuilder::new(app, "Affichage")
         .item(&MenuItemBuilder::with_id("palette", "Palette de commandes").accelerator("CmdOrCtrl+K").build(app)?)
+        .item(&MenuItemBuilder::with_id("plan", "Plan de la note").accelerator("CmdOrCtrl+Shift+O").build(app)?)
+        .item(
+            &MenuItemBuilder::with_id("volet-lateral", "Afficher ou masquer la barre latérale")
+                .accelerator("CmdOrCtrl+Alt+S")
+                .build(app)?,
+        )
+        .separator()
         .item(
             &MenuItemBuilder::with_id("actions-ouvertes", "Actions ouvertes")
                 .accelerator("CmdOrCtrl+Shift+A")
@@ -118,7 +138,11 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?)
         .build()?;
 
-    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &insertion, &affichage, &fenetre]).build()
+    let aide = SubmenuBuilder::new(app, "Aide")
+        .item(&MenuItemBuilder::with_id("raccourcis", "Raccourcis clavier").build(app)?)
+        .build()?;
+
+    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &format, &insertion, &affichage, &fenetre, &aide]).build()
 }
 
 pub fn relayer(app: &AppHandle, identifiant: &str) {

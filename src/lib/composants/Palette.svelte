@@ -15,14 +15,16 @@
     ouvrirA,
     ouvrirModele,
     rafraichirArbre,
+    pont,
     signaler,
     type ModePalette,
   } from "../etat.svelte";
-  import { classer, plier } from "../palette";
+  import { classer, noter, plier } from "../palette";
+  import { titresDe } from "../plan";
 
   interface Ligne {
     cle: string;
-    genre: "Commande" | "Note" | "Récente" | "Espace" | "Dossier" | "Modèle" | "Créer";
+    genre: "Commande" | "Note" | "Récente" | "Titre" | "Espace" | "Dossier" | "Modèle" | "Créer";
     libelle: string;
     detail?: string;
     raccourci?: string;
@@ -114,6 +116,14 @@
             simple("Compte rendu par mail", "compte-rendu"),
             simple("Note précédente", "note-precedente", "Cmd Option Gauche"),
             simple("Note suivante", "note-suivante", "Cmd Option Droite"),
+            {
+              cle: "c:plan",
+              genre: "Commande" as const,
+              libelle: "Plan de la note",
+              raccourci: "Cmd Maj O",
+              action: () => passer({ genre: "plan" }),
+            },
+            simple("Rechercher dans la note", "chercher-note", "Cmd F"),
             simple("Renommer la note", "renommer-note", "F2"),
             simple(
               etat.favoris.includes(ongletActif()?.chemin ?? "") && ongletActif()?.espace === etat.espaceActif
@@ -137,6 +147,9 @@
         action: () => passer({ genre: "modele-dossier", dossier: "" }),
       },
       simple("Synchroniser maintenant", "synchroniser", "Cmd Maj S"),
+      simple("Afficher ou masquer la barre latérale", "volet-lateral", "Cmd Option S"),
+      simple("Raccourcis clavier", "raccourcis"),
+      simple("Réglages", "reglages", "Cmd ,"),
       simple("Dépôt distant...", "depot-distant"),
       simple("Chiffrement de l'espace...", "chiffrement"),
       {
@@ -177,6 +190,23 @@
         requete,
         LIMITE,
       );
+    }
+    if (courant.genre === "plan") {
+      const onglet = ongletActif();
+      const texte = onglet ? (pont.texte(onglet.id) ?? onglet.contenu) : "";
+      // Le plan garde l'ordre de la note, même filtré.
+      return titresDe(texte)
+        .map(
+          (t): Ligne => ({
+            cle: `t:${t.ligne}`,
+            genre: "Titre",
+            libelle: "\u00a0\u00a0\u00a0".repeat(t.niveau - 1) + t.texte,
+            detail: `ligne ${t.ligne}`,
+            action: () => void setTimeout(() => pont.allerALigne(t.ligne)),
+          }),
+        )
+        .filter((ligne) => noter(requete, ligne) !== null)
+        .slice(0, 300);
     }
     if (courant.genre === "depuis-modele") {
       return classer(
@@ -283,6 +313,8 @@
     switch (mode.genre) {
       case "deplacer":
         return `Déplacer « ${titre(nomDeBase(mode.chemin))} » vers...`;
+      case "plan":
+        return "Aller à un titre de la note...";
       case "depuis-modele":
         return "Nouvelle note depuis le modèle...";
       case "modeles":

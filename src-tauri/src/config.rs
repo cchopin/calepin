@@ -98,6 +98,21 @@ pub fn charger(dossier: &Path) -> Resultat<Config> {
     }
 }
 
+/// Charge la configuration. Un fichier illisible (coupure pendant une écriture, édition à la
+/// main ratée) est mis de côté sous un autre nom, et Carnet repart d'une configuration vide
+/// plutôt que de ne plus se lancer. Renvoie le fichier écarté, s'il y en a un.
+pub fn charger_ou_ecarter(dossier: &Path) -> (Config, Option<PathBuf>) {
+    match charger(dossier) {
+        Ok(config) => (config, None),
+        Err(_) => {
+            let horodatage = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            let ecartee = dossier.join(format!("config-illisible-{horodatage}.json"));
+            let deplacee = fs::rename(dossier.join("config.json"), &ecartee).is_ok();
+            (Config::default(), deplacee.then_some(ecartee))
+        }
+    }
+}
+
 pub fn enregistrer(dossier: &Path, config: &Config) -> Resultat<()> {
     fs::create_dir_all(dossier)?;
     let temporaire = dossier.join("config.json.tmp");

@@ -3,7 +3,8 @@
   import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
   import { yamlFrontmatter } from "@codemirror/lang-yaml";
   import { syntaxTree } from "@codemirror/language";
-  import { Annotation, EditorState, Facet } from "@codemirror/state";
+  import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
+  import { Annotation, EditorState, Facet, Prec } from "@codemirror/state";
   import { drawSelection, EditorView, keymap } from "@codemirror/view";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { openUrl } from "@tauri-apps/plugin-opener";
@@ -16,6 +17,7 @@
   import { imageCollee, nomImage, nomPiece, preparerImage } from "../editeur/images";
   import { langageDuBloc } from "../editeur/langages";
   import { suivreTheme } from "../editeur/mermaid";
+  import { basculerCase, basculerMarque, type Marque } from "../editeur/mise-en-forme";
   import { secrets } from "../editeur/secrets";
   import { cheminImage, classerLien, encoderCible, lienColle } from "../editeur/liens";
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
@@ -43,6 +45,27 @@
   let courant: number | null = null;
   /** État CodeMirror (texte, sélection, historique) des onglets en arrière-plan. */
   const etats = new Map<number, EditorState>();
+
+  /** Textes de la recherche dans la note. */
+  const PHRASES = {
+    Find: "Rechercher",
+    Replace: "Remplacer par",
+    next: "Suivant",
+    previous: "Précédent",
+    all: "Tout sélectionner",
+    "match case": "Respecter la casse",
+    "by word": "Mot entier",
+    regexp: "Expression régulière",
+    replace: "Remplacer",
+    "replace all": "Tout remplacer",
+    close: "Fermer",
+    "current match": "résultat courant",
+    "replaced $ matches": "$ remplacements faits",
+    "replaced match on line $": "remplacement fait ligne $",
+    "on line": "ligne",
+    "Go to line": "Aller à la ligne",
+    go: "Aller",
+  };
 
   /** Marque les remplacements venus du disque, qui ne doivent pas déclencher de sauvegarde. */
   const externe = Annotation.define<boolean>();
@@ -80,7 +103,13 @@
       const liens: string[] = [];
       for (const fichier of fichiers) {
         if (!fichier.type.startsWith("image/")) {
-          const octets = new Uint8Array(await fichier.arrayBuffer());
+          let octets: Uint8Array;
+          try {
+            octets = new Uint8Array(await fichier.arrayBuffer());
+          } catch {
+            // Un dossier déposé depuis le Finder ne se lit pas comme un fichier.
+            throw new Error(`« ${fichier.name} » ne peut pas être joint : seuls les fichiers le sont, pas les dossiers.`);
+          }
           const nom = nomPiece(fichier.name, new Date());
           const chemin = await api.enregistrerPiece(onglet.espace, dossierParent(onglet.chemin), nom, octets);
           liens.push(`[${fichier.name.replace(/[\[\]]/g, "")}](${encoderCible(chemin)})`);
@@ -171,7 +200,30 @@
       const onglet = ongletDe(etatEditeur);
       return onglet ? await api.analyserSecrets(onglet.espace, onglet.chemin, texte) : [];
     }),
-    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+    search({ top: true }),
+    EditorState.phrases.of(PHRASES),
+    Prec.high(
+      keymap.of([
+        {
+          key: "Mod-Enter",
+          run(vueCourante) {
+            vueCourante.dispatch(basculerCase(vueCourante.state));
+            return true;
+          },
+        },
+        // L'éditeur reçoit ces touches avant le menu Format : elles sont liées ici aussi.
+        ...Object.entries({ "Mod-b": "**", "Mod-i": "*", "Mod-e": "`", "Mod-Shift-x": "~~" } as const).map(
+          ([key, marque]) => ({
+            key,
+            run(vueCourante: EditorView) {
+              vueCourante.dispatch(basculerMarque(vueCourante.state, marque));
+              return true;
+            },
+          }),
+        ),
+      ]),
+    ),
+    keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
     EditorView.domEventHandlers({
       paste(e, vueCourante) {
         // Une adresse collée sur un texte sélectionné en fait un lien.
@@ -229,6 +281,8 @@
     }),
   ];
 
+  const MARQUES: Record<string, Marque> = { gras: "**", italique: "*", code: "`", barre: "~~" };
+
   const creerEtat = (texte: string, id: number) =>
     EditorState.create({ doc: texte, extensions: [extensions, idOnglet.of(id)] });
 
@@ -272,6 +326,23 @@
         effects: EditorView.scrollIntoView(ligne.from, { y: "center" }),
       });
       vue.focus();
+    };
+    pont.chercher = () => {
+      if (!vue || courant === null) return;
+      openSearchPanel(vue);
+      // Pas de correction ni de suggestion du système dans les champs de recherche.
+      for (const champ of vue.dom.querySelectorAll<HTMLInputElement>(".cm-search input.cm-textfield")) {
+        champ.spellcheck = false;
+        champ.autocomplete = "off";
+        champ.setAttribute("autocorrect", "off");
+        champ.setAttribute("autocapitalize", "off");
+      }
+    };
+    pont.formater = (genre) => {
+      // Les raccourcis de menu valent pour toute l'application : seule la note au premier plan réagit.
+      if (!vue || courant === null || !vue.hasFocus || !document.hasFocus()) return;
+      if (genre === "case") vue.dispatch(basculerCase(vue.state));
+      else if (MARQUES[genre]) vue.dispatch(basculerMarque(vue.state, MARQUES[genre]));
     };
     pont.oublier = (id) => {
       etats.delete(id);

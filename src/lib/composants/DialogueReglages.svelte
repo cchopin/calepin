@@ -36,6 +36,10 @@
   async function valider(e: SubmitEvent) {
     e.preventDefault();
     if (enCours) return;
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 240) {
+        erreur = "Le délai va de 1 à 240 minutes.";
+        return;
+    }
     enCours = true;
     erreur = null;
     try {

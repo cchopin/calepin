@@ -8,6 +8,7 @@
   import DialogueDistant from "./lib/composants/DialogueDistant.svelte";
   import DialogueHistorique from "./lib/composants/DialogueHistorique.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
+  import DialogueRaccourcis from "./lib/composants/DialogueRaccourcis.svelte";
   import DialogueReglages from "./lib/composants/DialogueReglages.svelte";
   import DialogueReunion from "./lib/composants/DialogueReunion.svelte";
   import DialogueSecrets from "./lib/composants/DialogueSecrets.svelte";
@@ -23,11 +24,12 @@
   import VueTags from "./lib/composants/VueTags.svelte";
   import VueActions from "./lib/composants/VueActions.svelte";
   import { creerEspacesParDefaut, etat, initialiser } from "./lib/etat.svelte";
+  import { garderLeClavier } from "./lib/modales";
   import { demarrer, synchro } from "./lib/synchro.svelte";
 
-  onMount(async () => {
-    await initialiser();
-    await demarrer();
+  onMount(() => {
+    void initialiser().then(demarrer);
+    return garderLeClavier();
   });
 </script>
 
@@ -50,7 +52,7 @@
   </div>
 {:else if etat.pret}
   <div class="application">
-    <BarreLaterale />
+    {#if etat.barreLaterale}<BarreLaterale />{/if}
     <main>
       <Onglets />
       <!-- L'éditeur reste monté sous la vue des actions : il garde l'état des onglets. -->
@@ -73,6 +75,7 @@
 {#if etat.dialogueCompteRendu}<DialogueCompteRendu />{/if}
 {#if etat.dialogueHistorique}<DialogueHistorique />{/if}
 {#if etat.dialogueReglages}<DialogueReglages />{/if}
+{#if etat.dialogueRaccourcis}<DialogueRaccourcis />{/if}
 {#if etat.information}<div class="information" role="status">{etat.information}</div>{/if}
 {#if etat.palette}<Palette />{/if}
 {#if etat.recherche}<Recherche />{/if}

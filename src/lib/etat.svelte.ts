@@ -29,11 +29,14 @@ export type ModePalette =
   | { genre: "tout" }
   | { genre: "depuis-modele" }
   | { genre: "modeles" }
+  | { genre: "plan" }
   | { genre: "modele-dossier"; dossier: string };
 
 const DELAI_SAUVEGARDE = 800;
 const CLE_RETROLIENS = "panneau-retroliens";
 const CLE_RECENTS = "notes-recentes";
+const CLE_ONGLETS = "onglets-ouverts";
+const CLE_BARRE = "volet-lateral";
 
 export const etat = $state({
   pret: false,
@@ -80,6 +83,8 @@ export const etat = $state({
   dialogueCompteRendu: false,
   dialogueHistorique: false,
   dialogueReglages: false,
+  dialogueRaccourcis: false,
+  barreLaterale: localStorage.getItem(CLE_BARRE) !== "non",
   /** Vrai pendant que le titre de la note ouverte se renomme dans le fil d'Ariane. */
   renommage: false,
   /** Dernières notes ouvertes, la plus récente d'abord. */
@@ -107,6 +112,10 @@ export const pont = {
   oublier: (_id: number): void => {},
   /** Place le curseur au début d'une ligne (numérotée à partir de 1) de l'onglet actif. */
   allerALigne: (_ligne: number): void => {},
+  /** Ouvre la recherche dans la note affichée. */
+  chercher: (): void => {},
+  /** Applique une mise en forme à la sélection de la note affichée. */
+  formater: (_genre: string): void => {},
 };
 
 /** Points d'accroche de la synchronisation, branchés par `synchro.svelte.ts`. */
@@ -156,7 +165,7 @@ function compterActionsBientot() {
     } catch {
       // Le compteur garde sa valeur : la vue des actions signalera le problème.
     }
-  }, 1500);
+  }, 4000);
 }
 
 /**
@@ -314,6 +323,12 @@ export async function ouvrirNote(espace: string, chemin: string) {
   }
   const contenu = await essayer(() => api.lireNote(espace, chemin));
   if (contenu === undefined) return;
+  // Un double-clic lance deux ouvertures : la seconde rejoint l'onglet de la première.
+  const entreTemps = etat.onglets.find((o) => o.espace === espace && o.chemin === chemin);
+  if (entreTemps) {
+    etat.actif = entreTemps.id;
+    return;
+  }
   const id = ++compteur;
   etat.onglets.push({ id, espace, chemin, contenu, modifie: false });
   etat.actif = id;
@@ -439,6 +454,65 @@ export async function ouvrirA(espace: string, chemin: string, ligne?: number) {
   if (ligne === undefined) return;
   await tick();
   pont.allerALigne(ligne);
+}
+
+// --- Onglets rouverts au lancement ---
+
+/** Rouvre les onglets de la dernière séance ; une note disparue depuis est passée sans bruit. */
+async function rouvrirOnglets() {
+  let garde: { onglets?: unknown; actif?: unknown };
+  try {
+    garde = JSON.parse(localStorage.getItem(CLE_ONGLETS) ?? "{}") ?? {};
+  } catch {
+    return;
+  }
+  const lieux = lireLieux(JSON.stringify(garde.onglets ?? [])).slice(0, 30);
+  const actif = typeof garde.actif === "number" ? garde.actif : -1;
+  let aActiver: number | null = null;
+  for (const [rang, lieu] of lieux.entries()) {
+    if (!etat.espaces.some((e) => e.id === lieu.espace)) continue;
+    if (etat.onglets.some((o) => o.espace === lieu.espace && o.chemin === lieu.chemin)) continue;
+    try {
+      const contenu = await api.lireNote(lieu.espace, lieu.chemin);
+      const id = ++compteur;
+      etat.onglets.push({ id, espace: lieu.espace, chemin: lieu.chemin, contenu, modifie: false });
+      if (rang === actif) aActiver = id;
+    } catch {
+      // Note supprimée, renommée ailleurs ou espace verrouillé : l'onglet n'est pas rouvert.
+    }
+  }
+  if (etat.actif === null) etat.actif = aActiver ?? etat.onglets.at(-1)?.id ?? null;
+}
+
+$effect.root(() => {
+  $effect(() => {
+    const onglets = etat.onglets.map((o) => ({ espace: o.espace, chemin: o.chemin }));
+    const actif = etat.onglets.findIndex((o) => o.id === etat.actif);
+    // Avant la fin du lancement, la liste est encore vide : elle n'écrase pas celle gardée.
+    if (etat.pret) localStorage.setItem(CLE_ONGLETS, JSON.stringify({ onglets, actif }));
+  });
+});
+
+/** Passe à l'onglet voisin (`pas` = 1 ou -1), en boucle. */
+export function ongletVoisin(pas: -1 | 1) {
+  const n = etat.onglets.length;
+  if (n === 0) return;
+  const i = etat.onglets.findIndex((o) => o.id === etat.actif);
+  etat.actif = etat.onglets[(Math.max(i, 0) + pas + n) % n].id;
+  etat.vue = "notes";
+}
+
+/** Passe à l'onglet de rang donné (à partir de 1) ; 9 désigne le dernier. */
+export function ongletNumero(numero: number) {
+  const onglet = numero >= 9 ? etat.onglets.at(-1) : etat.onglets[numero - 1];
+  if (!onglet) return;
+  etat.actif = onglet.id;
+  etat.vue = "notes";
+}
+
+export function basculerBarreLaterale() {
+  etat.barreLaterale = !etat.barreLaterale;
+  localStorage.setItem(CLE_BARRE, etat.barreLaterale ? "oui" : "non");
 }
 
 // --- Parcours des notes visitées ---
@@ -635,7 +709,7 @@ function suivreDeplacement(espace: string, ancien: string, nouveau: string) {
       delete etat.deplies[cle];
     }
   }
-  const courant = remplacerPrefixe(etat.dossierCourant, ancien, nouveau);
+  const courant = espace === etat.espaceActif ? remplacerPrefixe(etat.dossierCourant, ancien, nouveau) : null;
   if (courant !== null) etat.dossierCourant = courant;
 }
 
@@ -736,6 +810,9 @@ export function commande(identifiant: string) {
 }
 
 function surMenu(identifiant: string) {
+  // Une commande du menu remplace la palette restée ouverte, au lieu de s'empiler dessus.
+  const paletteOuverte = etat.palette;
+  etat.palette = false;
   if (identifiant.startsWith("diagramme-")) {
     if (etat.actif !== null) pont.insererBloc(blocMermaid(identifiant.slice("diagramme-".length) as NomModele));
     return;
@@ -763,8 +840,7 @@ function surMenu(identifiant: string) {
       etat.vue = etat.vue === "actions" ? "notes" : "actions";
       break;
     case "palette":
-      if (etat.palette) etat.palette = false;
-      else ouvrirPalette();
+      if (!paletteOuverte) ouvrirPalette();
       break;
     case "note-modele":
       ouvrirPalette({ genre: "depuis-modele" });
@@ -787,6 +863,28 @@ function surMenu(identifiant: string) {
       break;
     case "reglages":
       etat.dialogueReglages = true;
+      break;
+    case "raccourcis":
+      etat.dialogueRaccourcis = true;
+      break;
+    case "volet-lateral":
+      basculerBarreLaterale();
+      break;
+    case "plan":
+      if (etat.actif !== null) {
+        etat.vue = "notes";
+        ouvrirPalette({ genre: "plan" });
+      }
+      break;
+    case "chercher-note":
+      if (etat.actif !== null && etat.vue === "notes") setTimeout(() => pont.chercher());
+      break;
+    case "format-gras":
+    case "format-italique":
+    case "format-code":
+    case "format-barre":
+    case "format-case":
+      pont.formater(identifiant.slice("format-".length));
       break;
     case "renommer-note":
       if (etat.actif !== null) {
@@ -820,7 +918,7 @@ function surMenu(identifiant: string) {
 export async function initialiser() {
   const config = await essayer(() => api.lireConfig());
   if (config) appliquerConfig(config);
-  await rafraichirArbre();
+  await Promise.all([rafraichirArbre(), rouvrirOnglets()]);
   etat.pret = true;
 
   await listen<api.Modification[]>("fichiers-modifies", (e) => void surModifications(e.payload));

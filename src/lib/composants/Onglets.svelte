@@ -1,6 +1,6 @@
 <script lang="ts">
   import { nomDeBase, titre } from "../chemins";
-  import { etat, fermerOnglet } from "../etat.svelte";
+  import { etat, fermerOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import IndicateurSynchro from "./IndicateurSynchro.svelte";
 
@@ -8,9 +8,24 @@
     etat.actif = id;
     etat.vue = "notes";
   }
+
+  function auClavier(e: KeyboardEvent) {
+    if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === "Tab") {
+      e.preventDefault();
+      ongletVoisin(e.shiftKey ? -1 : 1);
+      return;
+    }
+    const chiffre = /^Digit([1-9])$/.exec(e.code)?.[1];
+    if (chiffre && e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      ongletNumero(Number(chiffre));
+    }
+  }
 </script>
 
-<div class="barre" data-tauri-drag-region>
+<svelte:window onkeydowncapture={auClavier} />
+
+<div class="barre" class:sans-barre={!etat.barreLaterale} data-tauri-drag-region>
   <div class="onglets" role="tablist">
     {#each etat.onglets as onglet (onglet.id)}
       <div
@@ -51,6 +66,10 @@
 </div>
 
 <style>
+  /* Barre latérale masquée : la place des boutons de fenêtre reste libre. */
+  .barre.sans-barre {
+    padding-left: 92px;
+  }
   .barre {
     display: flex;
     align-items: flex-end;

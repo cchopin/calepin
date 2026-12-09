@@ -1,7 +1,7 @@
 <script lang="ts">
   import { titre } from "../chemins";
   import { couleurEspace } from "../espaces";
-  import { etat, ongletActif, renommerChemin } from "../etat.svelte";
+  import { basculerFavori, etat, ongletActif, renommerChemin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
 
   const onglet = $derived(ongletActif());
@@ -9,6 +9,8 @@
   const parties = $derived(onglet ? onglet.chemin.split("/") : []);
   // Note de réunion : `type: réunion` dans l'en-tête YAML.
   const reunion = $derived(/^---\r?\n(?:.*\r?\n)*?type:\s*["']?r[ée]union\b/.test(onglet?.contenu ?? ""));
+
+  const favori = $derived(!!onglet && onglet.espace === etat.espaceActif && etat.favoris.includes(onglet.chemin));
 
   let annule = false;
 
@@ -65,6 +67,18 @@
         </span>
       {/if}
     {/each}
+    {#if onglet.espace === etat.espaceActif && !etat.renommage}
+      <button
+        class="etoile"
+        class:favori
+        title={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+        aria-label={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+        aria-pressed={favori}
+        onclick={() => void basculerFavori(onglet.espace, onglet.chemin)}
+      >
+        <Icone nom="etoile" taille={13} />
+      </button>
+    {/if}
     {#if reunion}
       <span class="pousse"></span>
       <button title="Préparer un mail avec les décisions et les actions" onclick={() => (etat.dialogueCompteRendu = true)}>
@@ -97,6 +111,25 @@
   }
   .pousse {
     flex: 1;
+  }
+  .etoile {
+    display: grid;
+    place-items: center;
+    padding: 2px;
+    border: none;
+    background: transparent;
+    color: var(--texte-discret);
+    opacity: 0.55;
+  }
+  .etoile:hover,
+  .etoile.favori {
+    opacity: 1;
+  }
+  .etoile.favori {
+    color: var(--accent);
+  }
+  .etoile.favori :global(path) {
+    fill: currentColor;
   }
   input {
     width: 260px;

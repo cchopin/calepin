@@ -44,7 +44,18 @@ pub fn run() {
         )
         .setup(|app| {
             let dossier_config = config::dossier_config()?;
-            let config = config::charger(&dossier_config)?;
+            let (config, ecartee) = config::charger_ou_ecarter(&dossier_config);
+            if let Some(ecartee) = ecartee {
+                use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                app.dialog()
+                    .message(format!(
+                        "Le fichier de configuration de Carnet était illisible. Il a été mis de côté ici :\n{}\n\nCarnet repart sans espace. Vos notes ne sont pas touchées : ajoutez de nouveau leurs dossiers comme espaces.",
+                        ecartee.display()
+                    ))
+                    .title("Configuration illisible")
+                    .kind(MessageDialogKind::Warning)
+                    .show(|_| {});
+            }
             app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None), verrous: Mutex::default(), index: Default::default() });
             app.state::<Etat>().appliquer_espaces(app.handle());
 

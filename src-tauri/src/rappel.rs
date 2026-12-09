@@ -57,6 +57,9 @@ fn envoyer(app: &AppHandle, texte: &str) {
     }
 }
 
+/// Jour du dernier rappel de cette exécution, au cas où le fichier ne pourrait pas être écrit.
+static DERNIER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 fn verifier(app: &AppHandle) {
     let etat = app.state::<Etat>();
     let (actif, espaces) = {
@@ -68,15 +71,21 @@ fn verifier(app: &AppHandle) {
     }
     let maintenant = chrono::Local::now().naive_local();
     let fichier = etat.dossier_config.join(FICHIER);
-    if !a_envoyer(maintenant, fs::read_to_string(&fichier).ok().as_deref()) {
+    let aujourdhui = maintenant.format("%Y-%m-%d").to_string();
+    let mut dernier = DERNIER.lock().unwrap();
+    if dernier.as_deref() == Some(aujourdhui.as_str())
+        || !a_envoyer(maintenant, fs::read_to_string(&fichier).ok().as_deref())
+    {
         return;
     }
-    let aujourdhui = maintenant.format("%Y-%m-%d").to_string();
+    *dernier = Some(aujourdhui.clone());
+    drop(dernier);
     let (du_jour, en_retard) = espaces
         .iter()
         .map(|e| compter(&crate::actions::lister(&e.chemin).unwrap_or_default(), &aujourdhui))
         .fold((0, 0), |(a, b), (c, d)| (a + c, b + d));
     // Le jour est noté même sans rien à annoncer : un seul relevé par jour.
+    let _ = fs::create_dir_all(&etat.dossier_config);
     let _ = fs::write(&fichier, &aujourdhui);
     if let Some(texte) = message(du_jour, en_retard) {
         envoyer(app, &texte);

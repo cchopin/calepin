@@ -147,6 +147,8 @@ pub fn pour_dossier(racine: &Path, dossier: &str) -> Option<String> {
 
 /// Associe un modèle à un dossier (`""` pour tout l'espace), ou retire l'association.
 pub fn associer(racine: &Path, dossier: &str, modele: Option<&str>) -> Resultat<()> {
+    // Des réglages illisibles ne sont pas écrasés.
+    crate::favoris::reglages(racine)?;
     let mut reglages = lire_reglages(racine);
     let dossier = dossier.trim_matches('/').to_string();
     match modele {
@@ -167,6 +169,7 @@ pub fn associer(racine: &Path, dossier: &str, modele: Option<&str>) -> Resultat<
 
 /// Un dossier a été renommé ou déplacé : ses associations, et celles de ses sous-dossiers, suivent.
 pub fn suivre(racine: &Path, ancien: &str, nouveau: &str) -> Resultat<()> {
+    crate::favoris::reglages(racine)?;
     let mut reglages = lire_reglages(racine);
     let prefixe = format!("{ancien}/");
     let concernes: Vec<String> = reglages

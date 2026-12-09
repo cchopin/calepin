@@ -34,6 +34,8 @@ npm run check                  # types TypeScript et Svelte
 (cd src-tauri && cargo test)   # logique métier Rust, et chiffrement de bout en bout avec le vrai filtre Git
 ```
 
+`src-tauri/tests/robustesse.rs` rassemble les cas hors des sentiers battus : note qui n'est pas du texte, noms de fichiers inhabituels ou trop longs, réglages et configuration abîmés, verrou Git laissé par un arrêt brutal, dépôt abîmé.
+
 Les tests du chiffrement utilisent un faux Trousseau (un dossier temporaire) : ils ne touchent pas au Trousseau de macOS.
 
 ## Utilisation
@@ -59,6 +61,13 @@ Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, 
 - **Pièces jointes** : glisser tout autre fichier (script SQL, PDF, archive, 50 Mo au plus) le copie aussi dans `assets/` et insère un lien `[nom](assets/nom)`. Un clic l'ouvre dans son application habituelle ; un fichier que macOS exécuterait (script, application, fichier exécutable) est seulement montré dans le Finder.
 - **Coller un lien** : coller une adresse `https://...` ou `mailto:...` sur un texte sélectionné en fait un lien Markdown.
 - **Front matter** : l'en-tête YAML entre `---` est reconnu et affiché en retrait.
+- **Mise en forme** : menu Format, ou Cmd+B (gras), Cmd+I (italique), Cmd+E (code), Cmd+Maj+X (barré). Le même raccourci retire la mise en forme. Sans sélection, les marques sont posées autour du curseur.
+- **Case à cocher au clavier** : Cmd+Entrée coche ou décoche la case de la ligne, ou en crée une si la ligne n'en a pas.
+- **Rechercher dans la note** : Cmd+F ouvre la recherche en haut de la note, avec remplacement, casse, mot entier et expression régulière. Cmd+G passe à l'occurrence suivante.
+- **Plan de la note** : Cmd+Maj+O liste les titres de la note dans l'ordre ; Entrée y conduit.
+- **Onglets** : Ctrl+Tab et Ctrl+Maj+Tab passent d'un onglet à l'autre, Cmd+1 à Cmd+8 vont à un onglet précis, Cmd+9 au dernier. Les onglets ouverts sont retrouvés au lancement suivant.
+- **Affichage** : Cmd+Option+S masque ou affiche la barre latérale. Cmd+Plus, Cmd+Moins et Cmd+0 règlent la taille de l'affichage.
+- **Note illisible** : un fichier `.md` qui n'est pas du texte UTF-8 n'est pas ouvert, et n'est jamais modifié.
 
 ### Tableaux
 
@@ -282,8 +291,18 @@ Fichier > « Exporter en HTML... » et « Exporter en PDF... » (aussi dans la p
 | Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | Cmd+, | Réglages |
+| Cmd+F / Cmd+G | Rechercher dans la note / occurrence suivante |
+| Cmd+Maj+O | Plan de la note |
+| Cmd+B / Cmd+I / Cmd+E / Cmd+Maj+X | Gras / italique / code / barré |
+| Cmd+Entrée | Cocher, décocher ou créer une case |
+| Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |
+| Cmd+1 à Cmd+9 | Aller à un onglet (Cmd+9 : le dernier) |
+| Cmd+Option+S | Afficher ou masquer la barre latérale |
+| Cmd+Plus / Cmd+Moins / Cmd+0 | Agrandir, réduire, taille normale |
 | F2 | Renommer l'élément sélectionné dans l'arborescence, ou la note ouverte depuis l'éditeur |
 | Entrée / Échap | Valider ou annuler un renommage |
+
+Le menu Aide > « Raccourcis clavier » affiche cette liste dans l'application.
 
 ## Données
 
