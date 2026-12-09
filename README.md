@@ -4,6 +4,12 @@ Application macOS de prise de notes. Les notes sont des fichiers Markdown standa
 
 État actuel : les 10 jalons du cahier des charges sont faits (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide, liens internes, rétroliens, tags, modèles, chiffrement par espace, historique d'une note, export HTML et PDF). Voir `CHANGELOG.md`.
 
+![L'éditeur : en-tête, liens, tags, cases à cocher et tableau rendus en place](docs/captures/editeur.png)
+
+![Une note entière : tableau, bloc de code SQL coloré et diagramme Mermaid](docs/captures/note-complete.png)
+
+Les captures montrent un carnet de démonstration fictif.
+
 ## Prérequis
 
 - macOS 12 ou plus récent (Apple Silicon en priorité)
