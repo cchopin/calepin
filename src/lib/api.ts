@@ -107,6 +107,35 @@ export const evenementsProches = () => invoke<{ acces: boolean; evenements: Even
 export const creerNoteReunion = (espace: string, evenement: Evenement | null) =>
   invoke<string>("creer_note_reunion", { espace, evenement });
 export const listerActions = () => invoke<ActionsEspace[]>("lister_actions");
+
+export interface Extrait {
+  /** Numéro de ligne dans la note, à partir de 1. */
+  ligne: number;
+  texte: string;
+  /** Passages trouvés dans `texte` : positions de début et de fin. */
+  marques: [number, number][];
+}
+
+export interface Trouve {
+  espace: string;
+  chemin: string;
+  extraits: Extrait[];
+  /** Nombre de lignes de la note qui contiennent un mot cherché. */
+  lignes: number;
+}
+
+export interface NoteListee {
+  espace: string;
+  chemin: string;
+}
+
+export const rechercher = (requete: string, espace: string | null) =>
+  invoke<Trouve[]>("rechercher", { requete, espace });
+export const listerNotes = () => invoke<NoteListee[]>("lister_notes");
+export const ouvrirJournal = (espace: string) => invoke<string>("ouvrir_journal", { espace });
+export const capturer = (espace: string, texte: string) => invoke<void>("capturer", { espace, texte });
+export const ouvrirCapture = () => invoke<void>("ouvrir_capture");
+export const fermerCapture = () => invoke<void>("fermer_capture");
 export const creerEspacesParDefaut = () => invoke<Config>("creer_espaces_par_defaut");
 export const retirerEspace = (id: string) => invoke<Config>("retirer_espace", { id });
 export const definirEspaceActif = (id: string) => invoke<void>("definir_espace_actif", { id });

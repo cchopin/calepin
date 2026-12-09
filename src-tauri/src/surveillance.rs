@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -13,6 +14,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::config::Espace;
 use crate::fichiers::SUFFIXE_TEMPORAIRE;
+use crate::recherche::Index;
 
 pub const EVENEMENT: &str = "fichiers-modifies";
 const DELAI_REGROUPEMENT: Duration = Duration::from_millis(300);
@@ -54,7 +56,7 @@ pub fn regrouper(racines: &[(String, Vec<PathBuf>)], chemins: &[PathBuf]) -> Vec
         .collect()
 }
 
-pub fn demarrer(app: AppHandle, espaces: &[Espace]) -> notify::Result<Surveillance> {
+pub fn demarrer(app: AppHandle, espaces: &[Espace], index: Arc<RwLock<Index>>) -> notify::Result<Surveillance> {
     let (emetteur, recepteur) = mpsc::channel::<PathBuf>();
     let mut surveillant = notify::recommended_watcher(move |resultat: notify::Result<notify::Event>| {
         if let Ok(evenement) = resultat {
@@ -68,6 +70,7 @@ pub fn demarrer(app: AppHandle, espaces: &[Espace]) -> notify::Result<Surveillan
     })?;
 
     let mut racines = Vec::new();
+    let dossiers: Vec<(String, PathBuf)> = espaces.iter().map(|e| (e.id.clone(), e.chemin.clone())).collect();
     for espace in espaces {
         if !espace.chemin.is_dir() {
             continue;
@@ -95,6 +98,17 @@ pub fn demarrer(app: AppHandle, espaces: &[Espace]) -> notify::Result<Surveillan
             }
             let modifications = regrouper(&racines, &lot);
             if !modifications.is_empty() {
+                // L'index de recherche suit les fichiers avant que l'interface soit prévenue.
+                if let Ok(mut index) = index.write() {
+                    for modification in &modifications {
+                        let Some((_, racine)) = dossiers.iter().find(|(id, _)| *id == modification.espace) else {
+                            continue;
+                        };
+                        for chemin in &modification.chemins {
+                            index.actualiser(&modification.espace, racine, chemin);
+                        }
+                    }
+                }
                 let _ = app.emit(EVENEMENT, modifications);
             }
         }

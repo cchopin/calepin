@@ -14,6 +14,8 @@
   import Icone from "./lib/composants/Icone.svelte";
   import MenuContextuel from "./lib/composants/MenuContextuel.svelte";
   import Onglets from "./lib/composants/Onglets.svelte";
+  import Palette from "./lib/composants/Palette.svelte";
+  import Recherche from "./lib/composants/Recherche.svelte";
   import VueActions from "./lib/composants/VueActions.svelte";
   import { creerEspacesParDefaut, etat, initialiser } from "./lib/etat.svelte";
   import { demarrer, synchro } from "./lib/synchro.svelte";
@@ -62,6 +64,8 @@
 {#if etat.dialogueTableau}<DialogueTableau />{/if}
 {#if etat.dialogueReunion}<DialogueReunion />{/if}
 {#if etat.dialogueCompteRendu}<DialogueCompteRendu />{/if}
+{#if etat.palette}<Palette />{/if}
+{#if etat.recherche}<Recherche />{/if}
 {#if synchro.dialogueDistant}<DialogueDistant />{/if}
 {#if synchro.conflits}<DialogueConflits espace={synchro.conflits} />{/if}
 {#if synchro.secrets}<DialogueSecrets espace={synchro.secrets} />{/if}

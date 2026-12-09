@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 6 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes). Voir `CHANGELOG.md`.
+État actuel : jalon 7 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -133,10 +133,44 @@ La vue « Actions ouvertes » (barre latérale, ou Cmd+Maj+A) rassemble les case
 
 Sur une note de réunion, le bouton « Compte rendu par mail » (ou menu Fichier > Compte rendu par mail, pour n'importe quelle note) prépare un brouillon : objet, décisions, actions avec leurs échéances. Le texte reste modifiable, puis s'ouvre dans la messagerie par défaut ou se copie dans le presse-papiers. Rien n'est envoyé par Carnet, et les destinataires restent à ajouter.
 
+### Palette de commandes
+
+Cmd+K ouvre la palette : tapez quelques lettres, flèches pour choisir, Entrée pour valider, Échap pour fermer.
+
+- **Ouvrir une note** de n'importe quel espace, par son titre, son dossier ou son espace. Les accents et les majuscules ne comptent pas.
+- **Créer** : la dernière ligne propose de créer une note portant le texte tapé, dans le dossier courant.
+- **Déplacer** : « Déplacer la note vers... » liste les dossiers de l'espace de la note ouverte.
+- **Changer d'espace** et lancer les commandes des menus (journal, note de réunion, synchronisation, recherche, capture rapide...).
+
+### Recherche
+
+Cmd+Maj+F, ou « Rechercher » dans la barre latérale. La recherche porte sur le texte et le chemin de toutes les notes, dans tous les espaces ou dans un seul.
+
+- Tous les mots tapés doivent se trouver dans la note. Des guillemets cherchent une expression exacte.
+- Les accents et les majuscules ne comptent pas, et un fragment suffit : `sys.datab` trouve `sys.databases`.
+- Chaque résultat montre jusqu'à trois lignes, mots trouvés en évidence. Un clic sur une ligne ouvre la note à cet endroit.
+
+L'index est construit en mémoire au lancement et suit les modifications, y compris celles faites hors de Carnet. Rien n'est écrit sur le disque.
+
+### Journal quotidien
+
+Cmd+J, ou « Journal du jour » dans la barre latérale, ouvre la note du jour de l'espace affiché : `Journal/AAAA/AAAA-MM-JJ.md`, créée au besoin avec la date en titre. Un fichier `.carnet/modeles/journal.md` dans l'espace remplace ce modèle (variables `{{titre}}`, `{{date}}`, `{{heure}}`).
+
+### Capture rapide
+
+Une icône de carnet est présente dans la barre de menus de macOS tant que Carnet est ouvert.
+
+- Un clic ouvre une petite fenêtre de saisie. Cmd+Entrée ajoute le texte à la fin de `Inbox.md` de l'espace choisi, daté, sous forme de puce. Échap ou un clic ailleurs referme la fenêtre ; le texte en cours est gardé.
+- L'espace choisi est mémorisé pour la fois suivante.
+- Un clic droit sur l'icône propose aussi la note de réunion, l'ouverture de Carnet et la fermeture.
+
 ### Raccourcis
 
 | Raccourci | Action |
 |---|---|
+| Cmd+K | Palette de commandes |
+| Cmd+Maj+F | Rechercher dans les notes |
+| Cmd+J | Journal du jour |
 | Cmd+N | Nouvelle note |
 | Cmd+Maj+N | Nouveau dossier |
 | Cmd+S | Enregistrer tout de suite |

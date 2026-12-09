@@ -226,6 +226,8 @@
     <p>Choisissez une note dans la barre latérale ou commencez-en une nouvelle.</p>
     <button class="principal" onclick={() => void nouvelleNote()}>Nouvelle note</button>
     <dl>
+      <dt><kbd>Cmd</kbd> <kbd>K</kbd></dt>
+      <dd>Palette de commandes</dd>
       <dt><kbd>Cmd</kbd> <kbd>N</kbd></dt>
       <dd>Nouvelle note</dd>
       <dt><kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>N</kbd></dt>

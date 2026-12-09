@@ -1,0 +1,377 @@
+//! Recherche plein texte : un index en mémoire, reconstruit au démarrage et tenu à jour à chaque
+//! enregistrement. La recherche ignore la casse et les accents, et trouve aussi des fragments
+//! (`sys.datab` trouve `sys.databases`), ce qui convient aux notes techniques.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::time::UNIX_EPOCH;
+
+use serde::Serialize;
+
+const TAILLE_MAX: u64 = 2 * 1024 * 1024;
+const EXTRAITS_MAX: usize = 3;
+const LARGEUR_EXTRAIT: usize = 160;
+const MARGE_EXTRAIT: usize = 40;
+
+/// Minuscule sans accent. Chaque caractère en donne exactement un : les positions se correspondent.
+fn plier_caractere(c: char) -> char {
+    let c = c.to_lowercase().next().unwrap_or(c);
+    match c {
+        'à' | 'â' | 'ä' | 'á' | 'ã' | 'å' => 'a',
+        'ç' => 'c',
+        'è' | 'é' | 'ê' | 'ë' => 'e',
+        'ì' | 'í' | 'î' | 'ï' => 'i',
+        'ñ' => 'n',
+        'ò' | 'ó' | 'ô' | 'ö' | 'õ' => 'o',
+        'ù' | 'ú' | 'û' | 'ü' => 'u',
+        'ý' | 'ÿ' => 'y',
+        '\u{2019}' => '\'',
+        '\u{a0}' | '\u{202f}' => ' ',
+        autre => autre,
+    }
+}
+
+pub fn plier(texte: &str) -> String {
+    texte.chars().map(plier_caractere).collect()
+}
+
+/// Mots de la requête, pliés. Des guillemets gardent une expression entière.
+pub fn termes(requete: &str) -> Vec<String> {
+    let mut termes = Vec::new();
+    let mut courant = String::new();
+    let mut entre_guillemets = false;
+    for c in plier(requete).chars() {
+        match c {
+            '"' => {
+                entre_guillemets = !entre_guillemets;
+                if !entre_guillemets && !courant.trim().is_empty() {
+                    termes.push(courant.trim().to_string());
+                    courant.clear();
+                }
+            }
+            c if c.is_whitespace() && !entre_guillemets => {
+                if !courant.is_empty() {
+                    termes.push(std::mem::take(&mut courant));
+                }
+            }
+            c => courant.push(c),
+        }
+    }
+    if !courant.trim().is_empty() {
+        termes.push(courant.trim().to_string());
+    }
+    termes.dedup();
+    termes
+}
+
+struct Ligne {
+    texte: String,
+    pliee: String,
+}
+
+struct Note {
+    lignes: Vec<Ligne>,
+    chemin_plie: String,
+    modifie: u64,
+}
+
+impl Note {
+    fn nouvelle(chemin: &str, texte: &str, modifie: u64) -> Self {
+        Note {
+            lignes: texte.lines().map(|l| Ligne { texte: l.to_string(), pliee: plier(l) }).collect(),
+            chemin_plie: plier(chemin.trim_end_matches(".md")),
+            modifie,
+        }
+    }
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Extrait {
+    /// Numéro de ligne dans la note, à partir de 1.
+    pub ligne: usize,
+    pub texte: String,
+    /// Passages à mettre en évidence dans `texte`, en unités UTF-16 (début, fin).
+    pub marques: Vec<(usize, usize)>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Resultat {
+    pub espace: String,
+    pub chemin: String,
+    pub extraits: Vec<Extrait>,
+    /// Nombre de lignes de la note qui contiennent au moins un mot cherché.
+    pub lignes: usize,
+}
+
+#[derive(Serialize, Debug, PartialEq, Clone)]
+pub struct NoteListee {
+    pub espace: String,
+    pub chemin: String,
+}
+
+/// Positions, en caractères, des occurrences des termes dans une ligne pliée. Fusionnées et triées.
+fn occurrences(pliee: &str, termes: &[String]) -> Vec<(usize, usize)> {
+    let mut plages: Vec<(usize, usize)> = Vec::new();
+    for terme in termes {
+        let longueur = terme.chars().count();
+        for (octet, _) in pliee.match_indices(terme.as_str()) {
+            let debut = pliee[..octet].chars().count();
+            plages.push((debut, debut + longueur));
+        }
+    }
+    plages.sort_unstable();
+    let mut fusion: Vec<(usize, usize)> = Vec::new();
+    for (debut, fin) in plages {
+        match fusion.last_mut() {
+            Some(derniere) if debut <= derniere.1 => derniere.1 = derniere.1.max(fin),
+            _ => fusion.push((debut, fin)),
+        }
+    }
+    fusion
+}
+
+fn extrait(numero: usize, ligne: &Ligne, plages: &[(usize, usize)]) -> Extrait {
+    let caracteres: Vec<char> = ligne.texte.chars().collect();
+    let premier = plages.first().map(|p| p.0).unwrap_or(0);
+    let debut = if caracteres.len() <= LARGEUR_EXTRAIT { 0 } else { premier.saturating_sub(MARGE_EXTRAIT) };
+    let fin = (debut + LARGEUR_EXTRAIT).min(caracteres.len());
+    let prefixe = if debut > 0 { "…" } else { "" };
+    let suffixe = if fin < caracteres.len() { "…" } else { "" };
+    let utf16 = |jusque: usize| -> usize {
+        prefixe.encode_utf16().count() + caracteres[debut..jusque].iter().map(|c| c.len_utf16()).sum::<usize>()
+    };
+    let marques = plages
+        .iter()
+        .filter(|(d, f)| *d < fin && *f > debut)
+        .map(|(d, f)| (utf16((*d).max(debut)), utf16((*f).min(fin))))
+        .collect();
+    let texte: String = caracteres[debut..fin].iter().collect();
+    Extrait { ligne: numero, texte: format!("{prefixe}{texte}{suffixe}"), marques }
+}
+
+#[derive(Default)]
+pub struct Index {
+    notes: BTreeMap<(String, String), Note>,
+}
+
+fn est_visible(relatif: &str) -> bool {
+    relatif.split('/').all(|partie| !partie.starts_with('.') && partie != "assets")
+}
+
+fn date_de_modification(chemin: &Path) -> u64 {
+    fs::metadata(chemin)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|d| d.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+impl Index {
+    pub fn taille(&self) -> usize {
+        self.notes.len()
+    }
+
+    /// Remplace le texte indexé d'une note.
+    pub fn definir(&mut self, espace: &str, chemin: &str, texte: &str, modifie: u64) {
+        self.notes.insert((espace.to_string(), chemin.to_string()), Note::nouvelle(chemin, texte, modifie));
+    }
+
+    fn retirer_sous(&mut self, espace: &str, relatif: &str) {
+        let prefixe = format!("{relatif}/");
+        self.notes.retain(|(e, c), _| e != espace || !(relatif.is_empty() || c == relatif || c.starts_with(&prefixe)));
+    }
+
+    fn parcourir(&mut self, espace: &str, racine: &Path, relatif: &str) {
+        let chemin = if relatif.is_empty() { racine.to_path_buf() } else { racine.join(relatif) };
+        let Ok(infos) = fs::metadata(&chemin) else { return };
+        if infos.is_dir() {
+            let Ok(entrees) = fs::read_dir(&chemin) else { return };
+            for entree in entrees.filter_map(Result::ok) {
+                let nom = entree.file_name().to_string_lossy().into_owned();
+                if nom.starts_with('.') || nom == "assets" {
+                    continue;
+                }
+                let enfant = if relatif.is_empty() { nom } else { format!("{relatif}/{nom}") };
+                self.parcourir(espace, racine, &enfant);
+            }
+        } else if infos.is_file() && relatif.to_lowercase().ends_with(".md") && infos.len() <= TAILLE_MAX {
+            if let Ok(texte) = fs::read_to_string(&chemin) {
+                self.definir(espace, relatif, &texte, date_de_modification(&chemin));
+            }
+        }
+    }
+
+    /// Relit un fichier ou un dossier de l'espace : ce qui a disparu quitte l'index.
+    pub fn actualiser(&mut self, espace: &str, racine: &Path, relatif: &str) {
+        self.retirer_sous(espace, relatif);
+        if est_visible(relatif) {
+            self.parcourir(espace, racine, relatif);
+        }
+    }
+
+    pub fn indexer_espace(&mut self, espace: &str, racine: &Path) {
+        self.actualiser(espace, racine, "");
+    }
+
+    /// Toutes les notes connues, pour la palette de commandes.
+    pub fn notes(&self) -> Vec<NoteListee> {
+        self.notes.keys().map(|(espace, chemin)| NoteListee { espace: espace.clone(), chemin: chemin.clone() }).collect()
+    }
+
+    /// Notes qui contiennent tous les termes (dans leur texte ou leur chemin), les meilleures d'abord.
+    pub fn chercher(&self, requete: &str, espace: Option<&str>, limite: usize) -> Vec<Resultat> {
+        let termes = termes(requete);
+        if termes.is_empty() {
+            return Vec::new();
+        }
+        let mut trouves: Vec<(usize, u64, Resultat)> = Vec::new();
+        for ((e, chemin), note) in &self.notes {
+            if espace.is_some_and(|voulu| voulu != e) {
+                continue;
+            }
+            let dans_le_chemin = termes.iter().filter(|t| note.chemin_plie.contains(t.as_str())).count();
+            let tous = termes.iter().all(|t| {
+                note.chemin_plie.contains(t.as_str()) || note.lignes.iter().any(|l| l.pliee.contains(t.as_str()))
+            });
+            if !tous {
+                continue;
+            }
+            let mut extraits = Vec::new();
+            let mut lignes = 0;
+            for (i, ligne) in note.lignes.iter().enumerate() {
+                let plages = occurrences(&ligne.pliee, &termes);
+                if plages.is_empty() {
+                    continue;
+                }
+                lignes += 1;
+                if extraits.len() < EXTRAITS_MAX {
+                    extraits.push(extrait(i + 1, ligne, &plages));
+                }
+            }
+            let score = dans_le_chemin * 20 + lignes.min(10);
+            trouves.push((score, note.modifie, Resultat { espace: e.clone(), chemin: chemin.clone(), extraits, lignes }));
+        }
+        trouves.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.chemin.cmp(&b.2.chemin)));
+        trouves.into_iter().take(limite).map(|(_, _, r)| r).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn index() -> Index {
+        let mut index = Index::default();
+        index.definir("pro", "mssql/Sauvegardes.md", "# Sauvegardes\n\nVérifier les sauvegardes complètes.\nSELECT name FROM sys.databases;\n", 10);
+        index.definir("pro", "Réunions/2026-12-09 - Comité sécurité.md", "Décision : rotation des clés.\nPoint sur les sauvegardes.\n", 20);
+        index.definir("perso", "Recettes/Crêpes.md", "Farine, œufs, lait.\n", 30);
+        index
+    }
+
+    fn chemins(resultats: &[Resultat]) -> Vec<&str> {
+        resultats.iter().map(|r| r.chemin.as_str()).collect()
+    }
+
+    #[test]
+    fn plie_la_casse_et_les_accents_caractere_par_caractere() {
+        assert_eq!(plier("Vérifié À Noël, ça"), "verifie a noel, ca");
+        assert_eq!(plier("ÉLÈVE").chars().count(), 5);
+        assert_eq!(plier("l\u{2019}œuf"), "l'œuf");
+    }
+
+    #[test]
+    fn decoupe_la_requete_et_garde_les_expressions() {
+        assert_eq!(termes("  Clés  rotation "), ["cles", "rotation"]);
+        assert_eq!(termes("\"rotation des clés\" point"), ["rotation des cles", "point"]);
+        assert!(termes("  \"\" ").is_empty());
+    }
+
+    #[test]
+    fn trouve_sans_tenir_compte_des_accents_ni_de_la_casse() {
+        let i = index();
+        assert_eq!(chemins(&i.chercher("VERIFIER", None, 10)), ["mssql/Sauvegardes.md"]);
+        assert_eq!(chemins(&i.chercher("crepes", None, 10)), ["Recettes/Crêpes.md"]);
+        assert!(i.chercher("absent", None, 10).is_empty());
+        assert!(i.chercher("   ", None, 10).is_empty());
+    }
+
+    #[test]
+    fn trouve_des_fragments_de_code() {
+        assert_eq!(chemins(&index().chercher("sys.datab", None, 10)), ["mssql/Sauvegardes.md"]);
+    }
+
+    #[test]
+    fn exige_tous_les_mots_et_classe_le_titre_en_premier() {
+        let i = index();
+        // « sauvegardes » est dans les deux notes pro ; le titre l'emporte sur la date.
+        assert_eq!(chemins(&i.chercher("sauvegardes", None, 10)), ["mssql/Sauvegardes.md", "Réunions/2026-12-09 - Comité sécurité.md"]);
+        assert_eq!(chemins(&i.chercher("sauvegardes rotation", None, 10)), ["Réunions/2026-12-09 - Comité sécurité.md"]);
+        // Un mot peut venir du chemin et l'autre du texte.
+        assert_eq!(chemins(&i.chercher("mssql select", None, 10)), ["mssql/Sauvegardes.md"]);
+        assert_eq!(chemins(&i.chercher("\"rotation des clés\"", None, 10)).len(), 1);
+        assert!(i.chercher("\"clés des rotation\"", None, 10).is_empty());
+    }
+
+    #[test]
+    fn filtre_par_espace_et_limite() {
+        let i = index();
+        assert!(i.chercher("sauvegardes", Some("perso"), 10).is_empty());
+        assert_eq!(i.chercher("sauvegardes", Some("pro"), 1).len(), 1);
+    }
+
+    #[test]
+    fn les_extraits_situent_et_marquent_les_occurrences() {
+        let r = &index().chercher("sauvegardes", None, 10)[0];
+        assert_eq!(r.lignes, 2);
+        assert_eq!(r.extraits[0], Extrait { ligne: 1, texte: "# Sauvegardes".into(), marques: vec![(2, 13)] });
+        assert_eq!(r.extraits[1].ligne, 3);
+        assert_eq!(r.extraits[1].marques, [(13, 24)]);
+    }
+
+    #[test]
+    fn un_long_extrait_est_recentre_et_les_marques_suivent() {
+        let mut i = Index::default();
+        let ligne = format!("{} 😀 cible {}", "a".repeat(200), "b".repeat(200));
+        i.definir("e", "n.md", &ligne, 0);
+        let e = &i.chercher("cible", None, 1)[0].extraits[0];
+        assert!(e.texte.starts_with('…') && e.texte.ends_with('…'));
+        let (debut, fin) = e.marques[0];
+        let unites: Vec<u16> = e.texte.encode_utf16().collect();
+        assert_eq!(String::from_utf16(&unites[debut..fin]).unwrap(), "cible");
+    }
+
+    #[test]
+    fn suit_les_fichiers_du_disque() {
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir_all(d.path().join("Projets/assets")).unwrap();
+        fs::create_dir_all(d.path().join(".carnet")).unwrap();
+        fs::write(d.path().join("Projets/a.md"), "alpha").unwrap();
+        fs::write(d.path().join("Projets/b.md"), "bêta").unwrap();
+        fs::write(d.path().join("Projets/assets/c.md"), "alpha caché").unwrap();
+        fs::write(d.path().join(".carnet/d.md"), "alpha caché").unwrap();
+        fs::write(d.path().join("e.txt"), "alpha").unwrap();
+        let mut i = Index::default();
+        i.indexer_espace("e", d.path());
+        assert_eq!(i.taille(), 2);
+        assert_eq!(chemins(&i.chercher("alpha", None, 10)), ["Projets/a.md"]);
+
+        fs::write(d.path().join("Projets/a.md"), "gamma").unwrap();
+        i.actualiser("e", d.path(), "Projets/a.md");
+        assert!(i.chercher("alpha", None, 10).is_empty());
+        assert_eq!(i.chercher("gamma", None, 10).len(), 1);
+
+        // Dossier renommé : l'ancien chemin disparaît, le nouveau est lu en entier.
+        fs::rename(d.path().join("Projets"), d.path().join("Archives")).unwrap();
+        i.actualiser("e", d.path(), "Projets");
+        i.actualiser("e", d.path(), "Archives");
+        assert_eq!(i.notes().iter().map(|n| n.chemin.as_str()).collect::<Vec<_>>(), ["Archives/a.md", "Archives/b.md"]);
+
+        fs::remove_file(d.path().join("Archives/b.md")).unwrap();
+        i.actualiser("e", d.path(), "Archives/b.md");
+        assert_eq!(i.taille(), 1);
+        i.actualiser("e", d.path(), ".carnet/d.md");
+        assert_eq!(i.taille(), 1);
+    }
+}

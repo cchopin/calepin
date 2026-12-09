@@ -2,6 +2,13 @@
 
 ## Non publié
 
+### Jalon 7 : navigation et capture
+
+- Palette de commandes (Cmd+K) : ouvrir, créer et déplacer une note, changer d'espace, lancer une commande.
+- Recherche plein texte (Cmd+Maj+F) dans tous les espaces ou un seul, avec extraits et ouverture à la ligne.
+- Journal quotidien (Cmd+J) dans `Journal/AAAA/AAAA-MM-JJ.md`.
+- Capture rapide depuis la barre de menus de macOS, ajoutée à `Inbox.md` de l'espace choisi.
+
 ### Jalon 6 : notes de réunion et actions ouvertes
 
 - Note de réunion préremplie depuis le Calendrier de macOS, par un raccourci global (Cmd+Maj+M, réglable).

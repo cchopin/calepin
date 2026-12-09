@@ -1,4 +1,5 @@
 pub mod actions;
+mod barre_menus;
 pub mod calendrier;
 mod commandes;
 pub mod config;
@@ -6,7 +7,9 @@ pub mod erreur;
 pub mod espaces;
 pub mod fichiers;
 pub mod git;
+pub mod journal;
 mod menu;
+pub mod recherche;
 pub mod reunions;
 pub mod secrets;
 pub mod surveillance;
@@ -34,7 +37,7 @@ pub fn run() {
         .setup(|app| {
             let dossier_config = config::dossier_config()?;
             let config = config::charger(&dossier_config)?;
-            app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None), verrous: Mutex::default() });
+            app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None), verrous: Mutex::default(), index: Default::default() });
             app.state::<Etat>().appliquer_espaces(app.handle());
 
             // Raccourci global de la note de réunion, actif même quand Carnet est en arrière-plan.
@@ -45,6 +48,7 @@ pub fn run() {
                 }
             }
 
+            barre_menus::installer(app.handle())?;
             app.set_menu(menu::construire(app.handle())?)?;
             app.on_menu_event(|app, evenement| menu::relayer(app, evenement.id().as_ref()));
             Ok(())
@@ -77,6 +81,12 @@ pub fn run() {
             commandes::evenements_proches,
             commandes::creer_note_reunion,
             commandes::lister_actions,
+            commandes::rechercher,
+            commandes::lister_notes,
+            commandes::ouvrir_journal,
+            commandes::capturer,
+            commandes::ouvrir_capture,
+            commandes::fermer_capture,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Carnet");

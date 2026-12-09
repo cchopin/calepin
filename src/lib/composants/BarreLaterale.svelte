@@ -1,6 +1,6 @@
 <script lang="ts">
   import { compterNotes, couleurEspace, initiale } from "../espaces";
-  import { deplacer, etat, glisser, menuArbre, menuEspaces, nouveauDossier, nouvelleNote } from "../etat.svelte";
+  import { commande, deplacer, etat, glisser, menuArbre, menuEspaces, nouveauDossier, nouvelleNote } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import NoeudArbre from "./NoeudArbre.svelte";
 
@@ -35,6 +35,14 @@
     </button>
   {/if}
 
+  <button class="raccourci" title="Recherche dans toutes les notes (Cmd+Maj+F)" onclick={() => commande("rechercher")}>
+    <Icone nom="loupe" taille={15} />
+    Rechercher
+  </button>
+  <button class="raccourci" title="Note du jour (Cmd+J)" onclick={() => commande("journal")}>
+    <Icone nom="jour" taille={15} />
+    Journal du jour
+  </button>
   <button
     class="raccourci"
     class:actif={etat.vue === "actions"}
@@ -122,7 +130,7 @@
     display: flex;
     align-items: center;
     gap: 9px;
-    margin: 6px 10px 0;
+    margin: 2px 10px 0;
     padding: 5px 12px;
     border: none;
     border-radius: 7px;

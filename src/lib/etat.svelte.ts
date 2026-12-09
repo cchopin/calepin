@@ -46,6 +46,8 @@ export const etat = $state({
   /** Réunions parmi lesquelles choisir pour la note de réunion. */
   dialogueReunion: null as api.Evenement[] | null,
   dialogueCompteRendu: false,
+  palette: false,
+  recherche: false,
   /** Espace des notes de réunion, s'il est fixé dans la configuration. */
   espaceReunions: null as string | null,
   erreur: null as string | null,
@@ -296,6 +298,39 @@ export async function creerNoteReunion(evenement: api.Evenement | null) {
   if (notes >= 0) pont.allerALigne(notes + 2);
 }
 
+// --- Navigation : palette, recherche, journal ---
+
+/** Ouvre une note de n'importe quel espace, la montre dans l'arborescence et place le curseur. */
+export async function ouvrirA(espace: string, chemin: string, ligne?: number) {
+  if (espace !== etat.espaceActif) await changerEspace(espace);
+  deplier(dossierParent(chemin));
+  await ouvrirNote(espace, chemin);
+  if (ligne === undefined) return;
+  await tick();
+  pont.allerALigne(ligne);
+}
+
+/** Note du jour de l'espace affiché, créée au besoin ; le curseur va à la fin. */
+export async function journal() {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  const chemin = await essayer(() => api.ouvrirJournal(espace));
+  if (chemin === undefined) return;
+  await rafraichirArbre();
+  await ouvrirA(espace, chemin, Number.MAX_SAFE_INTEGER);
+}
+
+/** Crée une note au titre donné dans le dossier courant et l'ouvre. */
+export async function creerNoteNommee(nom: string) {
+  const espace = etat.espaceActif;
+  if (!espace || nom.trim() === "") return;
+  const dossier = etat.dossierCourant;
+  const chemin = await essayer(() => api.creerNote(espace, dossier, nom.trim()));
+  if (chemin === undefined) return;
+  await rafraichirArbre();
+  await ouvrirA(espace, chemin, Number.MAX_SAFE_INTEGER);
+}
+
 // --- Menus contextuels ---
 
 export function ouvrirMenu(x: number, y: number, entrees: EntreeMenu[]) {
@@ -466,6 +501,11 @@ async function surModifications(modifications: api.Modification[]) {
   }
 }
 
+/** Exécute une commande par son identifiant de menu. */
+export function commande(identifiant: string) {
+  surMenu(identifiant);
+}
+
 function surMenu(identifiant: string) {
   if (identifiant.startsWith("diagramme-")) {
     if (etat.actif !== null) pont.insererBloc(blocMermaid(identifiant.slice("diagramme-".length) as NomModele));
@@ -492,6 +532,17 @@ function surMenu(identifiant: string) {
       break;
     case "actions-ouvertes":
       etat.vue = etat.vue === "actions" ? "notes" : "actions";
+      break;
+    case "palette":
+      etat.recherche = false;
+      etat.palette = !etat.palette;
+      break;
+    case "rechercher":
+      etat.palette = false;
+      etat.recherche = true;
+      break;
+    case "journal":
+      void journal();
       break;
     case "compte-rendu":
       if (etat.actif !== null) etat.dialogueCompteRendu = true;

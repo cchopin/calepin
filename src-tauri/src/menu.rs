@@ -22,6 +22,8 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&MenuItemBuilder::with_id("nouvelle-note", "Nouvelle note").accelerator("CmdOrCtrl+N").build(app)?)
         // Sans raccourci affiché : celui de la note de réunion est global et réglable.
         .item(&MenuItemBuilder::with_id("note-reunion", "Note de réunion").build(app)?)
+        .item(&MenuItemBuilder::with_id("journal", "Journal du jour").accelerator("CmdOrCtrl+J").build(app)?)
+        .item(&MenuItemBuilder::with_id("capture-rapide", "Capture rapide...").build(app)?)
         .item(
             &MenuItemBuilder::with_id("nouveau-dossier", "Nouveau dossier")
                 .accelerator("CmdOrCtrl+Shift+N")
@@ -49,6 +51,12 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&PredefinedMenuItem::copy(app, Some("Copier"))?)
         .item(&PredefinedMenuItem::paste(app, Some("Coller"))?)
         .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
+        .separator()
+        .item(
+            &MenuItemBuilder::with_id("rechercher", "Rechercher dans les notes")
+                .accelerator("CmdOrCtrl+Shift+F")
+                .build(app)?,
+        )
         .build()?;
 
     let diagramme = |id: &str, libelle: &str| MenuItemBuilder::with_id(format!("diagramme-{id}"), libelle).build(app);
@@ -70,6 +78,7 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()?;
 
     let affichage = SubmenuBuilder::new(app, "Affichage")
+        .item(&MenuItemBuilder::with_id("palette", "Palette de commandes").accelerator("CmdOrCtrl+K").build(app)?)
         .item(
             &MenuItemBuilder::with_id("actions-ouvertes", "Actions ouvertes")
                 .accelerator("CmdOrCtrl+Shift+A")
@@ -86,5 +95,12 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 pub fn relayer(app: &AppHandle, identifiant: &str) {
+    if identifiant == "capture-rapide" {
+        crate::barre_menus::montrer_capture(app, None);
+        return;
+    }
+    if identifiant.starts_with("barre-") {
+        return; // menu de l'icône de la barre de menus, traité par elle
+    }
     let _ = app.emit(EVENEMENT, identifiant);
 }

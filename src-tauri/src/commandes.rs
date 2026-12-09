@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request};
@@ -12,6 +12,8 @@ use tauri_plugin_dialog::DialogExt;
 use crate::actions::Action;
 use crate::calendrier;
 use crate::config::{self, Config};
+use crate::journal;
+use crate::recherche::{Index, NoteListee, Resultat as Trouve};
 use crate::reunions::{self, Evenement};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
@@ -26,6 +28,8 @@ pub struct Etat {
     pub surveillance: Mutex<Option<Surveillance>>,
     /// Un verrou par espace : deux opérations Git ne se croisent jamais dans un même dépôt.
     pub verrous: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+    /// Index de recherche plein texte, partagé avec la surveillance des fichiers.
+    pub index: Arc<RwLock<Index>>,
 }
 
 impl Etat {
@@ -65,9 +69,21 @@ impl Etat {
                 eprintln!("images de l'espace {} inaccessibles : {e}", espace.nom);
             }
         }
+        // L'index est reconstruit à part : la recherche reste disponible pendant ce temps.
+        let index = self.index.clone();
+        let a_indexer = espaces.clone();
+        std::thread::spawn(move || {
+            let mut neuf = Index::default();
+            for espace in &a_indexer {
+                neuf.indexer_espace(&espace.id, &espace.chemin);
+            }
+            if let Ok(mut courant) = index.write() {
+                *courant = neuf;
+            }
+        });
         let mut garde = self.surveillance.lock().unwrap();
         *garde = None;
-        match surveillance::demarrer(app.clone(), &espaces) {
+        match surveillance::demarrer(app.clone(), &espaces, self.index.clone()) {
             Ok(s) => *garde = Some(s),
             Err(e) => eprintln!("surveillance des espaces indisponible : {e}"),
         }
@@ -173,7 +189,17 @@ pub fn lire_note(etat: State<'_, Etat>, espace: String, chemin: String) -> Resul
 
 #[tauri::command]
 pub fn ecrire_note(etat: State<'_, Etat>, espace: String, chemin: String, contenu: String) -> Resultat<()> {
-    fichiers::ecrire(&etat.racine(&espace)?, &chemin, &contenu)
+    fichiers::ecrire(&etat.racine(&espace)?, &chemin, &contenu)?;
+    if chemin.to_lowercase().ends_with(".md") {
+        let instant = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if let Ok(mut index) = etat.index.write() {
+            index.definir(&espace, &chemin, &contenu, instant);
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -369,4 +395,42 @@ pub fn lister_actions(etat: State<'_, Etat>) -> Vec<ActionsEspace> {
             espace: e.id,
         })
         .collect()
+}
+
+// --- Recherche, journal et capture ---
+
+const RESULTATS_MAX: usize = 50;
+
+/// Recherche plein texte dans tous les espaces, ou dans un seul.
+#[tauri::command(async)]
+pub fn rechercher(etat: State<'_, Etat>, requete: String, espace: Option<String>) -> Vec<Trouve> {
+    etat.index.read().map(|i| i.chercher(&requete, espace.as_deref(), RESULTATS_MAX)).unwrap_or_default()
+}
+
+/// Toutes les notes de tous les espaces, pour la palette de commandes.
+#[tauri::command(async)]
+pub fn lister_notes(etat: State<'_, Etat>) -> Vec<NoteListee> {
+    etat.index.read().map(|i| i.notes()).unwrap_or_default()
+}
+
+/// Chemin de la note du jour dans le journal de l'espace, créée au besoin.
+#[tauri::command(async)]
+pub fn ouvrir_journal(etat: State<'_, Etat>, espace: String) -> Resultat<String> {
+    journal::ouvrir(&etat.racine(&espace)?, chrono::Local::now().naive_local())
+}
+
+/// Ajoute une saisie rapide à `Inbox.md` de l'espace.
+#[tauri::command(async)]
+pub fn capturer(etat: State<'_, Etat>, espace: String, texte: String) -> Resultat<()> {
+    journal::capturer(&etat.racine(&espace)?, &texte, chrono::Local::now().naive_local())
+}
+
+#[tauri::command]
+pub fn ouvrir_capture(app: AppHandle) {
+    crate::barre_menus::montrer_capture(&app, None);
+}
+
+#[tauri::command]
+pub fn fermer_capture(app: AppHandle) {
+    crate::barre_menus::masquer_capture(&app);
 }
