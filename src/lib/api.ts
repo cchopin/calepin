@@ -159,6 +159,7 @@ export const ouvrirCapture = () => invoke<void>("ouvrir_capture");
 export const fermerCapture = () => invoke<void>("fermer_capture");
 export const creerEspacesParDefaut = () => invoke<Config>("creer_espaces_par_defaut");
 export const retirerEspace = (id: string) => invoke<Config>("retirer_espace", { id });
+export const renommerEspace = (id: string, nom: string) => invoke<Config>("renommer_espace", { id, nom });
 export const definirEspaceActif = (id: string) => invoke<void>("definir_espace_actif", { id });
 export const listerArborescence = (espace: string) => invoke<Noeud[]>("lister_arborescence", { espace });
 export const lireNote = (espace: string, chemin: string) => invoke<string>("lire_note", { espace, chemin });

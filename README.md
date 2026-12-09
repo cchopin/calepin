@@ -221,6 +221,10 @@ Menu Carnet > « Réglages... » (Cmd+,) :
 
 Clic droit sur une note > « Ajouter aux favoris » (ou la palette, ou le menu Fichier) l'épingle en haut de la barre latérale. Les favoris sont propres à chaque espace, rangés dans `.carnet/reglages.json` : ils suivent l'espace sur vos autres Mac, et les renommages.
 
+### Renommer un espace
+
+Sélecteur d'espace > « Renommer cet espace... ». Seul le nom affiché change : le dossier sur le disque et le dépôt distant restent les mêmes. Les liens `[[ancien nom:Titre]]` sont corrigés dans tous les espaces. Si l'espace s'appelait « pro », les notes de réunion continuent d'y aller.
+
 ### Renommer
 
 F2 renomme l'élément sélectionné dans l'arborescence. Dans l'éditeur, F2 (ou un double-clic sur le titre au-dessus de la note, ou Fichier > « Renommer la note... ») renomme la note ouverte. Les liens `[[...]]` des autres notes suivent, y compris les liens `[[Dossier/Titre]]` quand un dossier est renommé ou déplacé.

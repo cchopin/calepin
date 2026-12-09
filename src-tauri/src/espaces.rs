@@ -104,9 +104,59 @@ pub fn retirer(config: &mut Config, id: &str) -> Resultat<()> {
     Ok(())
 }
 
+/// Change le nom affiché d'un espace. L'identifiant, le dossier et le dépôt ne bougent pas.
+/// Renvoie l'ancien nom.
+pub fn renommer(config: &mut Config, id: &str, nom: &str) -> Resultat<String> {
+    let nom = nom.trim();
+    let ancien = config.espace(id)?.nom.clone();
+    if nom.is_empty() {
+        return Err(Erreur::message("le nom de l'espace est vide"));
+    }
+    if nom.contains(':') || nom.contains('/') {
+        return Err(Erreur::message("le nom d'un espace ne peut contenir ni « : » ni « / »"));
+    }
+    let cle = crate::liens::cle(nom);
+    // Un lien `[[nom:Titre]]` cherche d'abord un identifiant : le nom ne doit pas en imiter un autre.
+    if config.espaces.iter().any(|e| e.id != id && (crate::liens::cle(&e.nom) == cle || crate::liens::cle(&e.id) == cle)) {
+        return Err(Erreur::message("un autre espace porte déjà ce nom"));
+    }
+    // Les notes de réunion allaient d'office dans l'espace nommé « pro » : elles y restent.
+    if config.espace_reunions.is_none() && ancien.eq_ignore_ascii_case("pro") && !nom.eq_ignore_ascii_case("pro") {
+        config.espace_reunions = Some(id.to_string());
+    }
+    config.espaces.iter_mut().find(|e| e.id == id).expect("espace vérifié").nom = nom.to_string();
+    Ok(ancien)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn renomme_un_espace_sans_toucher_au_reste() {
+        let d = tempfile::tempdir().unwrap();
+        let mut config = Config::default();
+        ajouter(&mut config, "pro", &d.path().join("pro").to_string_lossy(), d.path()).unwrap();
+        ajouter(&mut config, "perso", &d.path().join("perso").to_string_lossy(), d.path()).unwrap();
+        let chemin = config.espaces[0].chemin.clone();
+
+        assert_eq!(renommer(&mut config, "pro", "  Travail ").unwrap(), "pro");
+        assert_eq!(config.espaces[0].nom, "Travail");
+        assert_eq!(config.espaces[0].id, "pro");
+        assert_eq!(config.espaces[0].chemin, chemin);
+        // L'espace « pro » recevait les notes de réunion : c'est maintenant dit en toutes lettres.
+        assert_eq!(config.espace_reunions.as_deref(), Some("pro"));
+
+        // Changer seulement la casse de son propre nom est permis.
+        renommer(&mut config, "pro", "travail").unwrap();
+        for refuse in ["", "  ", "Perso", "perso", "a:b", "a/b"] {
+            assert!(renommer(&mut config, "pro", refuse).is_err(), "{refuse}");
+        }
+        assert!(renommer(&mut config, "absent", "x").is_err());
+        // Le nom d'un espace ne peut pas imiter l'identifiant d'un autre.
+        assert!(renommer(&mut config, "perso", "pro").is_err());
+        assert_eq!(config.espaces[0].nom, "travail");
+    }
 
     #[test]
     fn developpe_le_tilde() {

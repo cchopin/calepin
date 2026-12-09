@@ -66,6 +66,7 @@ export const etat = $state({
   menu: null as Menu | null,
   dialogueEspace: false,
   dialogueTableau: false,
+  dialogueRenommerEspace: false,
   /** Zone principale : les notes, ou la vue des actions ouvertes. */
   vue: "notes" as "notes" | "actions" | "tags",
   /** Tag affiché dans la vue par tag. */
@@ -294,6 +295,22 @@ export async function creerEspacesParDefaut() {
   if (!config) return;
   appliquerConfig(config);
   await rafraichirArbre();
+}
+
+/** Change le nom affiché de l'espace actif. Renvoie le message d'erreur, ou `null` si c'est fait. */
+export async function renommerEspaceActif(nom: string): Promise<string | null> {
+  const id = etat.espaceActif;
+  if (!id) return null;
+  // Les liens entre espaces sont corrigés sur le disque : les notes ouvertes y sont d'abord écrites.
+  await enregistrerTout();
+  try {
+    const config = await api.renommerEspace(id, nom);
+    etat.espaces = config.espaces;
+    etat.espaceReunions = config.espace_reunions;
+    return null;
+  } catch (e) {
+    return String(e);
+  }
 }
 
 export async function retirerEspaceActif() {
@@ -621,6 +638,7 @@ export function menuEspaces(x: number, y: number) {
     { libelle: "Ajouter un espace...", action: () => (etat.dialogueEspace = true), separateur: true },
     { libelle: "Dépôt distant...", action: () => crochets.menu("depot-distant") },
     { libelle: "Chiffrement de l'espace...", action: () => crochets.menu("chiffrement") },
+    { libelle: "Renommer cet espace...", action: () => (etat.dialogueRenommerEspace = true) },
     { libelle: "Retirer cet espace de Carnet", action: () => void retirerEspaceActif() },
   ]);
 }

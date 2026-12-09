@@ -283,6 +283,36 @@ pub fn espace_vise<'a>(prefixe: &str, espaces: &'a [(String, String)]) -> Option
         .map(|(id, _)| id.as_str())
 }
 
+/// Après le renommage d'un espace, corrige dans les notes d'un espace (`racine`, `notes`) les liens
+/// `[[ancien nom:note]]` qui désignaient `id` et ne le désigneraient plus. `avant` et `apres` sont
+/// les espaces connus, par (identifiant, nom), avant et après le renommage. Renvoie les notes réécrites.
+pub fn corriger_espace(
+    racine: &Path,
+    notes: &[String],
+    id: &str,
+    avant: &[(String, String)],
+    apres: &[(String, String)],
+) -> Vec<String> {
+    let Some(nouveau) = apres.iter().find(|(i, _)| i == id).map(|(_, nom)| nom.as_str()) else {
+        return Vec::new();
+    };
+    let mut reecrites = Vec::new();
+    for note in notes {
+        let Ok(texte) = fs::read_to_string(racine.join(note)) else { continue };
+        let corrige = reecrire(&texte, |cible| {
+            let (prefixe, reste) = separer_espace(cible)?;
+            (espace_vise(prefixe, avant) == Some(id) && espace_vise(prefixe, apres) != Some(id))
+                .then(|| format!("{nouveau}:{reste}"))
+        });
+        if let Some(corrige) = corrige {
+            if crate::fichiers::ecrire(racine, note, &corrige).is_ok() {
+                reecrites.push(note.clone());
+            }
+        }
+    }
+    reecrites
+}
+
 /// Après le renommage ou le déplacement d'un dossier (`ancien` vers `nouveau`, déjà fait sur le
 /// disque), corrige dans toutes les notes de l'espace les liens que l'opération a détournés :
 /// ceux qui visent une note du dossier, et ceux des notes du dossier dont le voisinage a changé.
@@ -319,6 +349,28 @@ pub fn corriger_dossier(racine: &Path, notes_avant: &[String], ancien: &str, nou
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn les_liens_suivent_un_espace_renomme() {
+        let d = tempfile::tempdir().unwrap();
+        let racine = d.path();
+        let texte = "[[Boulot:Plan]] [[boulot:Plan#partie|le plan]] [[pro:Plan]] [[Maison:Liste]] [[Plan]]\n`[[Boulot:Code]]`\n";
+        fs::write(racine.join("a.md"), texte).unwrap();
+        fs::write(racine.join("b.md"), "rien [[Maison:Liste]]\n").unwrap();
+        let paires = |noms: [(&str, &str); 2]| noms.map(|(a, b)| (a.to_string(), b.to_string())).to_vec();
+        let avant = paires([("pro", "Boulot"), ("perso", "Maison")]);
+        let apres = paires([("pro", "Travail"), ("perso", "Maison")]);
+        let notes = vec!["a.md".to_string(), "b.md".to_string(), "absente.md".to_string()];
+
+        assert_eq!(corriger_espace(racine, &notes, "pro", &avant, &apres), ["a.md"]);
+        // Le lien par identifiant marche toujours : il n'est pas touché. Le code non plus.
+        assert_eq!(
+            fs::read_to_string(racine.join("a.md")).unwrap(),
+            "[[Travail:Plan]] [[Travail:Plan#partie|le plan]] [[pro:Plan]] [[Maison:Liste]] [[Plan]]\n`[[Boulot:Code]]`\n"
+        );
+        // Rien à refaire au second passage.
+        assert!(corriger_espace(racine, &notes, "pro", &avant, &apres).is_empty());
+    }
 
     #[test]
     fn les_liens_suivent_un_dossier_renomme() {

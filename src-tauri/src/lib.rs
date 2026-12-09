@@ -89,6 +89,7 @@ pub fn run() {
             commandes::ajouter_espace,
             commandes::creer_espaces_par_defaut,
             commandes::retirer_espace,
+            commandes::renommer_espace,
             commandes::definir_espace_actif,
             commandes::lister_arborescence,
             commandes::lire_note,

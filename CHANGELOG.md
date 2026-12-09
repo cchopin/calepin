@@ -2,6 +2,10 @@
 
 ## Non publié
 
+### Renommer un espace
+
+- Menu des espaces > « Renommer cet espace... » : seul le nom affiché change, le dossier et le dépôt distant restent les mêmes. Les liens `[[ancien nom:Titre]]` sont corrigés dans tous les espaces, et les notes de réunion continuent d'aller dans l'espace qui s'appelait « pro ».
+
 ### Confort d'écriture et robustesse
 
 - Rechercher et remplacer dans la note (Cmd+F), en français.

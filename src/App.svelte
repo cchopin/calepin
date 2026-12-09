@@ -9,6 +9,7 @@
   import DialogueHistorique from "./lib/composants/DialogueHistorique.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
   import DialogueRaccourcis from "./lib/composants/DialogueRaccourcis.svelte";
+  import DialogueRenommerEspace from "./lib/composants/DialogueRenommerEspace.svelte";
   import DialogueReglages from "./lib/composants/DialogueReglages.svelte";
   import DialogueReunion from "./lib/composants/DialogueReunion.svelte";
   import DialogueSecrets from "./lib/composants/DialogueSecrets.svelte";
@@ -71,6 +72,7 @@
 {#if etat.menu}<MenuContextuel />{/if}
 {#if etat.dialogueEspace}<DialogueEspace />{/if}
 {#if etat.dialogueTableau}<DialogueTableau />{/if}
+{#if etat.dialogueRenommerEspace}<DialogueRenommerEspace />{/if}
 {#if etat.dialogueReunion}<DialogueReunion />{/if}
 {#if etat.dialogueCompteRendu}<DialogueCompteRendu />{/if}
 {#if etat.dialogueHistorique}<DialogueHistorique />{/if}

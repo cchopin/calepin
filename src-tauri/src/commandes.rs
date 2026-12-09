@@ -173,6 +173,23 @@ pub fn retirer_espace(app: AppHandle, etat: State<'_, Etat>, id: String) -> Resu
     Ok(config)
 }
 
+/// Renomme un espace et corrige, dans tous les espaces, les liens `[[ancien nom:note]]`.
+#[tauri::command]
+pub fn renommer_espace(etat: State<'_, Etat>, id: String, nom: String) -> Resultat<Config> {
+    let paires = |c: &Config| c.espaces.iter().map(|e| (e.id.clone(), e.nom.clone())).collect::<Vec<_>>();
+    let avant = paires(&etat.config.lock().unwrap());
+    let config = etat.modifier(|c| espaces::renommer(c, &id, &nom).map(|_| ()))?;
+    let apres = paires(&config);
+    for espace in &config.espaces {
+        let notes = etat.index.read().map(|index| index.chemins(&espace.id)).unwrap_or_default();
+        // Pas de synchronisation de cet espace pendant la réécriture de ses notes.
+        let verrou = etat.verrou(&espace.id);
+        let _garde = verrou.lock();
+        liens::corriger_espace(&espace.chemin, &notes, &id, &avant, &apres);
+    }
+    Ok(config)
+}
+
 #[tauri::command]
 pub fn definir_espace_actif(etat: State<'_, Etat>, id: String) -> Resultat<()> {
     etat.modifier(|c| {
