@@ -46,6 +46,18 @@ export interface EtatSynchro {
   modifications: number;
   a_envoyer: number;
   conflit: boolean;
+  chiffrement: EtatChiffrement;
+}
+
+/** `verrouille` : espace chiffré dont la clé manque sur ce Mac. */
+export type EtatChiffrement = "clair" | "actif" | "verrouille";
+
+export interface InfoChiffrement {
+  etat: EtatChiffrement;
+  /** Clé publique de l'espace, s'il est chiffré. */
+  destinataire: string | null;
+  /** Des notes de cet espace sont déjà sur le dépôt distant. */
+  deja_envoye: boolean;
 }
 
 /** Secret détecté dans un fichier ; la valeur elle-même n'est jamais transmise. */
@@ -58,7 +70,7 @@ export interface Trouvaille {
 }
 
 export interface Bilan {
-  issue: "a-jour" | "local" | "conflit" | "secrets";
+  issue: "a-jour" | "local" | "conflit" | "secrets" | "verrouille";
   secrets: Trouvaille[];
   etat: EtatSynchro;
 }
@@ -90,6 +102,12 @@ export const ajouterEspace = (nom: string, chemin: string, distant: string | nul
   invoke<Config>("ajouter_espace", { nom, chemin, distant, token });
 
 export const etatSynchro = (espace: string) => invoke<EtatSynchro>("etat_synchro", { espace });
+export const etatChiffrement = (espace: string) => invoke<InfoChiffrement>("etat_chiffrement", { espace });
+export const activerChiffrement = (espace: string) => invoke<InfoChiffrement>("activer_chiffrement", { espace });
+export const cleChiffrement = (espace: string) => invoke<string>("cle_chiffrement", { espace });
+export const exporterCle = (espace: string, chemin: string) => invoke<void>("exporter_cle", { espace, chemin });
+export const deverrouillerEspace = (espace: string, cle: string | null, fichier: string | null) =>
+  invoke<InfoChiffrement>("deverrouiller_espace", { espace, cle, fichier });
 export const synchroniser = (espace: string) => invoke<Bilan>("synchroniser", { espace });
 export const listerConflits = (espace: string) => invoke<Conflit[]>("lister_conflits", { espace });
 export const resoudreConflit = (espace: string, chemin: string, choix: Choix) =>

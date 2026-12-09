@@ -12,6 +12,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use crate::chiffrement;
 use crate::erreur::{Erreur, Resultat};
 use crate::fichiers;
 use crate::secrets::{self, Trouvaille};
@@ -32,8 +33,16 @@ fn commande(racine: &Path, args: &[&str]) -> Command {
     let mut c = Command::new("git");
     c.current_dir(racine)
         // Noms de fichiers accentués tels quels, messages en anglais stable pour les reconnaître.
-        .args(["-c", "core.quotepath=false"])
-        .args(args)
+        .args(["-c", "core.quotepath=false"]);
+    // Espace chiffré dont la clé est disponible : le filtre de chiffrement est branché sur chaque
+    // commande. Sans clé, Git manipule les fichiers chiffrés tels quels.
+    if let Some(destinataire) = chiffrement::destinataire_utilisable(racine) {
+        for (nom, valeur) in chiffrement::configuration() {
+            c.arg("-c").arg(format!("{nom}={valeur}"));
+        }
+        c.env(chiffrement::VARIABLE_DESTINATAIRE, destinataire);
+    }
+    c.args(args)
         .env("LC_ALL", "C")
         // Jamais de question posée dans un terminal invisible : mieux vaut un échec clair.
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -126,6 +135,7 @@ pub struct EtatSynchro {
     /// Commits locaux absents du dépôt distant.
     pub a_envoyer: usize,
     pub conflit: bool,
+    pub chiffrement: chiffrement::Etat,
 }
 
 pub fn est_depot(racine: &Path) -> bool {
@@ -191,6 +201,7 @@ pub fn etat(racine: &Path) -> Resultat<EtatSynchro> {
         modifications,
         a_envoyer,
         conflit: rebase_en_cours(racine) || !fichiers_en_conflit(racine)?.is_empty(),
+        chiffrement: chiffrement::etat(racine),
     })
 }
 
@@ -230,6 +241,12 @@ pub fn cloner(url: &str, destination: &Path) -> Resultat<()> {
     std::fs::create_dir_all(parent)?;
     let cible = destination.to_string_lossy();
     git_ok(parent, &["-c", ASSISTANT, "clone", "-q", "--", url, &cible])?;
+    // Dépôt chiffré dont la clé est déjà dans le Trousseau : les notes sont remises en clair.
+    if let Some(reglage) = chiffrement::reglage(destination) {
+        if let Ok(Some(secret)) = chiffrement::trousseau::lire(&reglage.destinataire) {
+            mettre_en_clair(destination, &secret)?;
+        }
+    }
     Ok(())
 }
 
@@ -379,6 +396,8 @@ pub enum Issue {
     Local,
     Conflit,
     Secrets,
+    /// Espace chiffré dont la clé manque sur ce Mac : rien n'est récupéré ni envoyé.
+    Verrouille,
 }
 
 #[derive(Serialize, Debug)]
@@ -397,6 +416,9 @@ fn pousser(racine: &Path) -> Resultat<()> {
         return Ok(());
     }
     let branche = branche(racine)?;
+    if chiffrement::destinataire(racine).is_some() {
+        garantir_chiffrement(racine, &branche)?;
+    }
     git_ok(racine, &["-c", ASSISTANT, "push", "-q", "-u", "origin", &branche])?;
     Ok(())
 }
@@ -445,6 +467,9 @@ fn poser_versions_locales(racine: &Path) -> Resultat<()> {
 /// `message` est le message du commit automatique.
 pub fn synchroniser(racine: &Path, message: &str) -> Resultat<Bilan> {
     initialiser(racine)?;
+    if chiffrement::etat(racine) == chiffrement::Etat::Verrouille {
+        return bilan(racine, Issue::Verrouille, vec![]);
+    }
     if rebase_en_cours(racine) {
         return bilan(racine, Issue::Conflit, vec![]);
     }
@@ -459,9 +484,22 @@ pub fn synchroniser(racine: &Path, message: &str) -> Resultat<Bilan> {
     let branche = branche(racine)?;
     if ref_distante(racine, &branche)? {
         let cible = format!("origin/{branche}");
+        // L'espace a été chiffré depuis un autre poste : il faut sa clé avant de récupérer.
+        if chiffrement::reglage(racine).is_none() {
+            if let Some(destinataire) = destinataire_distant(racine, &branche) {
+                chiffrement::annoncer(racine, &destinataire);
+                if !chiffrement::cle_disponible(&destinataire) {
+                    return bilan(racine, Issue::Verrouille, vec![]);
+                }
+            }
+        }
         if !a_des_commits(racine)? {
             git_ok(racine, &["reset", "-q", "--hard", &cible])?;
         } else {
+            // Un commit fait hors de Carnet sans le filtre est rechiffré avant d'aller plus loin.
+            if chiffrement::destinataire(racine).is_some() {
+                garantir_chiffrement(racine, &branche)?;
+            }
             let locaux: usize = git_ok(racine, &["rev-list", "--count", &format!("{cible}..HEAD")])?.parse().unwrap_or(0);
             let mut abouti = rebaser(racine, &cible)?;
             if !abouti && locaux > 1 {
@@ -477,8 +515,303 @@ pub fn synchroniser(racine: &Path, message: &str) -> Resultat<Bilan> {
             }
         }
     }
+    if chiffrement::reglage(racine).is_some() {
+        configurer_filtre(racine)?;
+    }
     pousser(racine)?;
     bilan(racine, Issue::AJour, vec![])
+}
+
+// --- Chiffrement ---
+
+fn git_avec_entree(racine: &Path, args: &[&str], entree: Vec<u8>) -> Resultat<Sortie> {
+    let lancement = |e: std::io::Error| Erreur::message(format!("impossible de lancer git : {e}"));
+    let mut enfant = commande(racine, args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(lancement)?;
+    // L'écriture se fait à part : Git répond pendant qu'il lit.
+    let ecrivain = enfant.stdin.take().map(|mut stdin| {
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(&entree);
+        })
+    });
+    let sortie = enfant.wait_with_output().map_err(lancement)?;
+    if let Some(ecrivain) = ecrivain {
+        let _ = ecrivain.join();
+    }
+    Ok(Sortie {
+        ok: sortie.status.success(),
+        stdout: sortie.stdout,
+        stderr: String::from_utf8_lossy(&sortie.stderr).trim().to_string(),
+    })
+}
+
+/// Inscrit le filtre dans la configuration du dépôt, pour que `git` dans un terminal chiffre
+/// et déchiffre lui aussi. Carnet, lui, le passe à chaque commande.
+fn configurer_filtre(racine: &Path) -> Resultat<()> {
+    for (nom, valeur) in chiffrement::configuration() {
+        if git(racine, &["config", "--local", "--get", nom])?.texte() != valeur {
+            git_ok(racine, &["config", "--local", nom, &valeur])?;
+        }
+    }
+    Ok(())
+}
+
+/// Parmi ces objets (identifiant, chemin), les chemins dont le contenu n'est pas chiffré.
+fn objets_en_clair(racine: &Path, objets: &[(String, String)]) -> Resultat<Vec<String>> {
+    if objets.is_empty() {
+        return Ok(Vec::new());
+    }
+    let entree: String = objets.iter().map(|(objet, _)| format!("{objet}\n")).collect();
+    let sortie = git_avec_entree(racine, &["cat-file", "--batch"], entree.into_bytes())?;
+    let illisible = || Erreur::message("vérification du chiffrement impossible : réponse de git inattendue");
+    let mut reste = &sortie.stdout[..];
+    let mut en_clair = Vec::new();
+    for (_, chemin) in objets {
+        let fin = reste.iter().position(|o| *o == b'\n').ok_or_else(illisible)?;
+        let entete = String::from_utf8_lossy(&reste[..fin]).into_owned();
+        reste = &reste[fin + 1..];
+        if entete.ends_with(" missing") {
+            return Err(illisible());
+        }
+        let taille: usize = entete.rsplit(' ').next().and_then(|t| t.parse().ok()).ok_or_else(illisible)?;
+        if reste.len() < taille + 1 {
+            return Err(illisible());
+        }
+        if !chiffrement::est_chiffre(&reste[..taille]) {
+            en_clair.push(chemin.clone());
+        }
+        reste = &reste[taille + 1..];
+    }
+    en_clair.sort();
+    en_clair.dedup();
+    Ok(en_clair)
+}
+
+/// Vrai pour un fichier ordinaire que le filtre doit chiffrer.
+fn a_chiffrer(mode: &str, chemin: &str) -> bool {
+    mode.starts_with("100") && !chiffrement::EN_CLAIR.contains(&chemin)
+}
+
+/// Fichiers d'un arbre Git dont le contenu n'est pas chiffré.
+fn arbre_en_clair(racine: &Path, arbre: &str) -> Resultat<Vec<String>> {
+    let liste = git(racine, &["ls-tree", "-r", "-z", arbre])?;
+    if !liste.ok {
+        return Err(Erreur::message(expliquer(&liste.stderr)));
+    }
+    let objets: Vec<(String, String)> = liste_z(&liste)
+        .into_iter()
+        .filter_map(|entree| {
+            let (infos, chemin) = entree.split_once('\t')?;
+            let mut champs = infos.split(' ');
+            let (mode, _genre, objet) = (champs.next()?, champs.next()?, champs.next()?);
+            a_chiffrer(mode, chemin).then(|| (objet.to_string(), chemin.to_string()))
+        })
+        .collect();
+    objets_en_clair(racine, &objets)
+}
+
+/// Fichiers non chiffrés parmi ce que les commits pas encore envoyés ajoutent ou modifient.
+fn envoi_en_clair(racine: &Path, cible: Option<&str>) -> Resultat<Vec<String>> {
+    let plage = cible.map(|c| format!("{c}..HEAD")).unwrap_or_else(|| "HEAD".to_string());
+    let journal = git(
+        racine,
+        &["log", "--format=", "--raw", "-z", "--no-abbrev", "--no-renames", "-m", "--diff-filter=AM", &plage],
+    )?;
+    if !journal.ok {
+        return Err(Erreur::message(expliquer(&journal.stderr)));
+    }
+    let morceaux: Vec<String> =
+        journal.stdout.split(|o| *o == 0).map(|m| String::from_utf8_lossy(m).trim_start_matches('\n').to_string()).collect();
+    let mut objets = Vec::new();
+    let mut i = 0;
+    while i + 1 < morceaux.len() {
+        if let Some(infos) = morceaux[i].strip_prefix(':') {
+            let champs: Vec<&str> = infos.split(' ').collect();
+            let chemin = &morceaux[i + 1];
+            if champs.len() >= 4 && a_chiffrer(champs[1], chemin) {
+                objets.push((champs[3].to_string(), chemin.clone()));
+            }
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    objets.sort();
+    objets.dedup();
+    objets_en_clair(racine, &objets)
+}
+
+/// Refait des commits en attente un seul commit dont tout le contenu passe par le filtre.
+/// L'état d'avant reste sous `refs/carnet/avant-assainissement`, jamais envoyé.
+fn assainir(racine: &Path, cible: Option<&str>) -> Resultat<()> {
+    git_ok(racine, &["add", "-A"])?;
+    git_ok(racine, &["add", "--renormalize", "."])?;
+    let arbre = git_ok(racine, &["write-tree"])?;
+    if !arbre_en_clair(racine, &arbre)?.is_empty() {
+        return Err(Erreur::message("le filtre de chiffrement ne s'applique pas : rien n'est envoyé"));
+    }
+    git_ok(racine, &["update-ref", "refs/carnet/avant-assainissement", "HEAD"])?;
+    let mut args = vec!["commit-tree", arbre.as_str(), "-m", "notes: chiffrement des modifications en attente"];
+    // Le nouveau commit part du dernier point commun avec le dépôt distant.
+    let base = match cible {
+        Some(cible) => git(racine, &["merge-base", "HEAD", cible])?,
+        None => Sortie { ok: false, stdout: Vec::new(), stderr: String::new() },
+    };
+    let parent = base.texte();
+    if base.ok {
+        args.extend(["-p", parent.as_str()]);
+    }
+    let commit = git_ok(racine, &avec_identite(racine, &args)?)?;
+    git_ok(racine, &["reset", "-q", "--soft", &commit])?;
+    Ok(())
+}
+
+/// Dernier contrôle avant l'envoi d'un espace chiffré : rien de lisible ne part.
+fn garantir_chiffrement(racine: &Path, branche: &str) -> Resultat<()> {
+    if chiffrement::etat(racine) != chiffrement::Etat::Actif {
+        return Err(Erreur::message("espace chiffré : sa clé manque sur ce Mac, rien n'est envoyé"));
+    }
+    let cible = ref_distante(racine, branche)?.then(|| format!("origin/{branche}"));
+    let mut en_clair = envoi_en_clair(racine, cible.as_deref())?;
+    if !en_clair.is_empty() {
+        assainir(racine, cible.as_deref())?;
+        en_clair = envoi_en_clair(racine, cible.as_deref())?;
+    }
+    if en_clair.is_empty() {
+        return Ok(());
+    }
+    let exemples = en_clair.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+    Err(Erreur::message(format!("envoi refusé : {} fichier(s) ne sont pas chiffrés ({exemples})", en_clair.len())))
+}
+
+/// Clé publique annoncée par le dépôt distant, s'il est chiffré.
+fn destinataire_distant(racine: &Path, branche: &str) -> Option<String> {
+    let sortie = git(racine, &["cat-file", "blob", &format!("origin/{branche}:{}", chiffrement::FICHIER)]).ok()?;
+    if !sortie.ok {
+        return None;
+    }
+    chiffrement::lire_reglage(&String::from_utf8_lossy(&sortie.stdout)).map(|r| r.destinataire)
+}
+
+/// Vrai si des notes de cet espace ont déjà été envoyées au dépôt distant.
+pub fn deja_envoye(racine: &Path) -> bool {
+    est_depot(racine)
+        && distant(racine).ok().flatten().is_some()
+        && branche(racine).and_then(|b| ref_distante(racine, &b)).unwrap_or(false)
+}
+
+/// Active le chiffrement de l'espace : nouvelle clé rangée dans le Trousseau, filtre Git, et
+/// commit de tout le contenu chiffré. Renvoie la clé publique.
+///
+/// Si rien n'a encore été envoyé, l'historique repart de ce commit : les anciennes versions en
+/// clair restent sur ce Mac (`refs/carnet/avant-chiffrement`) et ne partiront jamais. Si des
+/// notes ont déjà été envoyées, l'historique est gardé, et ce qui est sur le dépôt distant y reste.
+pub fn activer_chiffrement(racine: &Path) -> Resultat<String> {
+    initialiser(racine)?;
+    if rebase_en_cours(racine) {
+        return Err(Erreur::message("réglez d'abord le conflit de synchronisation en cours"));
+    }
+    if chiffrement::destinataire(racine).is_some() {
+        return Err(Erreur::message("cet espace est déjà chiffré"));
+    }
+    let (secret, destinataire) = chiffrement::generer();
+    chiffrement::trousseau::ecrire(&destinataire, &secret)?;
+
+    let attributs = racine.join(chiffrement::ATTRIBUTS);
+    let anciens = std::fs::read_to_string(&attributs).ok();
+    let defaire = |e: Erreur| -> Erreur {
+        let _ = std::fs::remove_file(racine.join(chiffrement::FICHIER));
+        let _ = match &anciens {
+            Some(texte) => std::fs::write(&attributs, texte),
+            None => std::fs::remove_file(&attributs),
+        };
+        if a_des_commits(racine).unwrap_or(false) {
+            let _ = git(racine, &["reset", "-q"]);
+        }
+        e
+    };
+
+    let preparer = || -> Resultat<()> {
+        std::fs::create_dir_all(racine.join(".carnet"))?;
+        let reglage = chiffrement::Reglage { version: 1, destinataire: destinataire.clone() };
+        fichiers::ecrire(racine, chiffrement::FICHIER, &(serde_json::to_string_pretty(&reglage)? + "\n"))?;
+        let mut texte = anciens.clone().unwrap_or_default();
+        if !texte.is_empty() && !texte.ends_with('\n') {
+            texte.push('\n');
+        }
+        texte.push_str(chiffrement::BLOC_ATTRIBUTS);
+        std::fs::write(&attributs, texte)?;
+        configurer_filtre(racine)?;
+
+        let envoye = deja_envoye(racine);
+        git_ok(racine, &["add", "-A"])?;
+        if a_des_commits(racine)? {
+            git_ok(racine, &["add", "--renormalize", "."])?;
+        }
+        let arbre = git_ok(racine, &["write-tree"])?;
+        let en_clair = arbre_en_clair(racine, &arbre)?;
+        if !en_clair.is_empty() {
+            return Err(Erreur::message(format!(
+                "le chiffrement ne s'applique pas à {} fichier(s) ({}) : rien n'a été changé",
+                en_clair.len(),
+                en_clair.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
+            )));
+        }
+        let message = "chore: activation du chiffrement";
+        if envoye {
+            git_ok(racine, &avec_identite(racine, &["commit", "-q", "-m", message])?)?;
+        } else {
+            if a_des_commits(racine)? {
+                git_ok(racine, &["update-ref", "refs/carnet/avant-chiffrement", "HEAD"])?;
+            }
+            let commit = git_ok(racine, &avec_identite(racine, &["commit-tree", &arbre, "-m", message])?)?;
+            git_ok(racine, &["update-ref", "HEAD", &commit])?;
+        }
+        Ok(())
+    };
+    preparer().map_err(defaire)?;
+    Ok(destinataire)
+}
+
+/// Donne à ce Mac la clé d'un espace chiffré ailleurs, et remet ses notes en clair sur le disque.
+pub fn deverrouiller(racine: &Path, secret: &str) -> Resultat<()> {
+    let destinataire = chiffrement::destinataire(racine)
+        .or_else(|| branche(racine).ok().and_then(|b| destinataire_distant(racine, &b)))
+        .ok_or_else(|| Erreur::message("cet espace n'est pas chiffré"))?;
+    if chiffrement::public_de(secret)? != destinataire {
+        return Err(Erreur::message("cette clé n'est pas celle de cet espace"));
+    }
+    chiffrement::trousseau::ecrire(&destinataire, secret)?;
+    if chiffrement::reglage(racine).is_some() {
+        mettre_en_clair(racine, secret.trim())?;
+    }
+    Ok(())
+}
+
+/// Déchiffre sur le disque les fichiers d'un espace récupéré sans sa clé.
+fn mettre_en_clair(racine: &Path, secret: &str) -> Resultat<()> {
+    configurer_filtre(racine)?;
+    let faits = chiffrement::dechiffrer_sur_place(racine, secret)?;
+    if faits.is_empty() {
+        return Ok(());
+    }
+    // Git avait noté la taille des fichiers chiffrés : sans cette mise à jour de l'index, il
+    // tiendrait chaque note pour modifiée. Le contenu enregistré, lui, ne change pas.
+    let mut chemins = Vec::new();
+    for fait in &faits {
+        let relatif = fait.strip_prefix(racine).unwrap_or(fait);
+        chemins.extend_from_slice(relatif.to_string_lossy().as_bytes());
+        chemins.push(0);
+    }
+    let ajout = git_avec_entree(racine, &["add", "--pathspec-from-file=-", "--pathspec-file-nul"], chemins)?;
+    if !ajout.ok {
+        return Err(Erreur::message(expliquer(&ajout.stderr)));
+    }
+    Ok(())
 }
 
 // --- Conflits ---
@@ -508,7 +841,8 @@ const ETAGE_DISTANT: u8 = 2;
 const ETAGE_LOCAL: u8 = 3;
 
 fn version(racine: &Path, etage: u8, chemin: &str) -> Resultat<Option<Vec<u8>>> {
-    let sortie = git(racine, &["show", &format!(":{etage}:{chemin}")])?;
+    // `--filters` : la version est rendue telle qu'elle serait sur le disque, donc déchiffrée.
+    let sortie = git(racine, &["cat-file", "--filters", &format!(":{etage}:{chemin}")])?;
     Ok(sortie.ok.then_some(sortie.stdout))
 }
 

@@ -1,6 +1,7 @@
 pub mod actions;
 mod barre_menus;
 pub mod calendrier;
+pub mod chiffrement;
 mod commandes;
 pub mod config;
 pub mod erreur;
@@ -79,6 +80,11 @@ pub fn run() {
             commandes::abandonner_synchro,
             commandes::ignorer_secret,
             commandes::definir_distant,
+            commandes::etat_chiffrement,
+            commandes::activer_chiffrement,
+            commandes::cle_chiffrement,
+            commandes::exporter_cle,
+            commandes::deverrouiller_espace,
             commandes::quitter,
             commandes::evenements_proches,
             commandes::creer_note_reunion,

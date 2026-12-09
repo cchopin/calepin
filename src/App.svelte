@@ -4,6 +4,7 @@
   import BarreLaterale from "./lib/composants/BarreLaterale.svelte";
   import DialogueCompteRendu from "./lib/composants/DialogueCompteRendu.svelte";
   import DialogueConflits from "./lib/composants/DialogueConflits.svelte";
+  import DialogueChiffrement from "./lib/composants/DialogueChiffrement.svelte";
   import DialogueDistant from "./lib/composants/DialogueDistant.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
   import DialogueReunion from "./lib/composants/DialogueReunion.svelte";
@@ -71,6 +72,7 @@
 {#if etat.palette}<Palette />{/if}
 {#if etat.recherche}<Recherche />{/if}
 {#if synchro.dialogueDistant}<DialogueDistant />{/if}
+{#if synchro.chiffrement}<DialogueChiffrement espace={synchro.chiffrement} />{/if}
 {#if synchro.conflits}<DialogueConflits espace={synchro.conflits} />{/if}
 {#if synchro.secrets}<DialogueSecrets espace={synchro.secrets} />{/if}
 

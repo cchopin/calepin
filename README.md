@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 8 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide, liens internes, rétroliens, tags, modèles). Voir `CHANGELOG.md`.
+État actuel : jalon 9 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide, liens internes, rétroliens, tags, modèles, chiffrement par espace). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -31,8 +31,10 @@ L'application est produite dans `src-tauri/target/release/bundle/macos/Carnet.ap
 ```sh
 npm test                       # logique de l'interface (Vitest)
 npm run check                  # types TypeScript et Svelte
-(cd src-tauri && cargo test)   # logique métier Rust
+(cd src-tauri && cargo test)   # logique métier Rust, et chiffrement de bout en bout avec le vrai filtre Git
 ```
+
+Les tests du chiffrement utilisent un faux Trousseau (un dossier temporaire) : ils ne touchent pas au Trousseau de macOS.
 
 ## Utilisation
 
@@ -110,6 +112,33 @@ Avant chaque commit, les fichiers ajoutés ou modifiés sont examinés : tokens 
 - « Ignorer ce secret » l'accepte durablement. Seule une empreinte est consignée, dans `.carnet/secrets-ignores.json`, jamais la valeur.
 
 Un mot de passe n'est signalé que s'il en a l'allure (au moins 8 caractères, lettres mêlées de chiffres ou de symboles) : « mot de passe : inchangé » ne bloque rien.
+
+### Chiffrement d'un espace
+
+Fichier > « Chiffrement de l'espace... » (aussi dans la palette et par clic droit sur l'indicateur de synchronisation) chiffre un espace avec [age](https://age-encryption.org). Sur ce Mac, rien ne change : les notes restent des fichiers Markdown lisibles. Dans le dépôt Git, donc sur GitHub, le contenu des notes et des images est chiffré. Un cadenas apparaît dans l'indicateur de synchronisation.
+
+Ce qui reste visible sur le dépôt distant : les noms des fichiers et des dossiers, les dates et messages des commits, la taille approximative des fichiers, et trois fichiers en clair (`.gitattributes`, `.gitignore`, `.carnet/chiffrement.json` qui contient la clé publique).
+
+**La clé.** Elle est créée sur ce Mac et rangée dans le Trousseau de macOS (élément `app.carnet.chiffrement`), jamais dans un fichier de l'espace. Le même dialogue permet de l'afficher, de la copier ou de l'enregistrer dans un fichier. Sauvegardez-la dès l'activation, par exemple dans un gestionnaire de mots de passe : sans elle, la copie de vos notes sur GitHub est illisible et aucun autre Mac ne peut ouvrir l'espace. Le fichier exporté n'est pas protégé par un mot de passe.
+
+**Sur un autre Mac.** Ajoutez l'espace à partir de son dépôt distant. Carnet le signale comme « Espace verrouillé » et demande la clé (collée, ou lue dans le fichier exporté). Tant qu'elle manque, les notes sont illisibles et rien n'est synchronisé.
+
+**Sans Carnet.** Les fichiers du dépôt sont des fichiers age ordinaires. Avec l'outil `age` (version 1.3 ou plus récente, pour les clés post-quantiques) et le fichier de clé exporté : `age -d -i cle-carnet.txt note.md`.
+
+**Activation sur un espace déjà synchronisé.** Si rien n'a encore été envoyé, l'historique repart d'un commit chiffré ; les anciennes versions en clair restent sur ce Mac sous la référence `refs/carnet/avant-chiffrement`, qui n'est jamais envoyée. Si des notes ont déjà été envoyées en clair, Carnet prévient et demande confirmation : seules les versions à venir sont chiffrées, les anciennes restent lisibles dans l'historique du dépôt distant. Pour un historique entièrement chiffré, repartez d'un dépôt distant vide.
+
+**Mécanisme retenu.** Des filtres Git (clean et smudge, comme git-crypt), plutôt qu'un dépôt miroir chiffré : un seul dépôt, un historique normal par fichier, et Git lui-même garantit que ce qui entre dans le dépôt passe par le chiffrement. Le filtre est l'application elle-même (`carnet filtre`), il n'y a rien d'autre à installer. Carnet l'inscrit aussi dans la configuration du dépôt, si bien que `git` dans un terminal chiffre, déchiffre et affiche les différences en clair.
+
+- Chaque fichier est chiffré pour une clé age hybride résistante à l'ordinateur quantique (ML-KEM-768 et X25519).
+- age ne produit jamais deux fois le même chiffré. Pour qu'une note inchangée ne paraisse pas modifiée, Carnet retient dans `.git/carnet/chiffres` quel objet Git correspond à quel contenu (des empreintes seulement, aucun contenu).
+- Deux Mac qui modifient des passages différents d'une même note sont fusionnés ligne à ligne : un pilote de fusion déchiffre, fusionne et rechiffre. Les vrais conflits passent par le dialogue habituel.
+- Avant chaque envoi, Carnet vérifie que tout ce qui part est chiffré. Un commit fait à la main sans le filtre est refait chiffré ; à défaut, l'envoi est refusé.
+
+Limites :
+
+- Le chiffrement ne se désactive pas depuis Carnet.
+- La clé est rangée dans le Trousseau par l'outil `security` de macOS. Elle est donc lisible par les programmes lancés sous votre session sans demande de confirmation, comme le sont déjà les notes en clair sur le disque. Ce choix évite une demande d'autorisation à chaque nouvelle version de l'application, signée ad hoc.
+- La détection de secrets continue d'examiner les notes en clair avant chaque commit.
 
 ### Notes de réunion
 
@@ -212,7 +241,7 @@ Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaqu
 
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, et `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements.
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, et `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement).
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.

@@ -124,6 +124,7 @@
       },
       simple("Synchroniser maintenant", "synchroniser", "Cmd Maj S"),
       simple("Dépôt distant...", "depot-distant"),
+      simple("Chiffrement de l'espace...", "chiffrement"),
       {
         cle: "c:espace",
         genre: "Commande",

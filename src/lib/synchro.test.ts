@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EtatSynchro } from "./api";
 import { aEnvoyer, indicateur, suiviVide } from "./synchro";
 
-const propre: EtatSynchro = { depot: true, distant: "git@github.com:u/notes.git", modifications: 0, a_envoyer: 0, conflit: false };
+const propre: EtatSynchro = { depot: true, distant: "git@github.com:u/notes.git", modifications: 0, a_envoyer: 0, conflit: false, chiffrement: "clair" };
 const secret = { chemin: "a.md", ligne: 3, regle: "Token GitHub", extrait: "ghp_…", empreinte: "ab" };
 
 describe("indicateur", () => {
@@ -16,6 +16,13 @@ describe("indicateur", () => {
   it("détaille les modifications locales", () => {
     const i = indicateur({ ...suiviVide(), etat: { ...propre, modifications: 2, a_envoyer: 1 } });
     expect(i).toMatchObject({ voyant: "modifications", detail: "2 fichiers modifiés, 1 commit à envoyer." });
+  });
+
+  it("signale un espace chiffré sans sa clé avant tout le reste", () => {
+    const verrouille = { ...suiviVide(), etat: { ...propre, conflit: true, chiffrement: "verrouille" as const }, erreur: "réseau" };
+    expect(indicateur(verrouille)).toMatchObject({ voyant: "verrouille", libelle: "Espace verrouillé" });
+    expect(aEnvoyer({ ...propre, modifications: 3, chiffrement: "verrouille" })).toBe(false);
+    expect(indicateur({ ...suiviVide(), etat: { ...propre, chiffrement: "actif" } }).detail).toContain("chiffré");
   });
 
   it("donne la priorité au plus urgent", () => {

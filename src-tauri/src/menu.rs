@@ -40,6 +40,7 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 .build(app)?,
         )
         .item(&MenuItemBuilder::with_id("depot-distant", "Dépôt distant...").build(app)?)
+        .item(&MenuItemBuilder::with_id("chiffrement", "Chiffrement de l'espace...").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("compte-rendu", "Compte rendu par mail...").build(app)?)
         .build()?;

@@ -8,7 +8,16 @@ export interface Suivi {
   secrets: Trouvaille[];
 }
 
-export type Voyant = "a-jour" | "modifications" | "en-cours" | "erreur" | "conflit" | "secrets" | "local" | "inconnu";
+export type Voyant =
+  | "a-jour"
+  | "modifications"
+  | "en-cours"
+  | "erreur"
+  | "conflit"
+  | "secrets"
+  | "verrouille"
+  | "local"
+  | "inconnu";
 
 export interface Indicateur {
   voyant: Voyant;
@@ -25,6 +34,13 @@ export function indicateur(suivi: Suivi | undefined): Indicateur {
   if (!suivi) return { voyant: "inconnu", libelle: "Synchronisation", detail: "État pas encore connu." };
   const { etat, enCours, erreur, secrets } = suivi;
   if (enCours) return { voyant: "en-cours", libelle: "Synchronisation en cours", detail: "" };
+  if (etat?.chiffrement === "verrouille") {
+    return {
+      voyant: "verrouille",
+      libelle: "Espace verrouillé",
+      detail: "Cet espace est chiffré et sa clé manque sur ce Mac. Cliquez pour l'importer.",
+    };
+  }
   if (etat?.conflit) {
     return {
       voyant: "conflit",
@@ -57,10 +73,11 @@ export function indicateur(suivi: Suivi | undefined): Indicateur {
       detail: "Aucun dépôt distant : les versions sont conservées sur ce Mac uniquement.",
     };
   }
-  return { voyant: "a-jour", libelle: "À jour", detail: etat.distant };
+  const detail = etat.chiffrement === "actif" ? `${etat.distant}\nContenu chiffré sur le dépôt distant.` : etat.distant;
+  return { voyant: "a-jour", libelle: "À jour", detail };
 }
 
 /** Vrai s'il reste quelque chose à enregistrer ou à envoyer, hors conflit en attente. */
 export function aEnvoyer(etat: EtatSynchro): boolean {
-  return !etat.conflit && (!etat.depot || etat.modifications > 0 || etat.a_envoyer > 0);
+  return !etat.conflit && etat.chiffrement !== "verrouille" && (!etat.depot || etat.modifications > 0 || etat.a_envoyer > 0);
 }

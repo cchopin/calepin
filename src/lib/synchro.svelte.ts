@@ -12,6 +12,8 @@ export const synchro = $state({
   /** Espace dont le dialogue des secrets est ouvert. */
   secrets: null as string | null,
   dialogueDistant: false,
+  /** Espace dont le dialogue de chiffrement est ouvert. */
+  chiffrement: null as string | null,
   /** Vrai pendant l'enregistrement et l'envoi qui précèdent la fermeture. */
   fermeture: false,
 });
@@ -38,6 +40,7 @@ export function appliquerBilan(espace: string, bilan: api.Bilan, ouvrir: boolean
   if (!ouvrir) return;
   if (bilan.issue === "conflit") synchro.conflits = espace;
   else if (bilan.issue === "secrets") synchro.secrets = espace;
+  else if (bilan.issue === "verrouille") synchro.chiffrement = espace;
 }
 
 export function signalerErreur(espace: string, e: unknown) {
@@ -90,7 +93,8 @@ function rafraichirBientot(espace: string) {
 /** Clic sur l'indicateur : ouvre ce qui demande une décision, sinon synchronise. */
 export function agir(espace: string) {
   const s = suivi(espace);
-  if (s.etat?.conflit) synchro.conflits = espace;
+  if (s.etat?.chiffrement === "verrouille") synchro.chiffrement = espace;
+  else if (s.etat?.conflit) synchro.conflits = espace;
   else if (s.secrets.length > 0) synchro.secrets = espace;
   else void synchroniser(espace, true);
 }
@@ -144,6 +148,7 @@ export async function demarrer() {
     if (identifiant === "quitter") void quitter();
     else if (identifiant === "synchroniser" && actif) void synchroniser(actif, true);
     else if (identifiant === "depot-distant" && actif) synchro.dialogueDistant = true;
+    else if (identifiant === "chiffrement" && actif) synchro.chiffrement = actif;
   };
   await getCurrentWindow().onCloseRequested((evenement) => {
     evenement.preventDefault();

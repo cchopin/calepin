@@ -2,6 +2,15 @@
 
 ## Non publié
 
+### Jalon 9 : chiffrement par espace
+
+- Chiffrement optionnel d'un espace avec age : les notes restent en clair sur le Mac, leur contenu est chiffré dans le dépôt Git et sur GitHub.
+- Filtres Git clean et smudge servis par l'application elle-même, pilote de fusion qui garde la fusion ligne à ligne, différences en clair dans un terminal.
+- Clé créée sur le Mac et rangée dans le Trousseau de macOS ; affichage, copie et export dans un fichier pour la sauvegarder.
+- Espace chiffré ouvert sur un autre Mac : état « Espace verrouillé » et import de la clé.
+- Contrôle avant chaque envoi : rien de lisible ne part, un commit fait sans le filtre est rechiffré.
+- Avertissement à l'activation si des notes ont déjà été envoyées en clair.
+
 ### Jalon 8 : liens internes, tags et modèles
 
 - Liens internes `[[note]]` avec autocomplétion, création de la note manquante au clic, et panneau de rétroliens.

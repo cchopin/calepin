@@ -6,7 +6,8 @@
 
   const espace = $derived(etat.espaceActif);
   const info = $derived(indicateur(espace ? synchro.suivis[espace] : undefined));
-  const alerte = $derived(info.voyant === "erreur" || info.voyant === "conflit" || info.voyant === "secrets");
+  const alerte = $derived(["erreur", "conflit", "secrets", "verrouille"].includes(info.voyant));
+  const chiffre = $derived(!!espace && synchro.suivis[espace]?.etat?.chiffrement === "actif");
 
   function menu(e: MouseEvent) {
     e.preventDefault();
@@ -16,6 +17,7 @@
     ouvrirMenu(e.clientX, e.clientY, [
       { libelle: "Synchroniser maintenant", action: () => void synchroniser(id, true) },
       { libelle: "Dépôt distant...", action: () => (synchro.dialogueDistant = true) },
+      { libelle: "Chiffrement de l'espace...", action: () => (synchro.chiffrement = id) },
     ]);
   }
 </script>
@@ -36,6 +38,7 @@
       <span class="voyant"></span>
     {/if}
     <span>{info.libelle}</span>
+    {#if chiffre && !alerte}<Icone nom="cadenas" taille={12} />{/if}
   </button>
 {/if}
 
@@ -74,14 +77,16 @@
   }
   .erreur,
   .conflit,
-  .secrets {
+  .secrets,
+  .verrouille {
     background: var(--erreur-fond);
     border-color: var(--erreur-bord);
     color: var(--erreur-texte);
   }
   .erreur:hover,
   .conflit:hover,
-  .secrets:hover {
+  .secrets:hover,
+  .verrouille:hover {
     background: var(--erreur-fond);
     color: var(--erreur-texte);
     filter: brightness(1.05);

@@ -440,6 +440,7 @@ export function menuEspaces(x: number, y: number) {
     })),
     { libelle: "Ajouter un espace...", action: () => (etat.dialogueEspace = true), separateur: true },
     { libelle: "Dépôt distant...", action: () => crochets.menu("depot-distant") },
+    { libelle: "Chiffrement de l'espace...", action: () => crochets.menu("chiffrement") },
     { libelle: "Retirer cet espace de Carnet", action: () => void retirerEspaceActif() },
   ]);
 }

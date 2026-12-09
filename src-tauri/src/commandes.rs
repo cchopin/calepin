@@ -11,6 +11,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::actions::Action;
 use crate::calendrier;
+use crate::chiffrement;
 use crate::config::{self, Config};
 use crate::journal;
 use crate::liens;
@@ -376,6 +377,92 @@ pub fn ignorer_secret(etat: State<'_, Etat>, espace: String, empreinte: String) 
         return Err(Erreur::message("empreinte invalide"));
     }
     etat.dans_depot(&espace, |racine| secrets::ignorer(racine, &empreinte))
+}
+
+// --- Chiffrement ---
+
+#[derive(serde::Serialize)]
+pub struct InfoChiffrement {
+    etat: chiffrement::Etat,
+    /// Clé publique de l'espace, s'il est chiffré.
+    destinataire: Option<String>,
+    /// Des notes de cet espace sont déjà sur le dépôt distant.
+    deja_envoye: bool,
+}
+
+fn info_chiffrement(racine: &Path) -> InfoChiffrement {
+    InfoChiffrement {
+        etat: chiffrement::etat(racine),
+        destinataire: chiffrement::destinataire(racine),
+        deja_envoye: git::deja_envoye(racine),
+    }
+}
+
+#[tauri::command(async)]
+pub fn etat_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<InfoChiffrement> {
+    Ok(info_chiffrement(&etat.racine(&espace)?))
+}
+
+/// Active le chiffrement de l'espace. La clé est créée et rangée dans le Trousseau.
+#[tauri::command(async)]
+pub fn activer_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<InfoChiffrement> {
+    etat.dans_depot(&espace, |racine| {
+        git::activer_chiffrement(racine)?;
+        Ok(info_chiffrement(racine))
+    })
+}
+
+fn cle_de(racine: &Path) -> Resultat<(String, String)> {
+    let destinataire =
+        chiffrement::destinataire(racine).ok_or_else(|| Erreur::message("cet espace n'est pas chiffré"))?;
+    let secret = chiffrement::trousseau::lire(&destinataire)?
+        .ok_or_else(|| Erreur::message("la clé de cet espace n'est pas dans le Trousseau de ce Mac"))?;
+    Ok((destinataire, secret))
+}
+
+/// Clé secrète de l'espace, pour l'afficher ou la copier à la demande de l'utilisateur.
+#[tauri::command(async)]
+pub fn cle_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<String> {
+    Ok(cle_de(&etat.racine(&espace)?)?.1)
+}
+
+/// Enregistre la clé de l'espace dans un fichier choisi par l'utilisateur, lisible par lui seul.
+#[tauri::command(async)]
+pub fn exporter_cle(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let nom = etat.config.lock().unwrap().espace(&espace)?.nom.clone();
+    let (destinataire, secret) = cle_de(&etat.racine(&espace)?)?;
+    let mut fichier = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&chemin)?;
+    fichier.write_all(chiffrement::fichier_export(&nom, &destinataire, &secret).as_bytes())?;
+    Ok(())
+}
+
+/// Donne à ce Mac la clé d'un espace chiffré ailleurs. `cle` : texte collé ; `fichier` : export à lire.
+#[tauri::command(async)]
+pub fn deverrouiller_espace(
+    etat: State<'_, Etat>,
+    espace: String,
+    cle: Option<String>,
+    fichier: Option<String>,
+) -> Resultat<InfoChiffrement> {
+    let texte = match (non_vide(cle), non_vide(fichier)) {
+        (Some(texte), _) => texte,
+        (None, Some(chemin)) => {
+            let meta = std::fs::metadata(&chemin)?;
+            if meta.len() > 64 * 1024 {
+                return Err(Erreur::message("ce fichier est trop gros pour être une clé"));
+            }
+            std::fs::read_to_string(&chemin).map_err(|_| Erreur::message("ce fichier ne contient pas de clé"))?
+        }
+        (None, None) => return Err(Erreur::message("aucune clé fournie")),
+    };
+    let secret = chiffrement::extraire_cle(&texte)
+        .ok_or_else(|| Erreur::message("aucune clé trouvée : elle commence par AGE-SECRET-KEY-"))?;
+    etat.dans_depot(&espace, |racine| {
+        git::deverrouiller(racine, &secret)?;
+        Ok(info_chiffrement(racine))
+    })
 }
 
 /// Définit, change ou retire (adresse vide) le dépôt distant d'un espace.
