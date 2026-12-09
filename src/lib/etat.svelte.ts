@@ -3,9 +3,10 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { tick } from "svelte";
 import * as api from "./api";
 import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
-import { Annuaire } from "./editeur/liens-internes";
+import { Annuaire, separerEspace } from "./editeur/liens-internes";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
 import type { EntreeMenu } from "./editeur/tableau";
+import { aplatir, compterDues, jour } from "./actions";
 import { ajouterRecent, lireLieux, Parcours, type Lieu } from "./navigation";
 
 export interface Onglet {
@@ -45,6 +46,10 @@ export const etat = $state({
   /** Carnet se lance à l'ouverture de session et reste dans la barre de menus. */
   lancementSession: false,
   arbre: [] as api.Noeud[],
+  /** Envoyer le matin une notification des actions du jour et en retard. */
+  rappelActions: true,
+  /** Nombre d'actions à faire aujourd'hui ou en retard, tous espaces confondus. */
+  actionsDues: 0,
   /** Notes favorites de l'espace affiché. */
   favoris: [] as string[],
   /** Dossiers dépliés, par clé `espace:chemin`. */
@@ -137,6 +142,30 @@ export async function rafraichirNotes() {
     signaler(e);
   }
   etat.revision++;
+  compterActionsBientot();
+}
+
+let minuterieActions: ReturnType<typeof setTimeout> | undefined;
+
+/** Recompte les actions qui pressent, un peu après le dernier changement. */
+function compterActionsBientot() {
+  clearTimeout(minuterieActions);
+  minuterieActions = setTimeout(async () => {
+    try {
+      etat.actionsDues = compterDues(aplatir(await api.listerActions()), jour(new Date()));
+    } catch {
+      // Le compteur garde sa valeur : la vue des actions signalera le problème.
+    }
+  }, 1500);
+}
+
+/**
+ * Espace et cible d'un lien écrit dans une note de `espace`. `[[espace:note]]` désigne une note
+ * d'un autre espace ; elle se cherche alors depuis la racine de cet espace.
+ */
+export function viser(espace: string, depuis: string, cible: string): { espace: string; depuis: string; cible: string } {
+  const ailleurs = separerEspace(cible, etat.espaces);
+  return ailleurs ? { ...ailleurs, depuis: ailleurs.espace === espace ? depuis : "" } : { espace, depuis, cible };
 }
 
 /** Notes créées sous un nom provisoire : leur titre suivra le premier renommage. */
@@ -184,6 +213,7 @@ function appliquerConfig(config: api.Config) {
   etat.inactiviteMinutes = config.inactivite_minutes;
   etat.raccourciReunion = config.raccourci_reunion;
   etat.lancementSession = config.lancement_session;
+  etat.rappelActions = config.rappel_actions;
   etat.espaceReunions = config.espace_reunions;
   const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
   etat.espaceActif = actif?.id ?? null;
@@ -445,7 +475,8 @@ export async function journal() {
 }
 
 /** Suit un lien `[[cible]]` écrit dans la note `depuis`. Une note qui n'existe pas encore est créée à côté. */
-export async function ouvrirLienInterne(espace: string, depuis: string, cible: string) {
+export async function ouvrirLienInterne(espaceSource: string, source: string, cibleEcrite: string) {
+  const { espace, depuis, cible } = viser(espaceSource, source, cibleEcrite);
   const trouvee = annuaire(espace).resoudre(cible, depuis);
   if (trouvee) {
     await ouvrirA(espace, trouvee);

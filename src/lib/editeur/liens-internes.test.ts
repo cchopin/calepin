@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Annuaire, cle, liensDeLigne, tagsDeLigne, titreDe } from "./liens-internes";
+import { Annuaire, cle, liensDeLigne, separerEspace, tagsDeLigne, titreDe } from "./liens-internes";
 
 describe("cle", () => {
   it("ignore la casse et les accents, composés ou non", () => {
@@ -58,5 +58,26 @@ describe("Annuaire", () => {
   it("écrit le chemin quand le titre ne suffit pas", () => {
     expect(annuaire.ecrire("Réunions/Comité sécurité.md")).toBe("Comité sécurité");
     expect(annuaire.ecrire("Projets/Plan.md")).toBe("Projets/Plan");
+  });
+});
+
+describe("separerEspace", () => {
+  const espaces = [
+    { id: "pro", nom: "Travail" },
+    { id: "perso", nom: "Vie privée" },
+  ];
+
+  it("reconnaît un espace par son nom ou son identifiant", () => {
+    expect(separerEspace("perso:Courses", espaces)).toEqual({ espace: "perso", cible: "Courses" });
+    expect(separerEspace("vie privee : Projets/Plan", espaces)).toEqual({ espace: "perso", cible: "Projets/Plan" });
+    expect(separerEspace("TRAVAIL:Plan", espaces)).toEqual({ espace: "pro", cible: "Plan" });
+  });
+
+  it("laisse les autres cibles telles quelles", () => {
+    expect(separerEspace("Plan", espaces)).toBeNull();
+    expect(separerEspace("Réunion 10:30", espaces)).toBeNull();
+    expect(separerEspace("inconnu:Plan", espaces)).toBeNull();
+    expect(separerEspace("pro:", espaces)).toBeNull();
+    expect(separerEspace(":Plan", espaces)).toBeNull();
   });
 });

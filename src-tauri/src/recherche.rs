@@ -275,6 +275,36 @@ impl Index {
         trouves
     }
 
+    /// Lignes des notes des autres espaces dont un lien `[[espace:note]]` désigne `chemin`.
+    /// `noms` donne les façons de nommer l'espace visé : son identifiant et son nom.
+    /// Renvoie l'espace de chaque note qui cite.
+    pub fn retroliens_externes(&self, espace: &str, noms: &[&str], chemin: &str) -> Vec<(String, Retrolien)> {
+        let chemins = self.chemins(espace);
+        let noms: Vec<String> = noms.iter().map(|n| liens::cle(n)).collect();
+        let mut trouves: Vec<(String, Retrolien)> = Vec::new();
+        for ((e, source), note) in &self.notes {
+            if e == espace {
+                continue;
+            }
+            for lien in &note.liens {
+                let Some((vise, cible)) = liens::separer_espace(&lien.cible) else { continue };
+                if !noms.contains(&liens::cle(vise)) {
+                    continue;
+                }
+                if liens::resoudre(cible, "", chemins.iter().map(String::as_str)) != Some(chemin) {
+                    continue;
+                }
+                if trouves.last().is_some_and(|(de, r)| de == e && r.chemin == *source && r.ligne == lien.ligne) {
+                    continue;
+                }
+                let texte: String =
+                    note.lignes.get(lien.ligne - 1).map(|l| l.texte.trim()).unwrap_or("").chars().take(240).collect();
+                trouves.push((e.clone(), Retrolien { chemin: source.clone(), ligne: lien.ligne, texte }));
+            }
+        }
+        trouves
+    }
+
     /// Tags d'un espace ou de tous, les plus employés d'abord.
     pub fn tags(&self, espace: Option<&str>) -> Vec<TagCompte> {
         let mut comptes: BTreeMap<&str, usize> = BTreeMap::new();
@@ -443,6 +473,21 @@ mod tests {
             i.retroliens("e", "Projets/Plan.md").into_iter().map(|r| (r.chemin, r.ligne)).collect();
         assert_eq!(vers_projet, [("Projets/Plan.md".into(), 1), ("Projets/a.md".into(), 3), ("b.md".into(), 2)]);
         assert!(i.retroliens("autre", "Plan.md").is_empty());
+    }
+
+    #[test]
+    fn releve_les_retroliens_venus_d_autres_espaces() {
+        let mut i = Index::default();
+        i.definir("pro", "Projets/Plan.md", "le plan\n", 0);
+        i.definir("pro", "a.md", "[[Plan]]\n", 0);
+        i.definir("perso", "b.md", "voir [[Pro:Plan]] et [[pro:Projets/Plan|le plan]]\n\npuis [[Travail : plan#Étapes]]\n", 0);
+        i.definir("perso", "c.md", "[[Plan]] [[autres:Plan]] [[pro:Absente]]\n", 0);
+        let trouves: Vec<(String, String, usize)> = i
+            .retroliens_externes("pro", &["pro", "Travail"], "Projets/Plan.md")
+            .into_iter()
+            .map(|(e, r)| (e, r.chemin, r.ligne))
+            .collect();
+        assert_eq!(trouves, [("perso".into(), "b.md".into(), 1), ("perso".into(), "b.md".into(), 3)]);
     }
 
     #[test]

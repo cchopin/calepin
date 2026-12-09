@@ -35,6 +35,13 @@ pub struct Config {
     /// Carnet se lance à l'ouverture de session et reste dans la barre de menus, fenêtre fermée.
     #[serde(default)]
     pub lancement_session: bool,
+    /// Notification du matin : actions à faire aujourd'hui et en retard.
+    #[serde(default = "oui")]
+    pub rappel_actions: bool,
+}
+
+fn oui() -> bool {
+    true
 }
 
 fn raccourci_par_defaut() -> String {
@@ -54,6 +61,7 @@ impl Default for Config {
             raccourci_reunion: raccourci_par_defaut(),
             espace_reunions: None,
             lancement_session: false,
+            rappel_actions: true,
         }
     }
 }
@@ -123,6 +131,7 @@ mod tests {
             raccourci_reunion: "CmdOrCtrl+Alt+R".into(),
             espace_reunions: Some("pro".into()),
             lancement_session: true,
+            rappel_actions: false,
         };
         enregistrer(d.path(), &config).unwrap();
         assert_eq!(charger(d.path()).unwrap(), config);

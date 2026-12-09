@@ -56,6 +56,8 @@ Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, 
 - **Liens** : un clic ouvre le lien (navigateur pour `http`, `https` et `mailto`, nouvel onglet pour une note `.md` de l'espace). Sur la ligne en cours d'édition, le clic place le curseur et Cmd+clic ouvre le lien.
 - **Blocs de code** : coloration pour SQL (T-SQL par défaut, `postgres`, `mysql`, `plsql`), PowerShell, Bash, Python, JSON, YAML, TOML, Dockerfile et diff. Le bouton « Copier » apparaît au survol de la première ligne du bloc.
 - **Images** : glisser une image depuis le Finder la copie dans `assets/` sous son nom d'origine et insère le lien à l'endroit du dépôt. Coller une capture d'écran l'enregistre dans le dossier `assets/` voisin de la note, sous un nom horodaté (`capture-AAAAMMJJ-HHMMSS.png`), et insère le lien. Seules les images locales de l'espace sont affichées ; une image distante reste sous forme de lien.
+- **Pièces jointes** : glisser tout autre fichier (script SQL, PDF, archive, 50 Mo au plus) le copie aussi dans `assets/` et insère un lien `[nom](assets/nom)`. Un clic l'ouvre dans son application habituelle ; un fichier que macOS exécuterait (script, application, fichier exécutable) est seulement montré dans le Finder.
+- **Coller un lien** : coller une adresse `https://...` ou `mailto:...` sur un texte sélectionné en fait un lien Markdown.
 - **Front matter** : l'en-tête YAML entre `---` est reconnu et affiché en retrait.
 
 ### Tableaux
@@ -159,6 +161,8 @@ Une action s'écrit `- [ ] @personne tâche (AAAA-MM-JJ)` ; la personne et l'éc
 
 La vue « Actions ouvertes » (barre latérale, ou Cmd+Maj+A) rassemble les cases non cochées de tous les espaces, de l'échéance la plus proche à la plus lointaine, les retards en évidence. Elle se filtre par espace, par personne et par échéance. Un clic sur une action ouvre sa note à la bonne ligne. Les cases écrites dans un bloc de code ou dans l'en-tête ne comptent pas.
 
+La pastille rouge à côté de « Actions ouvertes » compte ce qui est à faire aujourd'hui ou en retard ; la vue s'ouvre alors sur le filtre « Aujourd'hui et en retard ». Chaque matin à partir de 8 heures (ou au premier lancement de la journée), une notification de macOS annonce ce nombre. Elle se désactive dans les réglages. macOS peut demander d'autoriser les notifications de Carnet.
+
 ### Compte rendu par mail
 
 Sur une note de réunion, le bouton « Compte rendu par mail » (ou menu Fichier > Compte rendu par mail, pour n'importe quelle note) prépare un brouillon : objet, décisions, actions avec leurs échéances. Le texte reste modifiable, puis s'ouvre dans la messagerie par défaut ou se copie dans le presse-papiers. Rien n'est envoyé par Carnet, et les destinataires restent à ajouter.
@@ -215,6 +219,7 @@ F2 renomme l'élément sélectionné dans l'arborescence. Dans l'éditeur, F2 (o
 ### Liens internes et rétroliens
 
 - `[[Titre de la note]]` crée un lien vers une note du même espace. `[[Titre|texte affiché]]` change le texte, `[[Dossier/Titre]]` précise le dossier quand deux notes portent le même titre. La casse et les accents ne comptent pas.
+- `[[espace:Titre]]` désigne une note d'un autre espace, nommé par son nom ou son identifiant (par exemple `[[perso:Courses]]`). L'autocomplétion propose aussi ces notes, et elles apparaissent dans les rétroliens de la note visée. Limite : renommer une note ne corrige pas les liens écrits dans un autre espace.
 - Taper `[[` propose les notes de l'espace ; Entrée complète le lien.
 - Un clic suit le lien (Cmd+clic sur la ligne en cours d'édition). Si la note n'existe pas, le lien est en pointillés et le clic la crée à côté de la note courante.
 - **Rétroliens** : le bas de la fenêtre indique combien de notes citent la note ouverte. Un clic sur ce compteur (ou Cmd+Maj+B) ouvre la liste, avec la ligne de chaque citation.
@@ -282,7 +287,7 @@ Fichier > « Exporter en HTML... » et « Exporter en PDF... » (aussi dans la p
 
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier.
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.

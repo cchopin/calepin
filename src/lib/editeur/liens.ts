@@ -3,6 +3,7 @@
 export type Cible =
   | { genre: "externe"; url: string }
   | { genre: "note"; chemin: string }
+  | { genre: "fichier"; chemin: string }
   | { genre: "inconnue" };
 
 const SCHEMA = /^[a-z][a-z0-9+.-]*:/i;
@@ -34,16 +35,16 @@ export function resoudreRelatif(dossier: string, cible: string): string | null {
   return parties.join("/");
 }
 
-/** Range une cible de lien : adresse à ouvrir dehors, note de l'espace, ou rien d'exploitable. */
+/** Range une cible de lien : adresse à ouvrir dehors, note ou pièce jointe de l'espace, ou rien d'exploitable. */
 export function classerLien(url: string, dossier: string): Cible {
   const cible = url.trim();
   if (SCHEMA.test(cible)) {
     return SCHEMAS_OUVRABLES.test(cible) ? { genre: "externe", url: cible } : { genre: "inconnue" };
   }
   const sansAncre = decoder(cible.split("#")[0]);
-  if (!/\.md$/i.test(sansAncre)) return { genre: "inconnue" };
-  const chemin = resoudreRelatif(dossier, sansAncre);
-  return chemin ? { genre: "note", chemin } : { genre: "inconnue" };
+  const chemin = sansAncre === "" ? null : resoudreRelatif(dossier, sansAncre);
+  if (!chemin) return { genre: "inconnue" };
+  return { genre: /\.md$/i.test(sansAncre) ? "note" : "fichier", chemin };
 }
 
 /** Chemin dans l'espace d'une image locale, ou `null` pour une image distante ou hors de l'espace. */
@@ -56,4 +57,24 @@ export function cheminImage(src: string, dossier: string): string | null {
 /** Écrit un chemin comme cible de lien Markdown (espaces et parenthèses encodés). */
 export function encoderCible(chemin: string): string {
   return chemin.replace(/[ ()<>]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+/**
+ * Adresse à lier si le texte collé n'est que cela (`https://...`, `mailto:...`), prête à écrire
+ * comme cible de lien. `null` sinon.
+ */
+export function adresseCollee(texte: string): string | null {
+  const adresse = texte.trim();
+  if (!/^(https?:\/\/|mailto:)[^\s<>]+$/i.test(adresse)) return null;
+  return adresse.replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"));
+}
+
+/**
+ * Lien Markdown obtenu en collant `colle` sur la sélection `texte`. `null` si le collage doit
+ * rester ordinaire : pas une adresse, sélection sur plusieurs lignes ou déjà une adresse.
+ */
+export function lienColle(texte: string, colle: string): string | null {
+  const adresse = adresseCollee(colle);
+  if (!adresse || texte.trim() === "" || texte.includes("\n") || adresseCollee(texte)) return null;
+  return `[${texte.replace(/([\[\]])/g, "\\$1")}](${adresse})`;
 }

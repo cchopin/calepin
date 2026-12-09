@@ -56,6 +56,23 @@ export function tagsDeLigne(ligne: string): TagTrouve[] {
   return tags;
 }
 
+/**
+ * Lien vers un autre espace : `[[espace:note]]`, l'espace étant désigné par son nom ou son
+ * identifiant. `null` si la cible ne nomme aucun espace connu.
+ */
+export function separerEspace(
+  cible: string,
+  espaces: readonly { id: string; nom: string }[],
+): { espace: string; cible: string } | null {
+  const coupe = cible.indexOf(":");
+  if (coupe <= 0) return null;
+  const nom = cle(cible.slice(0, coupe));
+  const reste = cible.slice(coupe + 1).trim();
+  if (nom === "" || nom.includes("/") || reste === "") return null;
+  const trouve = espaces.find((e) => cle(e.id) === nom) ?? espaces.find((e) => cle(e.nom) === nom);
+  return trouve ? { espace: trouve.id, cible: reste } : null;
+}
+
 /** Les notes d'un espace, préparées pour résoudre vite les liens. */
 export class Annuaire {
   readonly chemins: string[];

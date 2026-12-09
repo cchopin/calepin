@@ -39,9 +39,12 @@
       </button>
     </header>
     <div class="liste">
-      {#each etat.retroliens as lien (lien.chemin + ":" + lien.ligne)}
-        <button title="Ouvrir la note à cette ligne" onclick={() => void ouvrirA(onglet.espace, lien.chemin, lien.ligne)}>
+      {#each etat.retroliens as lien (lien.espace + ":" + lien.chemin + ":" + lien.ligne)}
+        <button title="Ouvrir la note à cette ligne" onclick={() => void ouvrirA(lien.espace, lien.chemin, lien.ligne)}>
           <strong>{titre(nomDeBase(lien.chemin))}</strong>
+          {#if lien.espace !== onglet.espace}
+            <span class="dossier">{etat.espaces.find((e) => e.id === lien.espace)?.nom ?? lien.espace}</span>
+          {/if}
           {#if dossierParent(lien.chemin)}<span class="dossier">{dossierParent(lien.chemin)}</span>{/if}
           <span class="texte">{lien.texte}</span>
         </button>

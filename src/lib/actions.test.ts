@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplatir, dateLisible, enRetard, filtrer, filtresVides, jour, personnes, type ActionSituee } from "./actions";
+import { aplatir, compterDues, dateLisible, enRetard, filtrer, filtresVides, jour, personnes, type ActionSituee } from "./actions";
 
 const action = (texte: string, echeance: string | null, noms: string[] = [], espace = "pro"): ActionSituee => ({
   espace,
@@ -65,5 +65,14 @@ describe("actions ouvertes", () => {
   it("passe d'un mois à l'autre pour les 7 jours", () => {
     const fin = [action("janvier", "2027-01-02"), action("trop loin", "2027-01-06")];
     expect(textes(filtrer(fin, { ...filtresVides(), echeance: "semaine" }, "2026-12-29"))).toEqual(["janvier"]);
+  });
+});
+
+describe("actions qui pressent", () => {
+  it("réunit le jour et les retards", () => {
+    const retenues = filtrer(toutes, { ...filtresVides(), echeance: "afaire" }, AUJOURDHUI).map((a) => a.texte);
+    expect(retenues).toEqual(["en retard", "du jour"]);
+    expect(compterDues(toutes, AUJOURDHUI)).toBe(2);
+    expect(compterDues([], AUJOURDHUI)).toBe(0);
   });
 });

@@ -233,11 +233,33 @@ pub fn enregistrer_image(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]
     if donnees.is_empty() || donnees.len() > TAILLE_MAX_IMAGE {
         return Err(Erreur::message("image vide ou trop volumineuse"));
     }
+    deposer(&parent, base, &format!(".{extension}"), donnees)
+}
+
+/// Enregistre une pièce jointe (script SQL, PDF, archive...) dans le dossier `assets/` voisin
+/// de la note, sans jamais écraser un fichier existant. Renvoie le chemin relatif au dossier
+/// de la note.
+pub fn enregistrer_piece(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]) -> Resultat<String> {
+    let parent = dossier_existant(racine, dossier)?;
+    let nom = valider_nom(nom)?;
+    if donnees.len() > TAILLE_MAX_IMAGE {
+        return Err(Erreur::message("pièce jointe trop volumineuse (50 Mo au plus)"));
+    }
+    match nom.rsplit_once('.') {
+        Some((base, extension)) if !base.is_empty() && !extension.is_empty() => {
+            deposer(&parent, base, &format!(".{}", extension.to_lowercase()), donnees)
+        }
+        _ => deposer(&parent, nom.trim_end_matches('.'), "", donnees),
+    }
+}
+
+/// Écrit `donnees` dans `assets/`, sous `base` + `suffixe`, numéroté si le nom est pris.
+fn deposer(parent: &Path, base: &str, suffixe: &str, donnees: &[u8]) -> Resultat<String> {
     let assets = parent.join("assets");
     fs::create_dir_all(&assets)?;
     let mut n = 1;
     loop {
-        let fichier = if n == 1 { format!("{base}.{extension}") } else { format!("{base}-{n}.{extension}") };
+        let fichier = if n == 1 { format!("{base}{suffixe}") } else { format!("{base}-{n}{suffixe}") };
         match fs::OpenOptions::new().write(true).create_new(true).open(assets.join(&fichier)) {
             Ok(mut f) => {
                 f.write_all(donnees)?;
@@ -249,9 +271,54 @@ pub fn enregistrer_image(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]
     }
 }
 
+/// Extensions que macOS exécute à l'ouverture : ces pièces jointes sont montrées dans le
+/// Finder, jamais lancées depuis une note.
+const EXTENSIONS_EXECUTABLES: [&str; 16] = [
+    "app", "command", "sh", "zsh", "bash", "tool", "terminal", "scpt", "scptd", "applescript", "workflow", "action",
+    "pkg", "mpkg", "jar", "dmg",
+];
+
+/// Vrai si ouvrir ce fichier reviendrait à l'exécuter.
+pub fn est_executable(fichier: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let extension = fichier.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    EXTENSIONS_EXECUTABLES.contains(&extension.as_str())
+        || fichier.is_dir()
+        || fs::metadata(fichier).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn enregistre_les_pieces_jointes_sans_ecraser() {
+        let d = espace();
+        assert_eq!(enregistrer_piece(d.path(), "Projets", "requete.SQL", b"select 1").unwrap(), "assets/requete.sql");
+        assert_eq!(enregistrer_piece(d.path(), "Projets", "requete.sql", b"select 2").unwrap(), "assets/requete-2.sql");
+        assert_eq!(enregistrer_piece(d.path(), "", "Makefile", b"").unwrap(), "assets/Makefile");
+        assert_eq!(fs::read(d.path().join("Projets/assets/requete.sql")).unwrap(), b"select 1");
+        assert!(enregistrer_piece(d.path(), "Projets", "../x.sql", b"x").is_err());
+        assert!(enregistrer_piece(d.path(), "Projets", ".cache", b"x").is_err());
+        assert!(enregistrer_piece(d.path(), "Absent", "x.sql", b"x").is_err());
+    }
+
+    #[test]
+    fn reconnait_ce_qui_s_executerait() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let sql = d.path().join("a.sql");
+        fs::write(&sql, "x").unwrap();
+        assert!(!est_executable(&sql));
+        let script = d.path().join("lancer.command");
+        fs::write(&script, "x").unwrap();
+        assert!(est_executable(&script));
+        let binaire = d.path().join("outil");
+        fs::write(&binaire, "x").unwrap();
+        fs::set_permissions(&binaire, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(est_executable(&binaire));
+        assert!(est_executable(d.path()));
+    }
 
     fn espace() -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();

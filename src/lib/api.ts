@@ -14,6 +14,7 @@ export interface Config {
   raccourci_reunion: string;
   espace_reunions: string | null;
   lancement_session: boolean;
+  rappel_actions: boolean;
 }
 
 /** Réunion du Calendrier proposée pour une note. Les heures sont locales, `AAAA-MM-JJTHH:MM`. */
@@ -168,6 +169,8 @@ export const creerNote = (espace: string, dossier: string, titre: string, modele
   invoke<string>("creer_note", { espace, dossier, titre, modele });
 
 export interface Retrolien {
+  /** Espace de la note qui cite : un autre que celui de la note citée pour `[[espace:note]]`. */
+  espace: string;
   chemin: string;
   ligne: number;
   texte: string;
@@ -229,7 +232,15 @@ export const definirReglages = (
   raccourciReunion: string,
   espaceReunions: string | null,
   lancementSession: boolean,
-) => invoke<Config>("definir_reglages", { inactiviteMinutes, raccourciReunion, espaceReunions, lancementSession });
+  rappelActions: boolean,
+) =>
+  invoke<Config>("definir_reglages", {
+    inactiviteMinutes,
+    raccourciReunion,
+    espaceReunions,
+    lancementSession,
+    rappelActions,
+  });
 
 /** Cache la fenêtre sans quitter Carnet. */
 export const masquerFenetre = () => invoke<void>("masquer_fenetre");
@@ -257,6 +268,19 @@ export const versionNote = (espace: string, commit: string, chemin: string) =>
 export const enregistrerVersion = (espace: string) => invoke<void>("enregistrer_version", { espace });
 
 /** Enregistre une image dans `assets/` à côté de la note. Renvoie le chemin relatif à la note. */
+/** Enregistre une pièce jointe dans `assets/`, à côté de la note. Renvoie son chemin relatif. */
+export const enregistrerPiece = (espace: string, dossier: string, nom: string, octets: Uint8Array) =>
+  invoke<string>("enregistrer_piece", octets, {
+    headers: {
+      "x-espace": encodeURIComponent(espace),
+      "x-dossier": encodeURIComponent(dossier),
+      "x-nom": encodeURIComponent(nom),
+    },
+  });
+
+/** Ouvre une pièce jointe dans son application habituelle. */
+export const ouvrirPiece = (espace: string, chemin: string) => invoke<void>("ouvrir_piece", { espace, chemin });
+
 export const enregistrerImage = (espace: string, dossier: string, nom: string, octets: Uint8Array) =>
   invoke<string>("enregistrer_image", octets, {
     headers: {

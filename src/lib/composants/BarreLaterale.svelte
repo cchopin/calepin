@@ -64,6 +64,10 @@
   >
     <Icone nom="coche" taille={15} />
     Actions ouvertes
+    {#if etat.actionsDues > 0}
+      <span class="pousse"></span>
+      <span class="dues" title="À faire aujourd'hui ou en retard">{etat.actionsDues}</span>
+    {/if}
   </button>
 
   <button
@@ -189,6 +193,15 @@
   .raccourci.actif {
     background: var(--fond-actif);
     color: var(--texte);
+  }
+  .dues {
+    padding: 0 6px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--erreur-texte) 18%, transparent);
+    color: var(--erreur-texte);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .favori .texte {
     min-width: 0;

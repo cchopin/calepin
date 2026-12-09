@@ -7,6 +7,7 @@
   let raccourci = $state(etat.raccourciReunion);
   let espaceReunions = $state(etat.espaceReunions ?? "");
   let lancement = $state(etat.lancementSession);
+  let rappel = $state(etat.rappelActions);
   /** Vrai pendant qu'on attend la frappe du nouveau raccourci. */
   let saisie = $state(false);
   let enCours = $state(false);
@@ -38,11 +39,12 @@
     enCours = true;
     erreur = null;
     try {
-      const config = await api.definirReglages(Math.round(minutes), raccourci, espaceReunions || null, lancement);
+      const config = await api.definirReglages(Math.round(minutes), raccourci, espaceReunions || null, lancement, rappel);
       etat.inactiviteMinutes = config.inactivite_minutes;
       etat.raccourciReunion = config.raccourci_reunion;
       etat.espaceReunions = config.espace_reunions;
       etat.lancementSession = config.lancement_session;
+      etat.rappelActions = config.rappel_actions;
       fermer();
     } catch (e) {
       erreur = typeof e === "string" ? e : String(e);
@@ -103,6 +105,12 @@
       Carnet démarre alors sans fenêtre et reste dans la barre de menus : la capture rapide est toujours
       disponible. Fermer la fenêtre ne quitte plus Carnet, Cmd+Q le quitte.
     </p>
+
+    <label class="case">
+      <input type="checkbox" bind:checked={rappel} />
+      Rappeler le matin les actions du jour et en retard
+    </label>
+    <p>Une notification de macOS, une fois par jour à partir de 8 heures, si Carnet est lancé.</p>
 
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">

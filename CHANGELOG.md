@@ -2,6 +2,13 @@
 
 ## Non publié
 
+### Confort d'usage, lot C
+
+- Actions : pastille des actions à faire aujourd'hui ou en retard, filtre « Aujourd'hui et en retard », notification de macOS le matin (désactivable).
+- Pièces jointes : tout fichier glissé dans une note est copié dans `assets/` et lié ; un clic l'ouvre, sauf s'il est exécutable (il est alors montré dans le Finder).
+- Coller une adresse sur une sélection en fait un lien Markdown.
+- Liens entre espaces : `[[espace:Titre]]`, avec autocomplétion et rétroliens.
+
 ### Confort d'usage, lot B
 
 - Réglages (Cmd+,) : délai de synchronisation, raccourci global de la note de réunion (pris en compte tout de suite), espace des réunions.

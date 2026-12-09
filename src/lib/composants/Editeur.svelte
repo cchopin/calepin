@@ -13,11 +13,11 @@
   import { actualiserApercu, apercu } from "../editeur/apercu";
   import { completion } from "../editeur/completion";
   import { titreDe } from "../editeur/liens-internes";
-  import { imageCollee, imagesDeposees, nomImage, preparerImage } from "../editeur/images";
+  import { imageCollee, nomImage, nomPiece, preparerImage } from "../editeur/images";
   import { langageDuBloc } from "../editeur/langages";
   import { suivreTheme } from "../editeur/mermaid";
   import { secrets } from "../editeur/secrets";
-  import { cheminImage, classerLien, encoderCible } from "../editeur/liens";
+  import { cheminImage, classerLien, encoderCible, lienColle } from "../editeur/liens";
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
   import { theme } from "../editeur/theme";
   import { statistiques } from "../espaces";
@@ -32,6 +32,7 @@
     ouvrirTag,
     pont,
     signaler,
+    viser,
   } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import { tableauColle } from "../tableaux/coller";
@@ -65,15 +66,26 @@
     const cible = classerLien(url, dossierParent(onglet.chemin));
     if (cible.genre === "externe") openUrl(cible.url).catch(signaler);
     else if (cible.genre === "note") void ouvrirNote(onglet.espace, cible.chemin);
+    else if (cible.genre === "fichier") api.ouvrirPiece(onglet.espace, cible.chemin).catch(signaler);
   }
 
-  /** Enregistre des images dans `assets/` et insère leurs liens à `position` (ou au curseur). */
-  async function insererImages(fichiers: File[], id: number, position?: number) {
+  /**
+   * Enregistre des fichiers dans `assets/` et insère leurs liens à `position` (ou au curseur) :
+   * une image s'affiche dans la note, toute autre pièce jointe devient un lien.
+   */
+  async function insererFichiers(fichiers: File[], id: number, position?: number) {
     const onglet = etat.onglets.find((o) => o.id === id);
     if (!onglet || fichiers.length === 0) return;
     try {
       const liens: string[] = [];
       for (const fichier of fichiers) {
+        if (!fichier.type.startsWith("image/")) {
+          const octets = new Uint8Array(await fichier.arrayBuffer());
+          const nom = nomPiece(fichier.name, new Date());
+          const chemin = await api.enregistrerPiece(onglet.espace, dossierParent(onglet.chemin), nom, octets);
+          liens.push(`[${fichier.name.replace(/[\[\]]/g, "")}](${encoderCible(chemin)})`);
+          continue;
+        }
         const { octets, extension } = await preparerImage(fichier);
         const nom = `${nomImage(fichier.name, new Date())}.${extension}`;
         const chemin = await api.enregistrerImage(onglet.espace, dossierParent(onglet.chemin), nom, octets);
@@ -121,7 +133,9 @@
       lienInterne: {
         existe(etatEditeur, cible) {
           const onglet = ongletDe(etatEditeur);
-          return !!onglet && annuaire(onglet.espace).resoudre(cible, onglet.chemin) !== null;
+          if (!onglet) return false;
+          const visee = viser(onglet.espace, onglet.chemin, cible);
+          return annuaire(visee.espace).resoudre(visee.cible, visee.depuis) !== null;
         },
         ouvrir(etatEditeur, cible) {
           const onglet = ongletDe(etatEditeur);
@@ -135,9 +149,21 @@
         const onglet = ongletDe(etatEditeur);
         if (!onglet) return [];
         const notes = annuaire(onglet.espace);
-        return notes.chemins
+        const ici = notes.chemins
           .filter((chemin) => chemin !== onglet.chemin)
           .map((chemin) => ({ cible: notes.ecrire(chemin), titre: titreDe(chemin), dossier: dossierParent(chemin) }));
+        // Les notes des autres espaces viennent ensuite, écrites `espace:note`.
+        const ailleurs = etat.espaces
+          .filter((espace) => espace.id !== onglet.espace)
+          .flatMap((espace) => {
+            const autres = annuaire(espace.id);
+            return autres.chemins.map((chemin) => ({
+              cible: `${espace.nom}:${autres.ecrire(chemin)}`,
+              titre: titreDe(chemin),
+              dossier: [espace.nom, dossierParent(chemin)].filter(Boolean).join(" / "),
+            }));
+          });
+        return [...ici, ...ailleurs];
       },
       tags: () => etat.tags,
     }),
@@ -148,6 +174,22 @@
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     EditorView.domEventHandlers({
       paste(e, vueCourante) {
+        // Une adresse collée sur un texte sélectionné en fait un lien.
+        const selection = vueCourante.state.selection;
+        if (selection.ranges.length === 1 && !selection.main.empty && !dansDuCode(vueCourante.state)) {
+          const { from, to } = selection.main;
+          const lien = lienColle(vueCourante.state.sliceDoc(from, to), e.clipboardData?.getData("text/plain") ?? "");
+          if (lien) {
+            e.preventDefault();
+            vueCourante.dispatch({
+              changes: { from, to, insert: lien },
+              selection: { anchor: from + lien.length },
+              scrollIntoView: true,
+              userEvent: "input.paste",
+            });
+            return true;
+          }
+        }
         // Dans du code, le texte est collé tel quel. Ailleurs, un contenu tabulaire devient un tableau.
         const tableau = dansDuCode(vueCourante.state) ? null : tableauColle(e.clipboardData);
         if (tableau) {
@@ -162,7 +204,7 @@
         const image = imageCollee(e.clipboardData);
         if (!image || courant === null) return false;
         e.preventDefault();
-        void insererImages([image], courant);
+        void insererFichiers([image], courant);
         return true;
       },
       dragover(e) {
@@ -171,11 +213,11 @@
         return false;
       },
       drop(e, vueCourante) {
-        const images = imagesDeposees(e.dataTransfer);
-        if (images.length === 0 || courant === null) return false;
+        const fichiers = [...(e.dataTransfer?.files ?? [])];
+        if (fichiers.length === 0 || courant === null) return false;
         e.preventDefault();
         const position = vueCourante.posAtCoords({ x: e.clientX, y: e.clientY }) ?? undefined;
-        void insererImages(images, courant, position);
+        void insererFichiers(fichiers, courant, position);
         return true;
       },
     }),

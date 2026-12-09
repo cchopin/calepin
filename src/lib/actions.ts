@@ -5,7 +5,7 @@ export interface ActionSituee extends Action {
   espace: string;
 }
 
-export type Echeance = "toutes" | "retard" | "aujourdhui" | "semaine" | "sans";
+export type Echeance = "toutes" | "afaire" | "retard" | "aujourdhui" | "semaine" | "sans";
 
 export interface Filtres {
   espace: string | null;
@@ -57,6 +57,8 @@ function dansLaPeriode(action: Action, periode: Echeance, aujourdhui: string): b
       return true;
     case "sans":
       return e === null;
+    case "afaire":
+      return e !== null && e <= aujourdhui;
     case "retard":
       return e !== null && e < aujourdhui;
     case "aujourdhui":
@@ -84,3 +86,7 @@ export function filtrer(actions: ActionSituee[], filtres: Filtres, aujourdhui: s
         a.ligne - b.ligne,
     );
 }
+
+/** Nombre d'actions à faire aujourd'hui ou en retard. */
+export const compterDues = (actions: Action[], aujourdhui: string) =>
+  actions.filter((a) => a.echeance !== null && a.echeance <= aujourdhui).length;

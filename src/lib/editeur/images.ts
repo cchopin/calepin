@@ -30,6 +30,13 @@ export function nomImage(nomOrigine: string, date: Date): string {
   return base === "" || base.toLowerCase() === "image" ? nomCapture(date) : base;
 }
 
+/** Nom sous lequel enregistrer une pièce jointe : celui du fichier, nettoyé, extension gardée. */
+export function nomPiece(nomOrigine: string, date: Date): string {
+  const extension = /\.([a-z0-9]+)$/i.exec(nomOrigine)?.[1].toLowerCase();
+  const base = nomImage(nomOrigine, date);
+  return extension ? `${base}.${extension}` : base;
+}
+
 /**
  * Image du presse-papiers, s'il ne contient que cela. Un tableau copié depuis Excel
  * fournit à la fois du texte et une image : le texte l'emporte.

@@ -316,6 +316,33 @@ pub fn enregistrer_image(etat: State<'_, Etat>, requete: Request<'_>) -> Resulta
     fichiers::enregistrer_image(&racine, &entete(&requete, "x-dossier")?, &entete(&requete, "x-nom")?, octets)
 }
 
+/// Reçoit une pièce jointe déposée dans une note, comme `enregistrer_image`.
+#[tauri::command]
+pub fn enregistrer_piece(etat: State<'_, Etat>, requete: Request<'_>) -> Resultat<String> {
+    let InvokeBody::Raw(octets) = requete.body() else {
+        return Err(Erreur::message("fichier attendu en données brutes"));
+    };
+    let racine = etat.racine(&entete(&requete, "x-espace")?)?;
+    fichiers::enregistrer_piece(&racine, &entete(&requete, "x-dossier")?, &entete(&requete, "x-nom")?, octets)
+}
+
+/// Ouvre une pièce jointe de l'espace dans son application habituelle. Un fichier que macOS
+/// exécuterait est seulement montré dans le Finder.
+#[tauri::command(async)]
+pub fn ouvrir_piece(app: AppHandle, etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let fichier = fichiers::resoudre(&etat.racine(&espace)?, &chemin)?;
+    if !fichier.exists() {
+        return Err(Erreur::message(format!("fichier introuvable : {chemin}")));
+    }
+    let resultat = if fichiers::est_executable(&fichier) {
+        app.opener().reveal_item_in_dir(&fichier)
+    } else {
+        app.opener().open_path(fichier.to_string_lossy(), None::<&str>)
+    };
+    resultat.map_err(|e| Erreur::message(format!("ouverture impossible : {e}")))
+}
+
 /// Pour les essais : dossier où vont les fichiers exportés, sans boîte de dialogue.
 const VARIABLE_EXPORTS: &str = "CARNET_EXPORTS_ESSAI";
 
@@ -460,6 +487,7 @@ pub fn definir_reglages(
     raccourci_reunion: String,
     espace_reunions: Option<String>,
     lancement_session: bool,
+    rappel_actions: bool,
 ) -> Resultat<Config> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
     if !(1..=240).contains(&inactivite_minutes) {
@@ -489,6 +517,7 @@ pub fn definir_reglages(
         c.raccourci_reunion = nouveau.clone();
         c.espace_reunions = espace_reunions.clone();
         c.lancement_session = lancement_session;
+        c.rappel_actions = rappel_actions;
         Ok(())
     })
 }
@@ -727,13 +756,30 @@ pub fn fermer_capture(app: AppHandle) {
 
 // --- Liens internes, tags et modèles ---
 
-/// Lignes des autres notes de l'espace qui citent cette note par un lien `[[...]]`.
+/// Rétrolien avec l'espace de la note qui cite.
+#[derive(serde::Serialize)]
+pub struct RetrolienSitue {
+    pub espace: String,
+    #[serde(flatten)]
+    pub retrolien: Retrolien,
+}
+
+/// Lignes des autres notes qui citent cette note par un lien `[[...]]` : celles de l'espace,
+/// puis celles des autres espaces qui écrivent `[[espace:note]]`.
 #[tauri::command(async)]
-pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<Retrolien> {
-    etat.index
-        .read()
-        .map(|i| i.retroliens(&espace, &chemin).into_iter().filter(|r| r.chemin != chemin).collect())
-        .unwrap_or_default()
+pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<RetrolienSitue> {
+    let nom = etat.config.lock().unwrap().espace(&espace).map(|e| e.nom.clone()).unwrap_or_default();
+    let Ok(index) = etat.index.read() else { return Vec::new() };
+    let internes = index
+        .retroliens(&espace, &chemin)
+        .into_iter()
+        .filter(|r| r.chemin != chemin)
+        .map(|retrolien| RetrolienSitue { espace: espace.clone(), retrolien });
+    let externes = index
+        .retroliens_externes(&espace, &[espace.as_str(), nom.as_str()], &chemin)
+        .into_iter()
+        .map(|(espace, retrolien)| RetrolienSitue { espace, retrolien });
+    internes.chain(externes).collect()
 }
 
 #[tauri::command(async)]

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import * as api from "../api";
-  import { aplatir, dateLisible, enRetard, filtrer, filtresVides, jour, personnes, type ActionSituee } from "../actions";
+  import { aplatir, compterDues, dateLisible, enRetard, filtrer, filtresVides, jour, personnes, type ActionSituee } from "../actions";
   import { titre } from "../chemins";
   import { couleurEspace } from "../espaces";
   import { enregistrerTout, etat, ouvrirNote, pont, signaler } from "../etat.svelte";
@@ -9,7 +9,8 @@
 
   let toutes = $state<ActionSituee[]>([]);
   let charge = $state(false);
-  let filtres = $state(filtresVides());
+  // Ouverte depuis la pastille de la barre latérale, la vue montre d'abord ce qui presse.
+  let filtres = $state({ ...filtresVides(), echeance: etat.actionsDues > 0 ? ("afaire" as const) : ("toutes" as const) });
 
   const aujourdhui = jour(new Date());
   const visibles = $derived(filtrer(toutes, filtres, aujourdhui));
@@ -22,6 +23,7 @@
       // Les notes en cours de frappe sont écrites d'abord : le relevé lit les fichiers.
       await enregistrerTout();
       toutes = aplatir(await api.listerActions());
+      etat.actionsDues = compterDues(toutes, aujourdhui);
     } catch (e) {
       signaler(e);
     } finally {
@@ -57,6 +59,7 @@
     </select>
     <select aria-label="Échéance" bind:value={filtres.echeance}>
       <option value="toutes">Toutes les échéances</option>
+      <option value="afaire">Aujourd'hui et en retard</option>
       <option value="retard">En retard</option>
       <option value="aujourdhui">Aujourd'hui</option>
       <option value="semaine">Dans les 7 jours</option>

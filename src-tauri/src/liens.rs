@@ -265,6 +265,13 @@ pub fn corriger(racine: &Path, sources: &[String], notes_avant: &[String], ancie
     reecrites
 }
 
+/// Coupe une cible `espace:note` en deux. `None` si la cible ne nomme pas d'espace.
+pub fn separer_espace(cible: &str) -> Option<(&str, &str)> {
+    let (espace, note) = cible.split_once(':')?;
+    let (espace, note) = (espace.trim(), note.trim());
+    (!espace.is_empty() && !note.is_empty() && !espace.contains('/')).then_some((espace, note))
+}
+
 /// Après le renommage ou le déplacement d'un dossier (`ancien` vers `nouveau`, déjà fait sur le
 /// disque), corrige dans toutes les notes de l'espace les liens que l'opération a détournés :
 /// ceux qui visent une note du dossier, et ceux des notes du dossier dont le voisinage a changé.

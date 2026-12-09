@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cheminImage, classerLien, encoderCible, resoudreRelatif } from "./liens";
+import { adresseCollee, cheminImage, classerLien, encoderCible, lienColle, resoudreRelatif } from "./liens";
 
 describe("liens", () => {
   it("résout les chemins relatifs sans sortir de l'espace", () => {
@@ -21,7 +21,13 @@ describe("liens", () => {
       chemin: "Réunions/Suivi projet.md",
     });
     expect(classerLien("../../x.md", "a")).toEqual({ genre: "inconnue" });
-    expect(classerLien("document.pdf", "")).toEqual({ genre: "inconnue" });
+    expect(classerLien("document.pdf", "")).toEqual({ genre: "fichier", chemin: "document.pdf" });
+    expect(classerLien("assets/requ%C3%AAte%20(1).sql#l3", "Projets")).toEqual({
+      genre: "fichier",
+      chemin: "Projets/assets/requête (1).sql",
+    });
+    expect(classerLien("../../secret.txt", "a")).toEqual({ genre: "inconnue" });
+    expect(classerLien("#ancre", "a")).toEqual({ genre: "inconnue" });
   });
 
   it("ne rend que les images locales de l'espace", () => {
@@ -35,5 +41,29 @@ describe("liens", () => {
   it("encode les cibles pour le Markdown", () => {
     expect(encoderCible("assets/ma capture (1).png")).toBe("assets/ma%20capture%20%281%29.png");
     expect(encoderCible("assets/été.png")).toBe("assets/été.png");
+  });
+});
+
+describe("collage d'une adresse", () => {
+  it("reconnaît une adresse seule", () => {
+    expect(adresseCollee("  https://exemple.fr/a?b=1#c \n")).toBe("https://exemple.fr/a?b=1#c");
+    expect(adresseCollee("mailto:claire@exemple.fr")).toBe("mailto:claire@exemple.fr");
+    expect(adresseCollee("https://fr.wikipedia.org/wiki/Git_(logiciel)")).toBe(
+      "https://fr.wikipedia.org/wiki/Git_%28logiciel%29",
+    );
+    expect(adresseCollee("voir https://exemple.fr")).toBeNull();
+    expect(adresseCollee("https://a.fr https://b.fr")).toBeNull();
+    expect(adresseCollee("ftp://exemple.fr")).toBeNull();
+    expect(adresseCollee("javascript:alert(1)")).toBeNull();
+  });
+
+  it("fait un lien de la sélection", () => {
+    expect(lienColle("la doc", "https://exemple.fr")).toBe("[la doc](https://exemple.fr)");
+    expect(lienColle("point [1]", "https://exemple.fr")).toBe("[point \\[1\\]](https://exemple.fr)");
+    // Collage ordinaire : pas une adresse, plusieurs lignes, ou une adresse qui en remplace une autre.
+    expect(lienColle("la doc", "du texte")).toBeNull();
+    expect(lienColle("deux\nlignes", "https://exemple.fr")).toBeNull();
+    expect(lienColle("https://ancien.fr", "https://exemple.fr")).toBeNull();
+    expect(lienColle("  ", "https://exemple.fr")).toBeNull();
   });
 });

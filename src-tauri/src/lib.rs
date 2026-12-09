@@ -14,6 +14,7 @@ pub mod lancement;
 pub mod liens;
 pub mod modeles;
 mod pdf;
+pub mod rappel;
 mod menu;
 pub mod recherche;
 pub mod reunions;
@@ -31,6 +32,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _raccourci, evenement| {
@@ -65,6 +67,7 @@ pub fn run() {
                 barre_menus::montrer_principale(app.handle());
             }
 
+            rappel::surveiller(app.handle().clone());
             barre_menus::installer(app.handle())?;
             app.set_menu(menu::construire(app.handle())?)?;
             app.on_menu_event(|app, evenement| menu::relayer(app, evenement.id().as_ref()));
@@ -94,6 +97,8 @@ pub fn run() {
             commandes::abandonner_synchro,
             commandes::ignorer_secret,
             commandes::definir_distant,
+            commandes::enregistrer_piece,
+            commandes::ouvrir_piece,
             commandes::lister_favoris,
             commandes::basculer_favori,
             commandes::definir_reglages,
