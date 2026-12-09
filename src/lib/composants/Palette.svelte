@@ -114,6 +114,13 @@
             simple("Compte rendu par mail", "compte-rendu"),
             simple("Note précédente", "note-precedente", "Cmd Option Gauche"),
             simple("Note suivante", "note-suivante", "Cmd Option Droite"),
+            simple("Renommer la note", "renommer-note", "F2"),
+            simple(
+              etat.favoris.includes(ongletActif()?.chemin ?? "") && ongletActif()?.espace === etat.espaceActif
+                ? "Retirer la note des favoris"
+                : "Ajouter la note aux favoris",
+              "favori",
+            ),
             simple("Historique de la note", "historique", "Cmd Maj H"),
             simple("Exporter la note en HTML", "exporter-html"),
             simple("Exporter la note en PDF", "exporter-pdf"),

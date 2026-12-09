@@ -32,6 +32,9 @@ pub struct Config {
     /// Espace qui reçoit les notes de réunion. Absent : l'espace « pro », sinon l'espace affiché.
     #[serde(default)]
     pub espace_reunions: Option<String>,
+    /// Carnet se lance à l'ouverture de session et reste dans la barre de menus, fenêtre fermée.
+    #[serde(default)]
+    pub lancement_session: bool,
 }
 
 fn raccourci_par_defaut() -> String {
@@ -50,6 +53,7 @@ impl Default for Config {
             inactivite_minutes: inactivite_par_defaut(),
             raccourci_reunion: raccourci_par_defaut(),
             espace_reunions: None,
+            lancement_session: false,
         }
     }
 }
@@ -118,6 +122,7 @@ mod tests {
             inactivite_minutes: 10,
             raccourci_reunion: "CmdOrCtrl+Alt+R".into(),
             espace_reunions: Some("pro".into()),
+            lancement_session: true,
         };
         enregistrer(d.path(), &config).unwrap();
         assert_eq!(charger(d.path()).unwrap(), config);

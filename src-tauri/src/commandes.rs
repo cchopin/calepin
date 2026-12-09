@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::actions::Action;
 use crate::calendrier;
 use crate::chiffrement;
+use crate::favoris;
 use crate::config::{self, Config};
 use crate::journal;
 use crate::liens;
@@ -249,6 +250,11 @@ fn deplacer_en_suivant(
     } else {
         None
     };
+    // Notes de l'espace avant l'opération, pour corriger les liens vers un dossier déplacé.
+    let notes_du_dossier = (!est_note)
+        .then(|| etat.index.read().ok().map(|index| index.chemins(espace)))
+        .flatten()
+        .filter(|notes| notes.iter().any(|n| n.starts_with(&format!("{chemin}/"))));
     let nouveau = operation(&racine)?;
     match avant {
         Some((mut sources, notes)) => {
@@ -257,9 +263,13 @@ fn deplacer_en_suivant(
         }
         None if !est_note => {
             let _ = modeles::suivre(&racine, chemin, &nouveau);
+            if let Some(notes) = notes_du_dossier {
+                liens::corriger_dossier(&racine, &notes, chemin, &nouveau);
+            }
         }
         None => {}
     }
+    let _ = favoris::suivre(&racine, chemin, &nouveau);
     Ok(nouveau)
 }
 
@@ -424,6 +434,69 @@ pub fn analyser_secrets(
 ) -> Resultat<Vec<secrets::Trouvaille>> {
     let racine = etat.racine(&espace)?;
     Ok(secrets::analyser(&chemin, &texte, &secrets::charger_ignores(&racine)))
+}
+
+// --- Favoris ---
+
+#[tauri::command]
+pub fn lister_favoris(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<String>> {
+    Ok(favoris::lister(&etat.racine(&espace)?))
+}
+
+#[tauri::command]
+pub fn basculer_favori(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<Vec<String>> {
+    favoris::basculer(&etat.racine(&espace)?, &chemin)
+}
+
+// --- Réglages ---
+
+/// Enregistre les réglages généraux. Le raccourci global est rebranché tout de suite ; s'il est
+/// refusé par le système, l'ancien est remis et rien n'est enregistré.
+#[tauri::command(async)]
+pub fn definir_reglages(
+    app: AppHandle,
+    etat: State<'_, Etat>,
+    inactivite_minutes: u32,
+    raccourci_reunion: String,
+    espace_reunions: Option<String>,
+    lancement_session: bool,
+) -> Resultat<Config> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    if !(1..=240).contains(&inactivite_minutes) {
+        return Err(Erreur::message("le délai d'inactivité va de 1 à 240 minutes"));
+    }
+    let espace_reunions = non_vide(espace_reunions);
+    let nouveau = raccourci_reunion.trim().to_string();
+    let ancien = etat.config.lock().unwrap().raccourci_reunion.clone();
+    if nouveau != ancien {
+        let raccourcis = app.global_shortcut();
+        let _ = raccourcis.unregister_all();
+        if !nouveau.is_empty() {
+            if let Err(e) = raccourcis.register(nouveau.as_str()) {
+                if !ancien.trim().is_empty() {
+                    let _ = raccourcis.register(ancien.as_str());
+                }
+                return Err(Erreur::message(format!("raccourci refusé ({nouveau}) : {e}")));
+            }
+        }
+    }
+    crate::lancement::appliquer(lancement_session)?;
+    etat.modifier(|c| {
+        if let Some(id) = &espace_reunions {
+            c.espace(id)?;
+        }
+        c.inactivite_minutes = inactivite_minutes;
+        c.raccourci_reunion = nouveau.clone();
+        c.espace_reunions = espace_reunions.clone();
+        c.lancement_session = lancement_session;
+        Ok(())
+    })
+}
+
+/// Cache la fenêtre principale sans quitter : Carnet reste dans la barre de menus.
+#[tauri::command]
+pub fn masquer_fenetre(fenetre: tauri::WebviewWindow) {
+    let _ = fenetre.hide();
 }
 
 // --- Historique d'une note ---

@@ -6,9 +6,11 @@ mod commandes;
 pub mod config;
 pub mod erreur;
 pub mod espaces;
+pub mod favoris;
 pub mod fichiers;
 pub mod git;
 pub mod journal;
+pub mod lancement;
 pub mod liens;
 pub mod modeles;
 mod pdf;
@@ -52,6 +54,17 @@ pub fn run() {
                 }
             }
 
+            // Lancement à l'ouverture de session : l'agent suit l'application si elle a été
+            // déplacée, et Carnet démarre alors sans fenêtre.
+            if app.state::<Etat>().config.lock().unwrap().lancement_session {
+                if let Err(e) = lancement::appliquer(true) {
+                    eprintln!("lancement à l'ouverture de session : {e}");
+                }
+            }
+            if !lancement::discret() {
+                barre_menus::montrer_principale(app.handle());
+            }
+
             barre_menus::installer(app.handle())?;
             app.set_menu(menu::construire(app.handle())?)?;
             app.on_menu_event(|app, evenement| menu::relayer(app, evenement.id().as_ref()));
@@ -81,6 +94,10 @@ pub fn run() {
             commandes::abandonner_synchro,
             commandes::ignorer_secret,
             commandes::definir_distant,
+            commandes::lister_favoris,
+            commandes::basculer_favori,
+            commandes::definir_reglages,
+            commandes::masquer_fenetre,
             commandes::analyser_secrets,
             commandes::historique_note,
             commandes::enregistrer_version,
@@ -109,6 +126,15 @@ pub fn run() {
             commandes::ouvrir_capture,
             commandes::fermer_capture,
         ])
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement de Carnet");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement de Carnet")
+        .run(|app, evenement| {
+            // Clic sur l'icône du Dock quand la fenêtre est cachée : elle revient.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = evenement {
+                barre_menus::montrer_principale(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, evenement);
+        });
 }

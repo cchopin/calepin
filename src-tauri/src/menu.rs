@@ -10,6 +10,8 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let application = SubmenuBuilder::new(app, "Carnet")
         .item(&PredefinedMenuItem::about(app, Some("À propos de Carnet"), Some(AboutMetadata::default()))?)
         .separator()
+        .item(&MenuItemBuilder::with_id("reglages", "Réglages...").accelerator("CmdOrCtrl+,").build(app)?)
+        .separator()
         .item(&PredefinedMenuItem::hide(app, Some("Masquer Carnet"))?)
         .item(&PredefinedMenuItem::hide_others(app, Some("Masquer les autres"))?)
         .item(&PredefinedMenuItem::show_all(app, Some("Tout afficher"))?)
@@ -33,6 +35,8 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .separator()
         .item(&MenuItemBuilder::with_id("enregistrer", "Enregistrer").accelerator("CmdOrCtrl+S").build(app)?)
         .item(&MenuItemBuilder::with_id("fermer-onglet", "Fermer l'onglet").accelerator("CmdOrCtrl+W").build(app)?)
+        .item(&MenuItemBuilder::with_id("renommer-note", "Renommer la note...").build(app)?)
+        .item(&MenuItemBuilder::with_id("favori", "Ajouter ou retirer des favoris").build(app)?)
         .separator()
         .item(
             &MenuItemBuilder::with_id("synchroniser", "Synchroniser maintenant")

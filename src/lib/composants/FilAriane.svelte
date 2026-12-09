@@ -1,7 +1,7 @@
 <script lang="ts">
   import { titre } from "../chemins";
   import { couleurEspace } from "../espaces";
-  import { etat, ongletActif } from "../etat.svelte";
+  import { etat, ongletActif, renommerChemin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
 
   const onglet = $derived(ongletActif());
@@ -9,7 +9,30 @@
   const parties = $derived(onglet ? onglet.chemin.split("/") : []);
   // Note de réunion : `type: réunion` dans l'en-tête YAML.
   const reunion = $derived(/^---\r?\n(?:.*\r?\n)*?type:\s*["']?r[ée]union\b/.test(onglet?.contenu ?? ""));
+
+  let annule = false;
+
+  function preparer(champ: HTMLInputElement) {
+    annule = false;
+    champ.focus();
+    champ.select();
+  }
+
+  function valider(saisie: string) {
+    etat.renommage = false;
+    if (!annule && onglet) void renommerChemin(onglet.espace, onglet.chemin, saisie);
+  }
 </script>
+
+<svelte:window
+  onkeydown={(e) => {
+    // F2 dans l'éditeur renomme la note ouverte, comme dans l'arborescence.
+    if (e.key === "F2" && onglet && (e.target as HTMLElement | null)?.closest?.(".cm-editor")) {
+      e.preventDefault();
+      etat.renommage = true;
+    }
+  }}
+/>
 
 {#if onglet}
   <nav aria-label="Emplacement de la note">
@@ -17,7 +40,30 @@
     <span>{espace?.nom ?? onglet.espace}</span>
     {#each parties as partie, i (i)}
       <Icone nom="chevron-droit" taille={11} />
-      <span class:courant={i === parties.length - 1}>{i === parties.length - 1 ? titre(partie) : partie}</span>
+      {#if i < parties.length - 1}
+        <span>{partie}</span>
+      {:else if etat.renommage}
+        <input
+          type="text"
+          aria-label="Nouveau nom de la note"
+          value={titre(partie)}
+          use:preparer
+          onkeydown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              annule = true;
+              e.currentTarget.blur();
+            }
+          }}
+          onblur={(e) => valider(e.currentTarget.value)}
+        />
+      {:else}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span class="courant" title="Double-clic ou F2 pour renommer" ondblclick={() => (etat.renommage = true)}>
+          {titre(partie)}
+        </span>
+      {/if}
     {/each}
     {#if reunion}
       <span class="pousse"></span>
@@ -51,6 +97,12 @@
   }
   .pousse {
     flex: 1;
+  }
+  input {
+    width: 260px;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 12px;
   }
   button {
     padding: 2px 9px;

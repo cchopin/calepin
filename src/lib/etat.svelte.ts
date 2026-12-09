@@ -40,7 +40,13 @@ export const etat = $state({
   espaceActif: null as string | null,
   /** Minutes sans modification avant la synchronisation automatique. */
   inactiviteMinutes: 5,
+  /** Raccourci global de la note de réunion, noté comme Tauri l'attend. Vide : aucun. */
+  raccourciReunion: "",
+  /** Carnet se lance à l'ouverture de session et reste dans la barre de menus. */
+  lancementSession: false,
   arbre: [] as api.Noeud[],
+  /** Notes favorites de l'espace affiché. */
+  favoris: [] as string[],
   /** Dossiers dépliés, par clé `espace:chemin`. */
   deplies: {} as Record<string, boolean>,
   /** Dossier qui reçoit les nouvelles notes créées au clavier. */
@@ -68,6 +74,9 @@ export const etat = $state({
   dialogueReunion: null as api.Evenement[] | null,
   dialogueCompteRendu: false,
   dialogueHistorique: false,
+  dialogueReglages: false,
+  /** Vrai pendant que le titre de la note ouverte se renomme dans le fil d'Ariane. */
+  renommage: false,
   /** Dernières notes ouvertes, la plus récente d'abord. */
   recents: lireLieux(localStorage.getItem(CLE_RECENTS)) as Lieu[],
   /** Message de confirmation passager, par exemple après un export. */
@@ -173,6 +182,8 @@ export function ongletActif(): Onglet | undefined {
 function appliquerConfig(config: api.Config) {
   etat.espaces = config.espaces;
   etat.inactiviteMinutes = config.inactivite_minutes;
+  etat.raccourciReunion = config.raccourci_reunion;
+  etat.lancementSession = config.lancement_session;
   etat.espaceReunions = config.espace_reunions;
   const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
   etat.espaceActif = actif?.id ?? null;
@@ -183,10 +194,35 @@ export async function rafraichirArbre() {
   const espace = etat.espaceActif;
   if (!espace) {
     etat.arbre = [];
+    etat.favoris = [];
     return;
   }
-  const arbre = await essayer(() => api.listerArborescence(espace));
-  if (arbre && etat.espaceActif === espace) etat.arbre = arbre;
+  const [arbre, favoris] = await Promise.all([
+    essayer(() => api.listerArborescence(espace)),
+    api.listerFavoris(espace).catch(() => [] as string[]),
+  ]);
+  if (etat.espaceActif !== espace) return;
+  if (arbre) etat.arbre = arbre;
+  etat.favoris = favoris;
+}
+
+// --- Favoris ---
+
+/** Épingle la note en haut de la barre latérale, ou la retire. */
+export async function basculerFavori(espace: string, chemin: string) {
+  const favoris = await essayer(() => api.basculerFavori(espace, chemin));
+  if (favoris === undefined) return;
+  if (etat.espaceActif === espace) etat.favoris = favoris;
+  crochets.modification(espace);
+}
+
+export function menuFavori(x: number, y: number, chemin: string) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  ouvrirMenu(x, y, [
+    { libelle: "Ouvrir", action: () => void ouvrirNote(espace, chemin) },
+    { libelle: "Retirer des favoris", action: () => void basculerFavori(espace, chemin) },
+  ]);
 }
 
 // --- Espaces ---
@@ -506,7 +542,13 @@ export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
           action: () => ouvrirPalette({ genre: "modele-dossier", dossier: noeud.chemin }),
         },
       ]
-    : [{ libelle: "Ouvrir", action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) }];
+    : [
+        { libelle: "Ouvrir", action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) },
+        {
+          libelle: etat.favoris.includes(noeud.chemin) ? "Retirer des favoris" : "Ajouter aux favoris",
+          action: () => etat.espaceActif && void basculerFavori(etat.espaceActif, noeud.chemin),
+        },
+      ];
   ouvrirMenu(x, y, [...propres, ...communes]);
 }
 
@@ -568,9 +610,14 @@ function suivreDeplacement(espace: string, ancien: string, nouveau: string) {
 
 export async function renommer(noeud: api.Noeud, saisie: string) {
   etat.edition = null;
-  const espace = etat.espaceActif;
+  if (etat.espaceActif) await renommerChemin(etat.espaceActif, noeud.chemin, saisie);
+}
+
+/** Renomme une note ou un dossier de l'espace ; les liens et les onglets suivent. */
+export async function renommerChemin(espace: string, chemin: string, saisie: string) {
+  const noeud = { chemin, nom: chemin.slice(chemin.lastIndexOf("/") + 1) };
   const nom = saisie.trim();
-  if (!espace || nom === "" || nom === titre(noeud.nom)) return;
+  if (nom === "" || nom === titre(noeud.nom)) return;
   await enregistrerTout();
   const nouveau = await essayer(() => api.renommer(espace, noeud.chemin, nom));
   if (nouveau === undefined) return;
@@ -707,6 +754,20 @@ function surMenu(identifiant: string) {
     case "compte-rendu":
       if (etat.actif !== null) etat.dialogueCompteRendu = true;
       break;
+    case "reglages":
+      etat.dialogueReglages = true;
+      break;
+    case "renommer-note":
+      if (etat.actif !== null) {
+        etat.vue = "notes";
+        etat.renommage = true;
+      }
+      break;
+    case "favori": {
+      const onglet = ongletActif();
+      if (onglet) void basculerFavori(onglet.espace, onglet.chemin);
+      break;
+    }
     case "note-precedente":
       void parcourir(-1);
       break;

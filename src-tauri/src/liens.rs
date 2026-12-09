@@ -265,9 +265,73 @@ pub fn corriger(racine: &Path, sources: &[String], notes_avant: &[String], ancie
     reecrites
 }
 
+/// Après le renommage ou le déplacement d'un dossier (`ancien` vers `nouveau`, déjà fait sur le
+/// disque), corrige dans toutes les notes de l'espace les liens que l'opération a détournés :
+/// ceux qui visent une note du dossier, et ceux des notes du dossier dont le voisinage a changé.
+/// `notes_avant` est la liste des notes avant l'opération. Renvoie les notes réécrites.
+pub fn corriger_dossier(racine: &Path, notes_avant: &[String], ancien: &str, nouveau: &str) -> Vec<String> {
+    let prefixe = format!("{ancien}/");
+    let deplace = |chemin: &str| match chemin.strip_prefix(&prefixe) {
+        Some(reste) => format!("{nouveau}/{reste}"),
+        None => chemin.to_string(),
+    };
+    let apres: Vec<String> = notes_avant.iter().map(|n| deplace(n)).collect();
+    let mut reecrites = Vec::new();
+    for source in notes_avant {
+        let ici = deplace(source);
+        let Ok(texte) = fs::read_to_string(racine.join(&ici)) else { continue };
+        let corrige = reecrire(&texte, |cible| {
+            let visee = deplace(resoudre(cible, source, notes_avant.iter().map(String::as_str))?);
+            if resoudre(cible, &ici, apres.iter().map(String::as_str)) == Some(visee.as_str()) {
+                return None;
+            }
+            let titre = titre_de(&visee);
+            let suffit = resoudre(titre, &ici, apres.iter().map(String::as_str)) == Some(visee.as_str());
+            Some(if suffit { titre.to_string() } else { sans_md(&visee).to_string() })
+        });
+        if let Some(corrige) = corrige {
+            if crate::fichiers::ecrire(racine, &ici, &corrige).is_ok() {
+                reecrites.push(ici);
+            }
+        }
+    }
+    reecrites
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn les_liens_suivent_un_dossier_renomme() {
+        let d = tempfile::tempdir().unwrap();
+        let racine = d.path();
+        fs::create_dir_all(racine.join("Chantiers")).unwrap();
+        fs::create_dir_all(racine.join("Archives")).unwrap();
+        // Après le renommage de « Projets » en « Chantiers ».
+        fs::write(racine.join("index.md"), "[[Projets/Plan]] [[Plan]] [[Projets/Plan|le plan]] [[Coffre]] [[Absente]]\n").unwrap();
+        fs::write(racine.join("Chantiers/Plan.md"), "Voir [[Notes]] et [[Projets/Notes#partie]]\n").unwrap();
+        fs::write(racine.join("Chantiers/Notes.md"), "rien\n").unwrap();
+        fs::write(racine.join("Archives/Plan.md"), "vieux\n").unwrap();
+        fs::write(racine.join("Coffre.md"), "x\n").unwrap();
+        let avant: Vec<String> =
+            ["index.md", "Projets/Plan.md", "Projets/Notes.md", "Archives/Plan.md", "Coffre.md"].map(String::from).to_vec();
+
+        let mut reecrites = corriger_dossier(racine, &avant, "Projets", "Chantiers");
+        reecrites.sort();
+        assert_eq!(reecrites, ["Chantiers/Plan.md", "index.md"]);
+        let index = fs::read_to_string(racine.join("index.md")).unwrap();
+        // Le lien par chemin suit le dossier ; les autres n'avaient pas besoin de changer.
+        assert!(index.contains("[[Chantiers/Plan]]") && index.contains("[[Chantiers/Plan|le plan]]"), "{index}");
+        assert!(index.contains("[[Coffre]]") && index.contains("[[Absente]]"));
+        assert!(!index.contains("Projets/"));
+        let plan = fs::read_to_string(racine.join("Chantiers/Plan.md")).unwrap();
+        assert!(plan.contains("[[Notes]]") && !plan.contains("Projets/"), "{plan}");
+        // Rien à refaire au second passage.
+        let apres: Vec<String> =
+            ["index.md", "Chantiers/Plan.md", "Chantiers/Notes.md", "Archives/Plan.md", "Coffre.md"].map(String::from).to_vec();
+        assert!(corriger_dossier(racine, &apres, "Vide", "Autre").is_empty());
+    }
 
     fn cibles(texte: &str) -> Vec<(usize, String)> {
         extraire(texte).into_iter().map(|l| (l.ligne, l.cible)).collect()

@@ -162,6 +162,22 @@ export async function quitter() {
   }
 }
 
+/**
+ * Fermeture de la fenêtre quand Carnet reste dans la barre de menus : la fenêtre se cache,
+ * puis ce qui est en attente est enregistré et envoyé.
+ */
+async function masquer() {
+  await api.masquerFenetre();
+  await enregistrerTout();
+  for (const espace of [...etat.espaces]) {
+    try {
+      if (aEnvoyer(await api.etatSynchro(espace.id))) await synchroniser(espace.id, false);
+    } catch {
+      // Hors ligne ou dépôt indisponible : l'envoi se fera à la prochaine synchronisation.
+    }
+  }
+}
+
 // --- Démarrage ---
 
 /** À appeler une fois l'application prête : branche les déclencheurs et synchronise chaque espace. */
@@ -180,7 +196,8 @@ export async function demarrer() {
   };
   await getCurrentWindow().onCloseRequested((evenement) => {
     evenement.preventDefault();
-    void quitter();
+    if (etat.lancementSession) void masquer();
+    else void quitter();
   });
 
   for (const espace of [...etat.espaces]) {

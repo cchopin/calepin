@@ -1,6 +1,19 @@
 <script lang="ts">
   import { compterNotes, couleurEspace, initiale } from "../espaces";
-  import { commande, deplacer, etat, glisser, menuArbre, menuEspaces, nouveauDossier, nouvelleNote } from "../etat.svelte";
+  import { nomDeBase, titre } from "../chemins";
+  import {
+    commande,
+    deplacer,
+    etat,
+    glisser,
+    menuArbre,
+    menuEspaces,
+    menuFavori,
+    nouveauDossier,
+    nouvelleNote,
+    ongletActif,
+    ouvrirNote,
+  } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import NoeudArbre from "./NoeudArbre.svelte";
 
@@ -62,6 +75,27 @@
     <Icone nom="tag" taille={15} />
     Tags
   </button>
+
+  {#if etat.favoris.length > 0}
+    <div class="section">
+      <span class="libelle">Favoris</span>
+    </div>
+    {#each etat.favoris as chemin (chemin)}
+      <button
+        class="raccourci favori"
+        class:actif={etat.vue === "notes" && ongletActif()?.chemin === chemin && ongletActif()?.espace === etat.espaceActif}
+        title={chemin.replace(/\.md$/i, "")}
+        onclick={() => etat.espaceActif && void ouvrirNote(etat.espaceActif, chemin)}
+        oncontextmenu={(e) => {
+          e.preventDefault();
+          menuFavori(e.clientX, e.clientY, chemin);
+        }}
+      >
+        <Icone nom="etoile" taille={15} />
+        <span class="texte">{titre(nomDeBase(chemin))}</span>
+      </button>
+    {/each}
+  {/if}
 
   <div class="section">
     <span class="libelle">Notes</span>
@@ -155,6 +189,12 @@
   .raccourci.actif {
     background: var(--fond-actif);
     color: var(--texte);
+  }
+  .favori .texte {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pastille {
     width: 24px;

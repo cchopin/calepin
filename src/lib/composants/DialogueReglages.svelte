@@ -1,0 +1,205 @@
+<script lang="ts">
+  import * as api from "../api";
+  import { etat } from "../etat.svelte";
+  import { depuisFrappe, lisible } from "../raccourcis";
+
+  let minutes = $state(etat.inactiviteMinutes);
+  let raccourci = $state(etat.raccourciReunion);
+  let espaceReunions = $state(etat.espaceReunions ?? "");
+  let lancement = $state(etat.lancementSession);
+  /** Vrai pendant qu'on attend la frappe du nouveau raccourci. */
+  let saisie = $state(false);
+  let enCours = $state(false);
+  let erreur = $state<string | null>(null);
+
+  const fermer = () => (etat.dialogueReglages = false);
+
+  function surTouche(e: KeyboardEvent) {
+    if (saisie) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        saisie = false;
+        return;
+      }
+      const trouve = depuisFrappe(e);
+      if (trouve) {
+        raccourci = trouve;
+        saisie = false;
+      }
+      return;
+    }
+    if (e.key === "Escape") fermer();
+  }
+
+  async function valider(e: SubmitEvent) {
+    e.preventDefault();
+    if (enCours) return;
+    enCours = true;
+    erreur = null;
+    try {
+      const config = await api.definirReglages(Math.round(minutes), raccourci, espaceReunions || null, lancement);
+      etat.inactiviteMinutes = config.inactivite_minutes;
+      etat.raccourciReunion = config.raccourci_reunion;
+      etat.espaceReunions = config.espace_reunions;
+      etat.lancementSession = config.lancement_session;
+      fermer();
+    } catch (e) {
+      erreur = typeof e === "string" ? e : String(e);
+    } finally {
+      enCours = false;
+    }
+  }
+</script>
+
+<svelte:window onkeydowncapture={surTouche} />
+
+<div class="voile" role="presentation" onclick={fermer}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role, a11y_click_events_have_key_events -->
+  <form
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="titre-dialogue-reglages"
+    onsubmit={valider}
+    onclick={(e) => e.stopPropagation()}
+  >
+    <h2 id="titre-dialogue-reglages">Réglages</h2>
+
+    <label>
+      Synchronisation automatique après
+      <span class="ligne">
+        <input type="number" min="1" max="240" step="1" bind:value={minutes} required />
+        minutes sans modification
+      </span>
+    </label>
+
+    <div class="champ">
+      Raccourci de la note de réunion
+      <span class="ligne">
+        <kbd class:attente={saisie}>{saisie ? "Tapez le raccourci" : raccourci ? lisible(raccourci) : "Aucun"}</kbd>
+        <button type="button" onclick={() => (saisie = !saisie)}>{saisie ? "Annuler" : "Modifier"}</button>
+        {#if raccourci && !saisie}
+          <button type="button" onclick={() => (raccourci = "")}>Retirer</button>
+        {/if}
+      </span>
+      <p>Il fonctionne même quand Carnet est en arrière-plan, et passe alors avant celui des autres applications.</p>
+    </div>
+
+    <label>
+      Espace des notes de réunion
+      <select bind:value={espaceReunions}>
+        <option value="">Automatique (espace pro, sinon l'espace affiché)</option>
+        {#each etat.espaces as espace (espace.id)}
+          <option value={espace.id}>{espace.nom}</option>
+        {/each}
+      </select>
+    </label>
+
+    <label class="case">
+      <input type="checkbox" bind:checked={lancement} />
+      Lancer Carnet à l'ouverture de session
+    </label>
+    <p>
+      Carnet démarre alors sans fenêtre et reste dans la barre de menus : la capture rapide est toujours
+      disponible. Fermer la fenêtre ne quitte plus Carnet, Cmd+Q le quitte.
+    </p>
+
+    {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
+    <div class="boutons">
+      <button type="button" onclick={fermer}>Annuler</button>
+      <button type="submit" class="principal" disabled={enCours || saisie}>Enregistrer</button>
+    </div>
+  </form>
+</div>
+
+<style>
+  .voile {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 12vh;
+    background: rgba(0, 0, 0, 0.3);
+  }
+  form {
+    width: 480px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--fond);
+    border: 1px solid var(--bord);
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  }
+  h2 {
+    margin: 0;
+    font-size: 15px;
+  }
+  label,
+  .champ {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--texte-discret);
+  }
+  .ligne {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--texte);
+  }
+  input[type="number"] {
+    width: 70px;
+    padding: 5px 8px;
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+    background: var(--fond);
+    color: var(--texte);
+    font: inherit;
+  }
+  select {
+    padding: 5px 8px;
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+    background: var(--fond);
+    color: var(--texte);
+    font: inherit;
+  }
+  kbd {
+    min-width: 110px;
+    padding: 4px 10px;
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+    background: var(--fond-survol);
+    color: var(--texte);
+    font: inherit;
+    text-align: center;
+  }
+  kbd.attente {
+    border-color: var(--accent);
+    color: var(--texte-discret);
+  }
+  .case {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    color: var(--texte);
+  }
+  p {
+    margin: 0;
+    color: var(--texte-discret);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .erreur {
+    color: var(--erreur-texte);
+  }
+  .boutons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>

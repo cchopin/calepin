@@ -2,6 +2,14 @@
 
 ## Non publié
 
+### Confort d'usage, lot B
+
+- Réglages (Cmd+,) : délai de synchronisation, raccourci global de la note de réunion (pris en compte tout de suite), espace des réunions.
+- Lancement à l'ouverture de session : Carnet démarre sans fenêtre et reste dans la barre de menus, la capture rapide est toujours disponible. Fermer la fenêtre la cache.
+- Favoris : notes épinglées en haut de la barre latérale, par espace, synchronisées avec lui.
+- Renommer la note ouverte depuis l'éditeur (F2, double-clic sur le titre, menu Fichier).
+- Renommer ou déplacer un dossier corrige les liens `[[Dossier/Titre]]`.
+
 ### Confort d'usage, lot A
 
 - Versions locales : l'état de l'espace entre dans l'historique après une minute sans modification, sans envoi. L'historique d'une note a des étapes rapprochées.

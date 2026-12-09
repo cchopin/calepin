@@ -11,7 +11,9 @@ export interface Config {
   espaces: Espace[];
   espace_actif: string | null;
   inactivite_minutes: number;
+  raccourci_reunion: string;
   espace_reunions: string | null;
+  lancement_session: boolean;
 }
 
 /** Réunion du Calendrier proposée pour une note. Les heures sont locales, `AAAA-MM-JJTHH:MM`. */
@@ -215,6 +217,22 @@ export const exporterPdf = (nom: string) => invoke<string | null>("exporter_pdf"
 
 /** Octets d'une image de l'espace. */
 export const lireImage = (espace: string, chemin: string) => invoke<ArrayBuffer>("lire_image", { espace, chemin });
+
+/** Notes favorites de l'espace, dans l'ordre d'ajout. */
+export const listerFavoris = (espace: string) => invoke<string[]>("lister_favoris", { espace });
+/** Ajoute la note aux favoris ou l'en retire. Renvoie la nouvelle liste. */
+export const basculerFavori = (espace: string, chemin: string) =>
+  invoke<string[]>("basculer_favori", { espace, chemin });
+
+export const definirReglages = (
+  inactiviteMinutes: number,
+  raccourciReunion: string,
+  espaceReunions: string | null,
+  lancementSession: boolean,
+) => invoke<Config>("definir_reglages", { inactiviteMinutes, raccourciReunion, espaceReunions, lancementSession });
+
+/** Cache la fenêtre sans quitter Carnet. */
+export const masquerFenetre = () => invoke<void>("masquer_fenetre");
 
 /** Secrets reconnus dans un texte en cours de frappe ; les secrets ignorés sont écartés. */
 export const analyserSecrets = (espace: string, chemin: string, texte: string) =>

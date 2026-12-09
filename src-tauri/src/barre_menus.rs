@@ -63,7 +63,7 @@ fn basculer_capture(app: &AppHandle, sous: Option<(f64, f64)>) {
     }
 }
 
-fn montrer_principale(app: &AppHandle) {
+pub fn montrer_principale(app: &AppHandle) {
     if let Some(principale) = app.get_webview_window("main") {
         let _ = principale.unminimize();
         let _ = principale.show();

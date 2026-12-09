@@ -91,7 +91,7 @@ Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés 
 
 Chaque espace est un dépôt Git local, avec ou sans dépôt distant. Carnet utilise le `git` du système.
 
-- **Automatique** : au lancement, chaque espace récupère le dépôt distant (rebase). Après 5 minutes sans modification, et à la fermeture, les changements sont enregistrés dans un commit `notes: mise à jour du AAAA-MM-JJ HH:MM` puis envoyés. Le délai se règle par `inactivite_minutes` dans `config.json`.
+- **Automatique** : au lancement, chaque espace récupère le dépôt distant (rebase). Après 5 minutes sans modification, et à la fermeture, les changements sont enregistrés dans un commit `notes: mise à jour du AAAA-MM-JJ HH:MM` puis envoyés. Le délai se règle dans les réglages (Cmd+,).
 - **À la demande** : menu Fichier > Synchroniser maintenant (Cmd+Maj+S), ou un clic sur l'indicateur.
 - **Indicateur**, en haut à droite : à jour, modifications locales, synchronisation en cours, erreur, conflit, envoi bloqué par un secret, ou « Enregistré sur ce Mac » quand l'espace n'a pas de dépôt distant. Le survol donne le détail, le clic droit les autres actions.
 - **Dépôt distant** : menu Fichier > Dépôt distant, ou champ « Dépôt distant » de l'assistant d'ajout d'espace. Avec une adresse, l'assistant clone le dépôt si le dossier est vide ; sinon il relie le dossier existant au dépôt et réunit les notes des deux côtés.
@@ -148,8 +148,8 @@ Cmd+Maj+M, même quand Carnet est en arrière-plan, ou menu Fichier > Note de r�
 - Carnet lit dans le Calendrier de macOS (où votre compte Exchange ou Outlook est configuré) la réunion en cours et celles qui commencent dans l'heure. Une seule : la note est créée aussitôt. Plusieurs : vous choisissez. Aucune : la note est vierge.
 - La note est créée dans `Réunions/AAAA-MM-JJ - <titre>.md`, avec la date, l'heure et les participants dans l'en-tête, le lien Teams de l'invitation, et les sections Ordre du jour, Notes, Décisions, Actions. Refaire le raccourci pour la même réunion rouvre la note existante.
 - Si une note du même titre existe à une date antérieure, un lien « Réunion précédente » y conduit.
-- **Espace** : l'espace nommé « pro », sinon l'espace affiché. Pour en imposer un autre, indiquez son identifiant dans `espace_reunions` de `config.json`.
-- **Raccourci** : `raccourci_reunion` dans `config.json` (par exemple `"CmdOrCtrl+Alt+R"`, ou `""` pour n'en avoir aucun), pris en compte au lancement suivant. Attention : Cmd+Maj+M est aussi le raccourci du micro dans Teams ; tant que Carnet est ouvert, c'est Carnet qui le reçoit.
+- **Espace** : l'espace nommé « pro », sinon l'espace affiché. Les réglages (Cmd+,) permettent d'en imposer un autre.
+- **Raccourci** : il se change ou se retire dans les réglages (Cmd+,), avec effet immédiat. Attention : Cmd+Maj+M est aussi le raccourci du micro dans Teams ; tant que Carnet est ouvert, c'est Carnet qui le reçoit.
 - **Modèle** : un fichier `.carnet/modeles/réunion.md` dans l'espace remplace le modèle fourni. Variables : `{{date}}`, `{{heure}}`, `{{titre}}`, `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.
 - **Accès au Calendrier** : macOS le demande au premier usage. En cas de refus, la note est vierge ; l'accès se rétablit dans Réglages Système > Confidentialité et sécurité > Calendriers. Carnet ne fait que lire, et seulement les événements du moment.
 
@@ -189,11 +189,28 @@ Cmd+J, ou « Journal du jour » dans la barre latérale, ouvre la note du jour d
 
 ### Capture rapide
 
-Une icône de carnet est présente dans la barre de menus de macOS tant que Carnet est ouvert.
+Une icône de carnet est présente dans la barre de menus de macOS tant que Carnet est ouvert. Pour qu'elle soit toujours là, cochez « Lancer Carnet à l'ouverture de session » dans les réglages.
 
 - Un clic ouvre une petite fenêtre de saisie. Cmd+Entrée ajoute le texte à la fin de `Inbox.md` de l'espace choisi, daté, sous forme de puce. Échap ou un clic ailleurs referme la fenêtre ; le texte en cours est gardé.
 - L'espace choisi est mémorisé pour la fois suivante.
 - Un clic droit sur l'icône propose aussi la note de réunion, l'ouverture de Carnet et la fermeture.
+
+### Réglages
+
+Menu Carnet > « Réglages... » (Cmd+,) :
+
+- le délai sans modification avant la synchronisation automatique ;
+- le raccourci global de la note de réunion (cliquez « Modifier » puis tapez le raccourci) ;
+- l'espace qui reçoit les notes de réunion ;
+- le lancement à l'ouverture de session. Carnet démarre alors sans fenêtre et reste dans la barre de menus. Fermer la fenêtre la cache seulement, après enregistrement et envoi ; un clic sur l'icône du Dock la rouvre, Cmd+Q quitte. Carnet installe pour cela un agent de lancement dans `~/Library/LaunchAgents/app.carnet.bureau.plist`, retiré quand la case est décochée. macOS peut signaler l'ajout d'un élément d'arrière-plan.
+
+### Favoris
+
+Clic droit sur une note > « Ajouter aux favoris » (ou la palette, ou le menu Fichier) l'épingle en haut de la barre latérale. Les favoris sont propres à chaque espace, rangés dans `.carnet/reglages.json` : ils suivent l'espace sur vos autres Mac, et les renommages.
+
+### Renommer
+
+F2 renomme l'élément sélectionné dans l'arborescence. Dans l'éditeur, F2 (ou un double-clic sur le titre au-dessus de la note, ou Fichier > « Renommer la note... ») renomme la note ouverte. Les liens `[[...]]` des autres notes suivent, y compris les liens `[[Dossier/Titre]]` quand un dossier est renommé ou déplacé.
 
 ### Liens internes et rétroliens
 
@@ -259,12 +276,13 @@ Fichier > « Exporter en HTML... » et « Exporter en PDF... » (aussi dans la p
 | Cmd+Option+Gauche / Droite | Note précédente / suivante du parcours |
 | Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
-| F2 | Renommer l'élément sélectionné dans l'arborescence |
+| Cmd+, | Réglages |
+| F2 | Renommer l'élément sélectionné dans l'arborescence, ou la note ouverte depuis l'éditeur |
 | Entrée / Échap | Valider ou annuler un renommage |
 
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), et `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue.
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.
