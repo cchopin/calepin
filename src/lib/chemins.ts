@@ -27,3 +27,13 @@ export function remplacerPrefixe(chemin: string, ancien: string, nouveau: string
   if (chemin.startsWith(ancien + "/")) return nouveau + chemin.slice(ancien.length);
   return null;
 }
+
+/** Nombre de notes partagées qui se trouvaient à ce chemin ou dans ce dossier et n'existent plus. */
+export function partagesOrphelins(partages: { chemin: string; existe: boolean }[], supprime: string): number {
+  return partages.filter((p) => !p.existe && (p.chemin === supprime || p.chemin.startsWith(`${supprime}/`))).length;
+}
+
+/** Vrai si l'adresse est bien celle d'un gist : seule une telle adresse est ouverte dans le navigateur. */
+export function estLienDePartage(url: string): boolean {
+  return /^https:\/\/gist\.github\.com\/[A-Za-z0-9_.\/-]+$/.test(url);
+}

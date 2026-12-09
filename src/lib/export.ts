@@ -156,7 +156,47 @@ function texteDuLien(interieur: string): string {
  * Markdown lisible hors de Carnet, en un seul fichier : les liens `[[...]]` deviennent leur
  * texte, les images locales sont incluses dans le fichier. Le code n'est pas touché.
  */
-export async function markdownAutonome(markdown: string, ressources: Pick<Ressources, "image">): Promise<string> {
+export function markdownAutonome(markdown: string, ressources: Pick<Ressources, "image">): Promise<string> {
+  return horsDeCarnet(markdown, async (image) => {
+    const donnees = await ressources.image(image.src).catch(() => null);
+    return donnees ? `![${image.texte}](${donnees}${image.titre})` : null;
+  });
+}
+
+const DISTANTE = /^(https?:)?\/\//i;
+
+/**
+ * Markdown à publier sur une page web : les liens `[[...]]` deviennent leur texte. Les images
+ * de l'espace ne peuvent pas suivre la note : une mention les remplace. Renvoie aussi leur nombre.
+ */
+export async function markdownPartage(markdown: string): Promise<{ texte: string; imagesOmises: number }> {
+  let imagesOmises = 0;
+  const texte = await horsDeCarnet(markdown, async (image) => {
+    if (DISTANTE.test(image.src)) return null;
+    imagesOmises++;
+    const nom = image.texte.trim() || decodeURIComponentSur(image.src).split("/").pop() || "image";
+    return `*(image non partagée : ${nom.replace(/[*_`\[\]]/g, "")})*`;
+  });
+  return { texte, imagesOmises };
+}
+
+function decodeURIComponentSur(texte: string): string {
+  try {
+    return decodeURIComponent(texte);
+  } catch {
+    return texte;
+  }
+}
+
+interface ImageTrouvee {
+  texte: string;
+  src: string;
+  /** Titre entre guillemets, avec l'espace qui le précède, ou une chaîne vide. */
+  titre: string;
+}
+
+/** Remplace les liens internes par leur texte et chaque image par ce que renvoie `surImage` (`null` : inchangée). */
+async function horsDeCarnet(markdown: string, surImage: (image: ImageTrouvee) => Promise<string | null>): Promise<string> {
   const lignes = markdown.split("\n");
   let cloture: string | null = null;
   for (let i = 0; i < lignes.length; i++) {
@@ -175,8 +215,9 @@ export async function markdownAutonome(markdown: string, ressources: Pick<Ressou
       let morceau = morceaux[j].replace(LIEN_INTERNE, (_, interieur: string) => texteDuLien(interieur));
       for (const trouve of [...morceau.matchAll(IMAGE)]) {
         const src = trouve[2].replace(/^<|>$/g, "");
-        const donnees = await ressources.image(src).catch(() => null);
-        if (donnees) morceau = morceau.replace(trouve[0], `![${trouve[1]}](${donnees}${trouve[3]})`);
+        const remplacement = await surImage({ texte: trouve[1], src, titre: trouve[3] });
+        // Fonction de remplacement : un `$` du texte n'est pas pris pour un motif.
+        if (remplacement !== null) morceau = morceau.replace(trouve[0], () => remplacement);
       }
       morceaux[j] = morceau;
     }

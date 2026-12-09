@@ -23,6 +23,7 @@ use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
 use crate::fichiers::{self, Noeud};
 use crate::git::{self, Bilan, Choix, Conflit, Depot, EtatSynchro, Version};
+use crate::partage::{self, Inscrit, Partage, Publication};
 use crate::secrets;
 use crate::surveillance::{self, Surveillance};
 
@@ -293,6 +294,7 @@ fn deplacer_en_suivant(
         None => {}
     }
     let _ = favoris::suivre(&racine, chemin, &nouveau);
+    let _ = partage::suivre(&racine, chemin, &nouveau);
     Ok(nouveau)
 }
 
@@ -707,6 +709,64 @@ pub fn definir_distant(
         }
         Ok(())
     })
+}
+
+// --- Partage d'une note par un lien ---
+
+#[derive(serde::Serialize)]
+pub struct EtatPartage {
+    /// Un token GitHub est dans le Trousseau.
+    token: bool,
+    /// Lien de la note demandée, si elle est partagée.
+    partage: Option<Partage>,
+    /// Toutes les notes partagées de l'espace.
+    partages: Vec<Inscrit>,
+}
+
+#[tauri::command(async)]
+pub fn etat_partage(etat: State<'_, Etat>, espace: String, chemin: Option<String>) -> Resultat<EtatPartage> {
+    let racine = etat.racine(&espace)?;
+    let partages = partage::lister(&racine)?;
+    Ok(EtatPartage {
+        token: partage::token::lire()?.is_some(),
+        partage: chemin.and_then(|c| partages.iter().find(|i| i.chemin == c).map(|i| i.partage.clone())),
+        partages,
+    })
+}
+
+/// Vérifie le token auprès de GitHub puis le range dans le Trousseau. Renvoie le nom du compte.
+#[tauri::command(async)]
+pub fn definir_token_partage(token: String) -> Resultat<String> {
+    let compte = partage::Client::avec(&token)?.verifier()?;
+    partage::token::ecrire(&token)?;
+    Ok(compte)
+}
+
+#[tauri::command(async)]
+pub fn retirer_token_partage() -> Resultat<()> {
+    partage::token::supprimer()
+}
+
+/// Publie la note dans un gist secret, ou met à jour son lien.
+#[tauri::command(async)]
+pub fn partager_note(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    titre: String,
+    contenu: String,
+) -> Resultat<Publication> {
+    let racine = etat.racine(&espace)?;
+    let ignores = secrets::charger_ignores(&etat.depot(&espace)?.racine);
+    let client = partage::Client::reel()?;
+    partage::publier(&client, &racine, &chemin, &titre, &contenu, &ignores, &maintenant("%Y-%m-%d %H:%M"))
+}
+
+/// Supprime le lien de partage d'une note : le gist disparaît de GitHub.
+#[tauri::command(async)]
+pub fn arreter_partage(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<()> {
+    let racine = etat.racine(&espace)?;
+    partage::arreter(&partage::Client::reel()?, &racine, &chemin)
 }
 
 #[tauri::command]

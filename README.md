@@ -10,7 +10,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 
 - **Vos notes vous appartiennent.** Ce sont de simples fichiers `.md` dans des dossiers. Ils restent lisibles avec n'importe quel éditeur, aujourd'hui comme dans dix ans.
 - **Git fait la synchronisation.** Chaque espace est un dépôt : historique complet, retour en arrière, plusieurs Mac, sans service tiers.
-- **Rien ne sort sans vous.** Aucune télémétrie, aucun serveur. Le seul accès réseau est celui de Git vers le dépôt que vous avez choisi.
+- **Rien ne sort sans vous.** Aucune télémétrie, aucun serveur. Le seul accès réseau est celui de Git vers le dépôt que vous avez choisi, et celui de GitHub quand vous décidez de partager une note par un lien.
 - **Tout au clavier.** Une palette de commandes, des raccourcis pour chaque geste, et l'aide qui les rappelle.
 
 ## Ce que vous pouvez faire
@@ -52,6 +52,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 ### Partager
 
 - Export d'une note en **HTML autonome**, en **PDF** ou en **Markdown** lisible hors de Carnet, images et diagrammes compris.
+- **Partage par un lien** : une note devient une page web à l'adresse non répertoriée (un gist secret de votre compte GitHub), que vous mettez à jour ou supprimez depuis Carnet.
 
 ## Installer
 

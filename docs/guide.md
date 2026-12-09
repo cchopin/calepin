@@ -275,6 +275,18 @@ Fichier > « Exporter en HTML... », « Exporter en PDF... » et « Exporter en 
 - Le HTML écrit dans une note est exporté comme du texte, jamais interprété : une note ne peut pas glisser de script dans le fichier produit.
 - Les diagrammes sont rendus en thème clair, quel que soit le thème de l'application.
 
+### Partage par un lien
+
+Fichier > « Partager par un lien... » (aussi dans la palette) publie une copie de la note ouverte dans un gist secret de votre compte GitHub et vous en donne l'adresse. GitHub l'affiche mise en forme : titres, tableaux, cases à cocher, code, diagrammes Mermaid.
+
+- **Qui peut lire** : toute personne qui a l'adresse, sans compte GitHub. Un gist secret n'est pas répertorié, mais il n'est pas privé.
+- **Ce qui part** : le texte de la note, en clair, hors du chiffrement de l'espace. Les liens `[[...]]` deviennent leur texte. Les images de l'espace ne sont pas jointes, une mention les remplace ; les images du web restent.
+- **Secrets** : si la note contient ce que la détection de secrets reconnaît, elle n'est pas publiée.
+- **Mise à jour** : le lien ne suit pas vos modifications. « Mettre à jour » republie la note à la même adresse ; les versions précédentes restent visibles dans l'historique du gist.
+- **Arrêt** : « Arrêter le partage » supprime le gist, l'adresse ne répond plus. Supprimer la note ne supprime pas son lien : Carnet vous le signale, et le dialogue liste toutes les notes partagées de l'espace, y compris celles dont la note a disparu.
+- **Token** : au premier partage, Carnet demande un token GitHub limité au droit « gist » (token classique), ou « Gists » en lecture et écriture (token à droits fins). Il est vérifié puis rangé dans le Trousseau, et n'est écrit nulle part ailleurs. « Retirer le token » l'en enlève.
+- La liste des notes partagées est dans `.carnet/partages.json` : elle suit l'espace d'un Mac à l'autre, et suit les notes renommées ou déplacées. Sur un autre Mac, il suffit de donner un token pour mettre à jour ou arrêter un lien.
+
 ### Raccourcis
 
 | Raccourci | Action |
@@ -314,7 +326,7 @@ Le menu Aide > « Raccourcis clavier » affiche cette liste dans l'application.
 - Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
-Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.
+Aucune télémétrie. Les seuls accès réseau sont celui de Git vers le dépôt distant que vous avez indiqué et, si vous partagez une note par un lien, celui de l'API de GitHub ; les images distantes ne sont pas chargées. La variable `CARNET_GITHUB_API_ESSAI` remplace l'adresse de cette API pour des essais.
 
 ## Structure du projet
 

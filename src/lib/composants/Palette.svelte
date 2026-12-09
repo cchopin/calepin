@@ -135,6 +135,7 @@
             simple("Exporter la note en HTML", "exporter-html"),
             simple("Exporter la note en PDF", "exporter-pdf"),
             simple("Exporter la note en Markdown", "exporter-md"),
+            simple("Partager la note par un lien", "partager"),
             simple("Insérer un tableau", "inserer-tableau", "Cmd Option T"),
             simple("Fermer l'onglet", "fermer-onglet", "Cmd W"),
           ]

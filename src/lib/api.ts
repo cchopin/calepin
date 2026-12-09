@@ -111,6 +111,35 @@ export const cleChiffrement = (espace: string) => invoke<string>("cle_chiffremen
 export const exporterCle = (espace: string, chemin: string) => invoke<void>("exporter_cle", { espace, chemin });
 export const deverrouillerEspace = (espace: string, cle: string | null, fichier: string | null) =>
   invoke<InfoChiffrement>("deverrouiller_espace", { espace, cle, fichier });
+export interface Partage {
+  id: string;
+  url: string;
+  fichier: string;
+  /** Dernière publication, `AAAA-MM-JJ HH:MM`. */
+  date: string;
+}
+export interface PartageInscrit extends Partage {
+  chemin: string;
+  /** Faux si la note a été supprimée : son lien existe toujours. */
+  existe: boolean;
+}
+export interface EtatPartage {
+  token: boolean;
+  partage: Partage | null;
+  partages: PartageInscrit[];
+}
+export interface Publication {
+  partage: Partage;
+  nouveau: boolean;
+  remplace: boolean;
+}
+export const etatPartage = (espace: string, chemin: string | null) =>
+  invoke<EtatPartage>("etat_partage", { espace, chemin });
+export const definirTokenPartage = (token: string) => invoke<string>("definir_token_partage", { token });
+export const retirerTokenPartage = () => invoke<void>("retirer_token_partage");
+export const partagerNote = (espace: string, chemin: string, titre: string, contenu: string) =>
+  invoke<Publication>("partager_note", { espace, chemin, titre, contenu });
+export const arreterPartage = (espace: string, chemin: string) => invoke<void>("arreter_partage", { espace, chemin });
 export const synchroniser = (espace: string) => invoke<Bilan>("synchroniser", { espace });
 export const listerConflits = (espace: string) => invoke<Conflit[]>("lister_conflits", { espace });
 export const resoudreConflit = (espace: string, chemin: string, choix: Choix) =>

@@ -13,6 +13,7 @@ pub mod journal;
 pub mod lancement;
 pub mod liens;
 pub mod modeles;
+pub mod partage;
 mod pdf;
 pub mod rappel;
 mod menu;
@@ -90,6 +91,11 @@ pub fn run() {
             commandes::creer_espaces_par_defaut,
             commandes::retirer_espace,
             commandes::renommer_espace,
+            commandes::etat_partage,
+            commandes::definir_token_partage,
+            commandes::retirer_token_partage,
+            commandes::partager_note,
+            commandes::arreter_partage,
             commandes::definir_espace_actif,
             commandes::lister_arborescence,
             commandes::lire_note,

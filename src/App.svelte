@@ -5,6 +5,7 @@
   import DialogueCompteRendu from "./lib/composants/DialogueCompteRendu.svelte";
   import DialogueConflits from "./lib/composants/DialogueConflits.svelte";
   import DialogueChiffrement from "./lib/composants/DialogueChiffrement.svelte";
+  import DialoguePartage from "./lib/composants/DialoguePartage.svelte";
   import DialogueDistant from "./lib/composants/DialogueDistant.svelte";
   import DialogueHistorique from "./lib/composants/DialogueHistorique.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
@@ -73,6 +74,7 @@
 {#if etat.dialogueEspace}<DialogueEspace />{/if}
 {#if etat.dialogueTableau}<DialogueTableau />{/if}
 {#if etat.dialogueRenommerEspace}<DialogueRenommerEspace />{/if}
+{#if etat.dialoguePartage}<DialoguePartage />{/if}
 {#if etat.dialogueReunion}<DialogueReunion />{/if}
 {#if etat.dialogueCompteRendu}<DialogueCompteRendu />{/if}
 {#if etat.dialogueHistorique}<DialogueHistorique />{/if}

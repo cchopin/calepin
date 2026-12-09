@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { tick } from "svelte";
 import * as api from "./api";
-import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
+import { dossierParent, estDansDossier, partagesOrphelins, remplacerPrefixe, titre } from "./chemins";
 import { Annuaire, separerEspace } from "./editeur/liens-internes";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
 import type { EntreeMenu } from "./editeur/tableau";
@@ -67,6 +67,7 @@ export const etat = $state({
   dialogueEspace: false,
   dialogueTableau: false,
   dialogueRenommerEspace: false,
+  dialoguePartage: false,
   /** Zone principale : les notes, ou la vue des actions ouvertes. */
   vue: "notes" as "notes" | "actions" | "tags",
   /** Tag affiché dans la vue par tag. */
@@ -798,6 +799,11 @@ export async function supprimer(noeud: api.Noeud) {
   await essayer(() => api.supprimer(espace, noeud.chemin));
   if (remplacerPrefixe(etat.dossierCourant, noeud.chemin, "") !== null) etat.dossierCourant = "";
   await rafraichirArbre();
+  // Supprimer une note ne supprime pas son lien de partage : il faut le dire.
+  const partages = await api.etatPartage(espace, null).then((e) => e.partages, () => []);
+  const orphelins = partagesOrphelins(partages, noeud.chemin);
+  if (orphelins === 1) informer("Cette note était partagée : son lien reste en ligne. Arrêtez-le depuis Fichier, Partager par un lien.");
+  else if (orphelins > 1) informer(`${orphelins} notes supprimées étaient partagées : leurs liens restent en ligne. Arrêtez-les depuis Fichier, Partager par un lien.`);
 }
 
 // --- Modifications faites hors de Carnet ---
@@ -924,6 +930,9 @@ function surMenu(identifiant: string) {
       break;
     case "historique":
       if (etat.actif !== null) etat.dialogueHistorique = true;
+      break;
+    case "partager":
+      etat.dialoguePartage = true;
       break;
     case "exporter-html":
     case "exporter-pdf":

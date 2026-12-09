@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markdownAutonome } from "./export";
+import { markdownAutonome, markdownPartage } from "./export";
 import { corpsHtml, enBase64, pageHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
 
 const ressources: Ressources = {
@@ -96,5 +96,41 @@ describe("markdownAutonome", () => {
     expect(await markdownAutonome(note, ressources)).toBe(
       "---\ntags: [a]\n---\n`[[Plan]]` et Plan\n\n```sql\nSELECT '[[x]]'; -- ![a](a.png)\n```\n~~~~\n[[y]]\n~~~\n[[z]]\n~~~~\nfin\n",
     );
+  });
+});
+
+describe("markdownPartage", () => {
+  it("remplace les liens internes et retire les images de l'espace", async () => {
+    const note = "Voir [[Plan|le plan]].\n\n![Schéma *réseau*](assets/s.png) ![](<assets/mon image.png> \"t\") ![](assets/a%20b.png)\n";
+    expect(await markdownPartage(note)).toEqual({
+      texte:
+        "Voir le plan.\n\n*(image non partagée : Schéma réseau)* *(image non partagée : mon image.png)* *(image non partagée : a b.png)*\n",
+      imagesOmises: 3,
+    });
+  });
+
+  it("garde les images du web et le code", async () => {
+    const note = "![logo](https://exemple.fr/l.png) ![x](//cdn.exemple.fr/x.png)\n\n```\n![a](a.png) [[b]]\n```\n`![c](c.png)`\n";
+    expect(await markdownPartage(note)).toEqual({ texte: note, imagesOmises: 0 });
+  });
+
+  it("ne laisse passer ni adresse data ni chemin local", async () => {
+    const note = "![a](data:image/png;base64,AAAA) ![b](file:///Users/x/b.png) ![c](/absolu/c.png) ![d](%E0%A4%A.png)\n";
+    const { texte, imagesOmises } = await markdownPartage(note);
+    expect(imagesOmises).toBe(4);
+    expect(texte).not.toMatch(/data:|file:|absolu/);
+  });
+
+  it("traite deux fois la même image et les textes avec un dollar", async () => {
+    expect((await markdownPartage("![$&](a.png) ![$&](a.png)\n")).texte).toBe(
+      "*(image non partagée : $&)* *(image non partagée : $&)*\n",
+    );
+  });
+});
+
+describe("markdownAutonome, cas limites", () => {
+  it("garde un dollar dans les données d'une image", async () => {
+    const source = { image: async () => "data:x;$&$1" };
+    expect(await markdownAutonome("![a](a.png)", source)).toBe("![a](data:x;$&$1)");
   });
 });

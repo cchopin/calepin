@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.2.0 - 2026-12-09
+
+- Partage d'une note par un lien : Fichier > « Partager par un lien... » publie la note dans un gist secret de GitHub, donne son adresse, et permet de la mettre à jour ou d'arrêter le partage. Token GitHub limité au droit « gist », rangé dans le Trousseau. Une note qui contient un secret détecté n'est pas publiée.
+
 ## 0.1.1 - 2026-12-09
 
 - Espace chiffré : un `.gitignore` placé dans un sous-dossier ne bloque plus l'envoi.

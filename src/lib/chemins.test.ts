@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dossierParent, estDansDossier, nomDeBase, remplacerPrefixe, titre } from "./chemins";
+import { dossierParent, estDansDossier, estLienDePartage, nomDeBase, partagesOrphelins, remplacerPrefixe, titre } from "./chemins";
 
 describe("chemins", () => {
   it("extrait le nom et le dossier parent", () => {
@@ -27,5 +27,36 @@ describe("chemins", () => {
     expect(remplacerPrefixe("a.md", "a.md", "b.md")).toBe("b.md");
     expect(remplacerPrefixe("Projets/Sous/a.md", "Projets", "Archives")).toBe("Archives/Sous/a.md");
     expect(remplacerPrefixe("Projets2/a.md", "Projets", "Archives")).toBeNull();
+  });
+});
+
+
+describe("partage par un lien", () => {
+  it("compte les liens laissés par une suppression", () => {
+    const partages = [
+      { chemin: "a/Plan.md", existe: false },
+      { chemin: "a/b/Autre.md", existe: false },
+      { chemin: "a/Reste.md", existe: true },
+      { chemin: "ab/Voisin.md", existe: false },
+    ];
+    expect(partagesOrphelins(partages, "a/Plan.md")).toBe(1);
+    expect(partagesOrphelins(partages, "a")).toBe(2);
+    expect(partagesOrphelins(partages, "a/Reste.md")).toBe(0);
+    expect(partagesOrphelins(partages, "z")).toBe(0);
+  });
+
+  it("ne reconnaît que les adresses de gist", () => {
+    expect(estLienDePartage("https://gist.github.com/quelquun/0123abcd")).toBe(true);
+    for (const faux of [
+      "http://gist.github.com/q/1",
+      "https://gist.github.com.exemple.fr/q/1",
+      "https://exemple.fr/https://gist.github.com/q/1",
+      "file:///etc/passwd",
+      "https://gist.github.com/q/1?x=<script>",
+      "https://gist.github.com/q/1 autre",
+      "",
+    ]) {
+      expect(estLienDePartage(faux)).toBe(false);
+    }
   });
 });
