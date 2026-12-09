@@ -1,1 +1,71 @@
-# calepin
+# Carnet
+
+Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
+
+État actuel : jalon 1 sur 10 (espaces, arborescence, onglets, sauvegarde automatique). Voir `CHANGELOG.md`.
+
+## Prérequis
+
+- macOS 12 ou plus récent (Apple Silicon en priorité)
+- Rust stable (`rustup`)
+- Node.js 20 ou plus récent
+- Outils en ligne de commande Xcode (`xcode-select --install`)
+
+## Installation et lancement
+
+```sh
+npm install
+npm run tauri dev
+```
+
+## Compilation
+
+```sh
+npm run tauri build
+```
+
+L'application est produite dans `src-tauri/target/release/bundle/macos/Carnet.app`, avec une signature ad hoc.
+
+## Tests
+
+```sh
+npm test                       # logique de l'interface (Vitest)
+npm run check                  # types TypeScript et Svelte
+(cd src-tauri && cargo test)   # logique métier Rust
+```
+
+## Utilisation
+
+Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier lancement, Carnet propose de créer les espaces `pro`, `perso` et `autres` dans `~/Carnet`, ou de choisir un dossier existant.
+
+- Le sélecteur en haut de la barre latérale change d'espace. Les boutons `+` et `−` ajoutent un espace ou le retirent de la liste (les fichiers restent sur le disque).
+- Clic sur une note pour l'ouvrir dans un onglet, clic sur un dossier pour le déplier.
+- Clic droit dans l'arborescence : nouvelle note, nouveau dossier, renommer, mettre à la corbeille.
+- Glisser-déposer une note ou un dossier pour le déplacer, y compris vers la racine.
+- Les notes sont enregistrées automatiquement après une courte pause de frappe, au changement d'onglet et à la fermeture.
+- Une note modifiée depuis un autre éditeur est rechargée automatiquement tant qu'elle n'a pas de modification en attente dans Carnet.
+
+Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés et les dossiers `assets` sont masqués.
+
+### Raccourcis
+
+| Raccourci | Action |
+|---|---|
+| Cmd+N | Nouvelle note |
+| Cmd+Maj+N | Nouveau dossier |
+| Cmd+S | Enregistrer tout de suite |
+| Cmd+W | Fermer l'onglet |
+| F2 | Renommer l'élément sélectionné dans l'arborescence |
+| Entrée / Échap | Valider ou annuler un renommage |
+
+## Données
+
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais.
+- Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, et un `.gitignore` qui exclut les fichiers système macOS.
+
+Aucune télémétrie, aucun accès réseau.
+
+## Structure du projet
+
+- `src/` : interface (Svelte 5, TypeScript, CodeMirror 6)
+- `src-tauri/` : backend Rust (Tauri 2)

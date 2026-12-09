@@ -1,0 +1,171 @@
+<script lang="ts">
+  import type { Noeud } from "../api";
+  import { dossierParent, estDansDossier, titre } from "../chemins";
+  import {
+    basculerDossier,
+    cleDossier,
+    deplacer,
+    etat,
+    glisser,
+    ongletActif,
+    ouvrirNote,
+    renommer,
+  } from "../etat.svelte";
+  import Self from "./NoeudArbre.svelte";
+
+  let { noeud, niveau }: { noeud: Noeud; niveau: number } = $props();
+
+  const deplie = $derived(!!etat.deplies[cleDossier(noeud.chemin)]);
+  const actif = $derived.by(() => {
+    const onglet = ongletActif();
+    return !noeud.dossier && onglet?.espace === etat.espaceActif && onglet?.chemin === noeud.chemin;
+  });
+  const enEdition = $derived(etat.edition === noeud.chemin);
+  let survol = $state(false);
+  let annule = false;
+
+  function activer() {
+    if (noeud.dossier) {
+      etat.dossierCourant = noeud.chemin;
+      basculerDossier(noeud.chemin);
+    } else if (etat.espaceActif) {
+      etat.dossierCourant = dossierParent(noeud.chemin);
+      void ouvrirNote(etat.espaceActif, noeud.chemin);
+    }
+  }
+
+  function depotPossible(): boolean {
+    const source = glisser.chemin;
+    return (
+      noeud.dossier && source !== null && source !== noeud.chemin && !estDansDossier(noeud.chemin, source)
+    );
+  }
+
+  function preparerSaisie(champ: HTMLInputElement) {
+    annule = false;
+    champ.focus();
+    champ.select();
+  }
+</script>
+
+<div
+  class="ligne"
+  class:actif
+  class:survol
+  style:padding-left="{8 + niveau * 14}px"
+  role="treeitem"
+  tabindex="0"
+  aria-selected={actif}
+  aria-expanded={noeud.dossier ? deplie : undefined}
+  draggable={!enEdition}
+  onclick={(e) => {
+    e.stopPropagation();
+    if (!enEdition) activer();
+  }}
+  onkeydown={(e) => {
+    if (enEdition) return;
+    if (e.key === "Enter") activer();
+    if (e.key === "F2") etat.edition = noeud.chemin;
+  }}
+  oncontextmenu={(e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    etat.menu = { x: e.clientX, y: e.clientY, noeud };
+  }}
+  ondragstart={(e) => {
+    glisser.chemin = noeud.chemin;
+    e.dataTransfer?.setData("text/plain", noeud.chemin);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }}
+  ondragend={() => (glisser.chemin = null)}
+  ondragover={(e) => {
+    if (!noeud.dossier) return;
+    e.stopPropagation();
+    if (!depotPossible()) return;
+    e.preventDefault();
+    survol = true;
+  }}
+  ondragleave={() => (survol = false)}
+  ondrop={(e) => {
+    if (!noeud.dossier) return;
+    e.preventDefault();
+    e.stopPropagation();
+    survol = false;
+    if (depotPossible()) void deplacer(glisser.chemin!, noeud.chemin);
+    glisser.chemin = null;
+  }}
+>
+  <span class="chevron" aria-hidden="true">{noeud.dossier ? (deplie ? "▾" : "▸") : ""}</span>
+  {#if enEdition}
+    <input
+      type="text"
+      aria-label="Nouveau nom"
+      value={titre(noeud.nom)}
+      use:preparerSaisie
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          annule = true;
+          e.currentTarget.blur();
+        }
+      }}
+      onblur={(e) => {
+        if (annule) etat.edition = null;
+        else void renommer(noeud, e.currentTarget.value);
+      }}
+    />
+  {:else}
+    <span class="nom" class:dossier={noeud.dossier}>{titre(noeud.nom)}</span>
+  {/if}
+</div>
+
+{#if noeud.dossier && deplie}
+  {#each noeud.enfants as enfant (enfant.chemin)}
+    <Self noeud={enfant} niveau={niveau + 1} />
+  {/each}
+{/if}
+
+<style>
+  .ligne {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding-right: 8px;
+    margin: 0 4px;
+    border-radius: 5px;
+    outline-offset: -2px;
+  }
+  .ligne:hover {
+    background: var(--fond-survol);
+  }
+  .ligne.actif {
+    background: var(--fond-actif);
+  }
+  .ligne.survol {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .chevron {
+    width: 12px;
+    flex-shrink: 0;
+    color: var(--texte-discret);
+    font-size: 10px;
+    text-align: center;
+  }
+  .nom {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nom.dossier {
+    font-weight: 600;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 22px;
+    padding: 0 4px;
+  }
+</style>

@@ -1,0 +1,326 @@
+//! Opérations sur les notes et dossiers d'un espace.
+//! Tous les chemins reçus sont relatifs à la racine de l'espace et vérifiés.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Component, Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::erreur::{Erreur, Resultat};
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Noeud {
+    pub nom: String,
+    pub chemin: String,
+    pub dossier: bool,
+    pub enfants: Vec<Noeud>,
+}
+
+/// Transforme un chemin relatif en chemin absolu, en refusant toute sortie de l'espace
+/// (`..`, chemin absolu, lien symbolique vers l'extérieur) et l'accès à `.git`.
+pub fn resoudre(racine: &Path, relatif: &str) -> Resultat<PathBuf> {
+    let hors = || Erreur::message(format!("chemin hors de l'espace : {relatif}"));
+    let mut chemin = racine.to_path_buf();
+    let mut premier = true;
+    for composant in Path::new(relatif).components() {
+        match composant {
+            Component::Normal(partie) => {
+                if premier && partie == ".git" {
+                    return Err(hors());
+                }
+                premier = false;
+                chemin.push(partie);
+            }
+            Component::CurDir => {}
+            _ => return Err(hors()),
+        }
+    }
+    let racine_reelle = racine.canonicalize()?;
+    let mut existant = chemin.as_path();
+    while !existant.exists() {
+        existant = existant.parent().ok_or_else(hors)?;
+    }
+    if !existant.canonicalize()?.starts_with(&racine_reelle) {
+        return Err(hors());
+    }
+    Ok(chemin)
+}
+
+fn relatif(racine: &Path, chemin: &Path) -> String {
+    chemin
+        .strip_prefix(racine)
+        .unwrap_or(chemin)
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+pub fn valider_nom(nom: &str) -> Resultat<&str> {
+    let nom = nom.trim();
+    if nom.is_empty() {
+        return Err(Erreur::message("le nom est vide"));
+    }
+    if nom.starts_with('.') {
+        return Err(Erreur::message("le nom ne peut pas commencer par un point"));
+    }
+    if nom.contains(['/', ':', '\0']) {
+        return Err(Erreur::message("le nom ne peut pas contenir « / » ni « : »"));
+    }
+    Ok(nom)
+}
+
+fn est_note(nom: &str) -> bool {
+    nom.to_lowercase().ends_with(".md")
+}
+
+/// Arborescence des dossiers et des notes `.md`. Les éléments cachés et les
+/// dossiers `assets` sont masqués. Dossiers d'abord, puis ordre alphabétique.
+pub fn lister(racine: &Path) -> Resultat<Vec<Noeud>> {
+    lister_dossier(racine, racine)
+}
+
+fn lister_dossier(racine: &Path, dossier: &Path) -> Resultat<Vec<Noeud>> {
+    let mut noeuds = Vec::new();
+    for entree in fs::read_dir(dossier)? {
+        let entree = entree?;
+        let nom = entree.file_name().to_string_lossy().into_owned();
+        if nom.starts_with('.') {
+            continue;
+        }
+        let genre = entree.file_type()?;
+        let chemin = entree.path();
+        if genre.is_dir() {
+            if nom == "assets" {
+                continue;
+            }
+            noeuds.push(Noeud {
+                chemin: relatif(racine, &chemin),
+                enfants: lister_dossier(racine, &chemin)?,
+                nom,
+                dossier: true,
+            });
+        } else if genre.is_file() && est_note(&nom) {
+            noeuds.push(Noeud { chemin: relatif(racine, &chemin), nom, dossier: false, enfants: vec![] });
+        }
+    }
+    noeuds.sort_by(|a, b| {
+        b.dossier.cmp(&a.dossier).then_with(|| a.nom.to_lowercase().cmp(&b.nom.to_lowercase()))
+    });
+    Ok(noeuds)
+}
+
+pub fn lire(racine: &Path, chemin: &str) -> Resultat<String> {
+    Ok(fs::read_to_string(resoudre(racine, chemin)?)?)
+}
+
+/// Écriture atomique : fichier temporaire dans le même dossier, puis renommage.
+pub fn ecrire(racine: &Path, chemin: &str, contenu: &str) -> Resultat<()> {
+    let cible = resoudre(racine, chemin)?;
+    let nom = cible.file_name().ok_or_else(|| Erreur::message("chemin de note invalide"))?;
+    let temporaire = cible.with_file_name(format!(".{}{SUFFIXE_TEMPORAIRE}", nom.to_string_lossy()));
+    let resultat = (|| -> std::io::Result<()> {
+        let mut f = fs::File::create(&temporaire)?;
+        f.write_all(contenu.as_bytes())?;
+        f.sync_all()?;
+        fs::rename(&temporaire, &cible)
+    })();
+    if resultat.is_err() {
+        let _ = fs::remove_file(&temporaire);
+    }
+    Ok(resultat?)
+}
+
+pub const SUFFIXE_TEMPORAIRE: &str = ".tmp-carnet";
+
+/// Premier nom libre : « Sans titre.md », « Sans titre 2.md », etc.
+fn chemin_libre(dossier: &Path, base: &str, extension: &str) -> PathBuf {
+    let mut candidat = dossier.join(format!("{base}{extension}"));
+    let mut n = 2;
+    while candidat.exists() {
+        candidat = dossier.join(format!("{base} {n}{extension}"));
+        n += 1;
+    }
+    candidat
+}
+
+fn dossier_existant(racine: &Path, dossier: &str) -> Resultat<PathBuf> {
+    let chemin = resoudre(racine, dossier)?;
+    if !chemin.is_dir() {
+        return Err(Erreur::message(format!("dossier introuvable : {dossier}")));
+    }
+    Ok(chemin)
+}
+
+pub fn creer_note(racine: &Path, dossier: &str, titre: &str) -> Resultat<String> {
+    let parent = dossier_existant(racine, dossier)?;
+    let titre = valider_nom(titre)?;
+    let base = if est_note(titre) { &titre[..titre.len() - 3] } else { titre };
+    let chemin = chemin_libre(&parent, base, ".md");
+    fs::OpenOptions::new().write(true).create_new(true).open(&chemin)?;
+    Ok(relatif(racine, &chemin))
+}
+
+pub fn creer_dossier(racine: &Path, dossier: &str, nom: &str) -> Resultat<String> {
+    let parent = dossier_existant(racine, dossier)?;
+    let chemin = chemin_libre(&parent, valider_nom(nom)?, "");
+    fs::create_dir(&chemin)?;
+    Ok(relatif(racine, &chemin))
+}
+
+fn meme_fichier(a: &Path, b: &Path) -> bool {
+    matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
+}
+
+fn deplacer_vers(racine: &Path, source: &Path, cible: &Path) -> Resultat<String> {
+    // Sur un volume insensible à la casse, « a.md » vers « A.md » désigne le même fichier.
+    if cible.exists() && !meme_fichier(source, cible) {
+        return Err(Erreur::message("un élément porte déjà ce nom à cet endroit"));
+    }
+    fs::rename(source, cible)?;
+    Ok(relatif(racine, cible))
+}
+
+fn source_existante(racine: &Path, chemin: &str) -> Resultat<PathBuf> {
+    let source = resoudre(racine, chemin)?;
+    if source == racine || !source.exists() {
+        return Err(Erreur::message(format!("élément introuvable : {chemin}")));
+    }
+    Ok(source)
+}
+
+/// Renomme une note ou un dossier. L'extension `.md` d'une note est conservée.
+pub fn renommer(racine: &Path, chemin: &str, nouveau_nom: &str) -> Resultat<String> {
+    let source = source_existante(racine, chemin)?;
+    let mut nom = valider_nom(nouveau_nom)?.to_string();
+    if source.is_file() && !est_note(&nom) {
+        nom.push_str(".md");
+    }
+    deplacer_vers(racine, &source, &source.with_file_name(nom))
+}
+
+/// Déplace une note ou un dossier dans un autre dossier de l'espace (`""` pour la racine).
+pub fn deplacer(racine: &Path, chemin: &str, destination: &str) -> Resultat<String> {
+    let source = source_existante(racine, chemin)?;
+    let dossier = dossier_existant(racine, destination)?;
+    if dossier.starts_with(&source) {
+        return Err(Erreur::message("impossible de déplacer un dossier dans lui-même"));
+    }
+    let nom = source.file_name().ok_or_else(|| Erreur::message("chemin invalide"))?;
+    deplacer_vers(racine, &source, &dossier.join(nom))
+}
+
+/// Envoie la note ou le dossier dans la corbeille macOS.
+pub fn supprimer(racine: &Path, chemin: &str) -> Resultat<()> {
+    let source = source_existante(racine, chemin)?;
+    trash::delete(&source).map_err(|e| Erreur::message(format!("mise à la corbeille impossible : {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn espace() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir_all(d.path().join("Projets/assets")).unwrap();
+        fs::create_dir_all(d.path().join(".carnet")).unwrap();
+        fs::create_dir_all(d.path().join(".git")).unwrap();
+        fs::write(d.path().join("Projets/beta.md"), "b").unwrap();
+        fs::write(d.path().join("Projets/Alpha.md"), "a").unwrap();
+        fs::write(d.path().join("Projets/image.png"), "x").unwrap();
+        fs::write(d.path().join("accueil.md"), "# Accueil").unwrap();
+        fs::write(d.path().join(".DS_Store"), "x").unwrap();
+        d
+    }
+
+    #[test]
+    fn resoudre_refuse_les_sorties() {
+        let d = espace();
+        assert!(resoudre(d.path(), "../ailleurs.md").is_err());
+        assert!(resoudre(d.path(), "Projets/../../x.md").is_err());
+        assert!(resoudre(d.path(), "/etc/passwd").is_err());
+        assert!(resoudre(d.path(), ".git/config").is_err());
+        assert_eq!(resoudre(d.path(), "Projets/beta.md").unwrap(), d.path().join("Projets/beta.md"));
+        assert_eq!(resoudre(d.path(), "").unwrap(), d.path());
+    }
+
+    #[test]
+    fn resoudre_refuse_les_liens_vers_l_exterieur() {
+        let d = espace();
+        let dehors = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(dehors.path(), d.path().join("lien")).unwrap();
+        assert!(resoudre(d.path(), "lien/secret.md").is_err());
+    }
+
+    #[test]
+    fn lister_filtre_et_trie() {
+        let d = espace();
+        let arbre = lister(d.path()).unwrap();
+        let noms: Vec<_> = arbre.iter().map(|n| n.nom.as_str()).collect();
+        assert_eq!(noms, ["Projets", "accueil.md"]);
+        let enfants: Vec<_> = arbre[0].enfants.iter().map(|n| n.chemin.as_str()).collect();
+        assert_eq!(enfants, ["Projets/Alpha.md", "Projets/beta.md"]);
+    }
+
+    #[test]
+    fn ecrire_puis_lire_sans_fichier_temporaire() {
+        let d = espace();
+        ecrire(d.path(), "Projets/beta.md", "nouveau contenu é").unwrap();
+        assert_eq!(lire(d.path(), "Projets/beta.md").unwrap(), "nouveau contenu é");
+        let restes = fs::read_dir(d.path().join("Projets"))
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(SUFFIXE_TEMPORAIRE))
+            .count();
+        assert_eq!(restes, 0);
+    }
+
+    #[test]
+    fn creer_note_choisit_un_nom_libre() {
+        let d = espace();
+        assert_eq!(creer_note(d.path(), "Projets", "Sans titre").unwrap(), "Projets/Sans titre.md");
+        assert_eq!(creer_note(d.path(), "Projets", "Sans titre").unwrap(), "Projets/Sans titre 2.md");
+        assert_eq!(creer_note(d.path(), "", "idee.md").unwrap(), "idee.md");
+        assert!(creer_note(d.path(), "Absent", "x").is_err());
+        assert!(creer_note(d.path(), "", "a/b").is_err());
+        assert!(creer_note(d.path(), "", ".cache").is_err());
+    }
+
+    #[test]
+    fn creer_dossier_choisit_un_nom_libre() {
+        let d = espace();
+        assert_eq!(creer_dossier(d.path(), "", "Projets").unwrap(), "Projets 2");
+        assert!(d.path().join("Projets 2").is_dir());
+    }
+
+    #[test]
+    fn renommer_garde_l_extension_et_refuse_l_ecrasement() {
+        let d = espace();
+        assert_eq!(renommer(d.path(), "Projets/beta.md", "gamma").unwrap(), "Projets/gamma.md");
+        assert!(renommer(d.path(), "Projets/gamma.md", "Alpha").is_err());
+        assert_eq!(lire(d.path(), "Projets/Alpha.md").unwrap(), "a");
+        assert_eq!(renommer(d.path(), "Projets", "Archives").unwrap(), "Archives");
+        assert!(d.path().join("Archives/gamma.md").is_file());
+        assert!(renommer(d.path(), "", "x").is_err());
+    }
+
+    #[test]
+    fn renommer_peut_changer_la_casse() {
+        let d = espace();
+        assert_eq!(renommer(d.path(), "accueil.md", "Accueil").unwrap(), "Accueil.md");
+        assert_eq!(lire(d.path(), "Accueil.md").unwrap(), "# Accueil");
+    }
+
+    #[test]
+    fn deplacer_vers_un_dossier_ou_la_racine() {
+        let d = espace();
+        assert_eq!(deplacer(d.path(), "accueil.md", "Projets").unwrap(), "Projets/accueil.md");
+        assert_eq!(deplacer(d.path(), "Projets/accueil.md", "").unwrap(), "accueil.md");
+        fs::create_dir(d.path().join("Projets/Sous")).unwrap();
+        assert!(deplacer(d.path(), "Projets", "Projets/Sous").is_err());
+        assert!(deplacer(d.path(), "Projets", "Projets").is_err());
+        fs::write(d.path().join("beta.md"), "racine").unwrap();
+        assert!(deplacer(d.path(), "beta.md", "Projets").is_err());
+        assert_eq!(lire(d.path(), "Projets/beta.md").unwrap(), "b");
+    }
+}

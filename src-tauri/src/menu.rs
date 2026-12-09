@@ -1,0 +1,52 @@
+//! Barre de menus en français. Les entrées propres à Carnet sont relayées
+//! à l'interface par l'événement `menu`.
+
+use tauri::menu::{AboutMetadata, Menu, MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+use tauri::{AppHandle, Emitter, Wry};
+
+pub const EVENEMENT: &str = "menu";
+
+pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let application = SubmenuBuilder::new(app, "Carnet")
+        .item(&PredefinedMenuItem::about(app, Some("À propos de Carnet"), Some(AboutMetadata::default()))?)
+        .separator()
+        .item(&PredefinedMenuItem::hide(app, Some("Masquer Carnet"))?)
+        .item(&PredefinedMenuItem::hide_others(app, Some("Masquer les autres"))?)
+        .item(&PredefinedMenuItem::show_all(app, Some("Tout afficher"))?)
+        .separator()
+        .item(&PredefinedMenuItem::quit(app, Some("Quitter Carnet"))?)
+        .build()?;
+
+    let fichier = SubmenuBuilder::new(app, "Fichier")
+        .item(&MenuItemBuilder::with_id("nouvelle-note", "Nouvelle note").accelerator("CmdOrCtrl+N").build(app)?)
+        .item(
+            &MenuItemBuilder::with_id("nouveau-dossier", "Nouveau dossier")
+                .accelerator("CmdOrCtrl+Shift+N")
+                .build(app)?,
+        )
+        .separator()
+        .item(&MenuItemBuilder::with_id("enregistrer", "Enregistrer").accelerator("CmdOrCtrl+S").build(app)?)
+        .item(&MenuItemBuilder::with_id("fermer-onglet", "Fermer l'onglet").accelerator("CmdOrCtrl+W").build(app)?)
+        .build()?;
+
+    let edition = SubmenuBuilder::new(app, "Édition")
+        .item(&PredefinedMenuItem::undo(app, Some("Annuler"))?)
+        .item(&PredefinedMenuItem::redo(app, Some("Rétablir"))?)
+        .separator()
+        .item(&PredefinedMenuItem::cut(app, Some("Couper"))?)
+        .item(&PredefinedMenuItem::copy(app, Some("Copier"))?)
+        .item(&PredefinedMenuItem::paste(app, Some("Coller"))?)
+        .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
+        .build()?;
+
+    let fenetre = SubmenuBuilder::new(app, "Fenêtre")
+        .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
+        .item(&PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?)
+        .build()?;
+
+    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &fenetre]).build()
+}
+
+pub fn relayer(app: &AppHandle, identifiant: &str) {
+    let _ = app.emit(EVENEMENT, identifiant);
+}

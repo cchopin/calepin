@@ -1,0 +1,365 @@
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ask } from "@tauri-apps/plugin-dialog";
+import * as api from "./api";
+import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
+
+export interface Onglet {
+  id: number;
+  espace: string;
+  chemin: string;
+  /** Dernier contenu lu ou écrit sur le disque. */
+  contenu: string;
+  modifie: boolean;
+}
+
+interface Menu {
+  x: number;
+  y: number;
+  noeud: api.Noeud | null;
+}
+
+const DELAI_SAUVEGARDE = 800;
+
+export const etat = $state({
+  pret: false,
+  espaces: [] as api.Espace[],
+  espaceActif: null as string | null,
+  arbre: [] as api.Noeud[],
+  /** Dossiers dépliés, par clé `espace:chemin`. */
+  deplies: {} as Record<string, boolean>,
+  /** Dossier qui reçoit les nouvelles notes créées au clavier. */
+  dossierCourant: "",
+  onglets: [] as Onglet[],
+  actif: null as number | null,
+  /** Chemin en cours de renommage dans l'arborescence. */
+  edition: null as string | null,
+  menu: null as Menu | null,
+  dialogueEspace: false,
+  erreur: null as string | null,
+  sauvegardeEnErreur: false,
+});
+
+/** Accès au texte des onglets, fourni par le composant éditeur. */
+export const pont = {
+  texte: (_id: number): string | null => null,
+  remplacer: (_id: number, _texte: string): void => {},
+  oublier: (_id: number): void => {},
+};
+
+/** Élément en cours de glisser-déposer dans l'arborescence. */
+export const glisser = { chemin: null as string | null };
+
+let compteur = 0;
+const minuteries = new Map<number, ReturnType<typeof setTimeout>>();
+const ecritures = new Map<number, Promise<void>>();
+
+export function signaler(e: unknown) {
+  etat.erreur = typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
+}
+
+async function essayer<T>(action: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await action();
+  } catch (e) {
+    signaler(e);
+    return undefined;
+  }
+}
+
+export function cleDossier(chemin: string): string {
+  return `${etat.espaceActif}:${chemin}`;
+}
+
+export function ongletActif(): Onglet | undefined {
+  return etat.onglets.find((o) => o.id === etat.actif);
+}
+
+function appliquerConfig(config: api.Config) {
+  etat.espaces = config.espaces;
+  const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
+  etat.espaceActif = actif?.id ?? null;
+  etat.dossierCourant = "";
+}
+
+export async function rafraichirArbre() {
+  const espace = etat.espaceActif;
+  if (!espace) {
+    etat.arbre = [];
+    return;
+  }
+  const arbre = await essayer(() => api.listerArborescence(espace));
+  if (arbre && etat.espaceActif === espace) etat.arbre = arbre;
+}
+
+// --- Espaces ---
+
+export async function changerEspace(id: string) {
+  if (id === etat.espaceActif) return;
+  etat.espaceActif = id;
+  etat.dossierCourant = "";
+  etat.edition = null;
+  etat.arbre = [];
+  void essayer(() => api.definirEspaceActif(id));
+  await rafraichirArbre();
+}
+
+export async function ajouterEspace(nom: string, chemin: string): Promise<boolean> {
+  const config = await essayer(() => api.ajouterEspace(nom, chemin));
+  if (!config) return false;
+  appliquerConfig(config);
+  await rafraichirArbre();
+  return true;
+}
+
+export async function creerEspacesParDefaut() {
+  const config = await essayer(() => api.creerEspacesParDefaut());
+  if (!config) return;
+  appliquerConfig(config);
+  await rafraichirArbre();
+}
+
+export async function retirerEspaceActif() {
+  const espace = etat.espaces.find((e) => e.id === etat.espaceActif);
+  if (!espace) return;
+  const accord = await ask(
+    `Retirer l'espace « ${espace.nom} » de Carnet ? Les fichiers restent dans ${espace.chemin}.`,
+    { title: "Retirer l'espace", kind: "warning", okLabel: "Retirer", cancelLabel: "Annuler" },
+  );
+  if (!accord) return;
+  await enregistrerTout();
+  for (const o of etat.onglets.filter((o) => o.espace === espace.id)) retirerOnglet(o.id);
+  const config = await essayer(() => api.retirerEspace(espace.id));
+  if (!config) return;
+  appliquerConfig(config);
+  await rafraichirArbre();
+}
+
+// --- Onglets et sauvegarde ---
+
+export async function ouvrirNote(espace: string, chemin: string) {
+  const existant = etat.onglets.find((o) => o.espace === espace && o.chemin === chemin);
+  if (existant) {
+    etat.actif = existant.id;
+    return;
+  }
+  const contenu = await essayer(() => api.lireNote(espace, chemin));
+  if (contenu === undefined) return;
+  const id = ++compteur;
+  etat.onglets.push({ id, espace, chemin, contenu, modifie: false });
+  etat.actif = id;
+}
+
+function retirerOnglet(id: number) {
+  const i = etat.onglets.findIndex((o) => o.id === id);
+  if (i < 0) return;
+  clearTimeout(minuteries.get(id));
+  minuteries.delete(id);
+  etat.onglets.splice(i, 1);
+  pont.oublier(id);
+  if (etat.actif === id) etat.actif = (etat.onglets[i] ?? etat.onglets[i - 1])?.id ?? null;
+}
+
+export async function fermerOnglet(id: number) {
+  await enregistrer(id);
+  retirerOnglet(id);
+  ecritures.delete(id);
+}
+
+/** Appelé par l'éditeur à chaque modification : planifie la sauvegarde automatique. */
+export function marquerModifie(id: number) {
+  const onglet = etat.onglets.find((o) => o.id === id);
+  if (!onglet) return;
+  onglet.modifie = true;
+  clearTimeout(minuteries.get(id));
+  minuteries.set(id, setTimeout(() => void enregistrer(id), DELAI_SAUVEGARDE));
+}
+
+/** Enregistre tout de suite. Les écritures d'un même onglet se suivent sans se chevaucher. */
+export function enregistrer(id: number): Promise<void> {
+  clearTimeout(minuteries.get(id));
+  minuteries.delete(id);
+  const suite = (ecritures.get(id) ?? Promise.resolve()).then(() => ecrire(id));
+  ecritures.set(id, suite);
+  return suite;
+}
+
+async function ecrire(id: number) {
+  const onglet = etat.onglets.find((o) => o.id === id);
+  if (!onglet) return;
+  const texte = pont.texte(id);
+  if (texte === null || texte === onglet.contenu) {
+    onglet.modifie = false;
+    return;
+  }
+  try {
+    await api.ecrireNote(onglet.espace, onglet.chemin, texte);
+    onglet.contenu = texte;
+    onglet.modifie = pont.texte(id) !== texte;
+    etat.sauvegardeEnErreur = false;
+  } catch (e) {
+    etat.sauvegardeEnErreur = true;
+    signaler(e);
+  }
+}
+
+export async function enregistrerTout() {
+  await Promise.all(etat.onglets.map((o) => enregistrer(o.id)));
+}
+
+// --- Arborescence ---
+
+export function basculerDossier(chemin: string) {
+  const cle = cleDossier(chemin);
+  etat.deplies[cle] = !etat.deplies[cle];
+}
+
+function deplier(dossier: string) {
+  let courant = dossier;
+  while (courant !== "") {
+    etat.deplies[cleDossier(courant)] = true;
+    courant = dossierParent(courant);
+  }
+}
+
+export async function nouvelleNote(dossier: string = etat.dossierCourant) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  const chemin = await essayer(() => api.creerNote(espace, dossier, "Sans titre"));
+  if (chemin === undefined) return;
+  deplier(dossier);
+  await rafraichirArbre();
+  await ouvrirNote(espace, chemin);
+  etat.edition = chemin;
+}
+
+export async function nouveauDossier(dossier: string = etat.dossierCourant) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  const chemin = await essayer(() => api.creerDossier(espace, dossier, "Nouveau dossier"));
+  if (chemin === undefined) return;
+  deplier(dossier);
+  await rafraichirArbre();
+  etat.edition = chemin;
+}
+
+/** Répercute un renommage ou un déplacement sur les onglets et les dossiers dépliés. */
+function suivreDeplacement(espace: string, ancien: string, nouveau: string) {
+  for (const onglet of etat.onglets) {
+    if (onglet.espace !== espace) continue;
+    const chemin = remplacerPrefixe(onglet.chemin, ancien, nouveau);
+    if (chemin !== null) onglet.chemin = chemin;
+  }
+  for (const cle of Object.keys(etat.deplies)) {
+    if (!cle.startsWith(espace + ":")) continue;
+    const chemin = remplacerPrefixe(cle.slice(espace.length + 1), ancien, nouveau);
+    if (chemin !== null) {
+      etat.deplies[`${espace}:${chemin}`] = etat.deplies[cle];
+      delete etat.deplies[cle];
+    }
+  }
+  const courant = remplacerPrefixe(etat.dossierCourant, ancien, nouveau);
+  if (courant !== null) etat.dossierCourant = courant;
+}
+
+export async function renommer(noeud: api.Noeud, saisie: string) {
+  etat.edition = null;
+  const espace = etat.espaceActif;
+  const nom = saisie.trim();
+  if (!espace || nom === "" || nom === titre(noeud.nom)) return;
+  await enregistrerTout();
+  const nouveau = await essayer(() => api.renommer(espace, noeud.chemin, nom));
+  if (nouveau === undefined) return;
+  suivreDeplacement(espace, noeud.chemin, nouveau);
+  await rafraichirArbre();
+}
+
+export async function deplacer(chemin: string, destination: string) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  if (dossierParent(chemin) === destination) return;
+  if (destination === chemin || estDansDossier(destination, chemin)) return;
+  await enregistrerTout();
+  const nouveau = await essayer(() => api.deplacer(espace, chemin, destination));
+  if (nouveau === undefined) return;
+  suivreDeplacement(espace, chemin, nouveau);
+  deplier(destination);
+  await rafraichirArbre();
+}
+
+export async function supprimer(noeud: api.Noeud) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  const accord = await ask(
+    noeud.dossier
+      ? `Mettre le dossier « ${noeud.nom} » et son contenu à la corbeille ?`
+      : `Mettre la note « ${titre(noeud.nom)} » à la corbeille ?`,
+    { title: "Mettre à la corbeille", kind: "warning", okLabel: "Mettre à la corbeille", cancelLabel: "Annuler" },
+  );
+  if (!accord) return;
+  // Les onglets concernés sont fermés sans sauvegarde, une fois les écritures en cours terminées,
+  // pour qu'aucune écriture tardive ne recrée le fichier.
+  const concernes = etat.onglets.filter(
+    (o) => o.espace === espace && remplacerPrefixe(o.chemin, noeud.chemin, "") !== null,
+  );
+  for (const o of concernes) {
+    const enCours = ecritures.get(o.id);
+    retirerOnglet(o.id);
+    await enCours;
+    ecritures.delete(o.id);
+  }
+  await essayer(() => api.supprimer(espace, noeud.chemin));
+  if (remplacerPrefixe(etat.dossierCourant, noeud.chemin, "") !== null) etat.dossierCourant = "";
+  await rafraichirArbre();
+}
+
+// --- Modifications faites hors de Carnet ---
+
+async function surModifications(modifications: api.Modification[]) {
+  for (const { espace, chemins } of modifications) {
+    if (espace === etat.espaceActif) void rafraichirArbre();
+    for (const onglet of etat.onglets) {
+      if (onglet.espace !== espace || onglet.modifie || !chemins.includes(onglet.chemin)) continue;
+      let texte: string;
+      try {
+        texte = await api.lireNote(espace, onglet.chemin);
+      } catch {
+        continue; // fichier supprimé ou renommé ailleurs : l'onglet garde son contenu
+      }
+      if (!onglet.modifie && texte !== onglet.contenu && pont.texte(onglet.id) === onglet.contenu) {
+        onglet.contenu = texte;
+        pont.remplacer(onglet.id, texte);
+      }
+    }
+  }
+}
+
+function surMenu(identifiant: string) {
+  switch (identifiant) {
+    case "nouvelle-note":
+      void nouvelleNote();
+      break;
+    case "nouveau-dossier":
+      void nouveauDossier();
+      break;
+    case "enregistrer":
+      void enregistrerTout();
+      break;
+    case "fermer-onglet":
+      if (etat.actif !== null) void fermerOnglet(etat.actif);
+      break;
+  }
+}
+
+export async function initialiser() {
+  const config = await essayer(() => api.lireConfig());
+  if (config) appliquerConfig(config);
+  await rafraichirArbre();
+  etat.pret = true;
+
+  await listen<api.Modification[]>("fichiers-modifies", (e) => void surModifications(e.payload));
+  await listen<string>("menu", (e) => surMenu(e.payload));
+  await getCurrentWindow().onCloseRequested(async () => {
+    await enregistrerTout();
+  });
+}

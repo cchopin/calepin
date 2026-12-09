@@ -1,5 +1,8 @@
 .DS_Store
 .launcher.json
 node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
 .env
 __pycache__/
