@@ -11,12 +11,14 @@
   import * as api from "../api";
   import { dossierParent } from "../chemins";
   import { apercu } from "../editeur/apercu";
-  import { imageCollee, nomCapture, preparerImage } from "../editeur/images";
+  import { imageCollee, imagesDeposees, nomImage, preparerImage } from "../editeur/images";
   import { langageDuBloc } from "../editeur/langages";
   import { cheminImage, classerLien, encoderCible } from "../editeur/liens";
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
   import { theme } from "../editeur/theme";
-  import { etat, marquerModifie, ouvrirMenu, ouvrirNote, pont, signaler } from "../etat.svelte";
+  import { statistiques } from "../espaces";
+  import { etat, marquerModifie, nouvelleNote, ouvrirMenu, ouvrirNote, pont, signaler } from "../etat.svelte";
+  import Icone from "./Icone.svelte";
   import { tableauColle } from "../tableaux/coller";
   import { formater } from "../tableaux/modele";
 
@@ -50,15 +52,31 @@
     else if (cible.genre === "note") void ouvrirNote(onglet.espace, cible.chemin);
   }
 
-  async function collerImage(fichier: File, id: number) {
+  /** Enregistre des images dans `assets/` et insère leurs liens à `position` (ou au curseur). */
+  async function insererImages(fichiers: File[], id: number, position?: number) {
     const onglet = etat.onglets.find((o) => o.id === id);
-    if (!onglet) return;
+    if (!onglet || fichiers.length === 0) return;
     try {
-      const { octets, extension } = await preparerImage(fichier);
-      const nom = `${nomCapture(new Date())}.${extension}`;
-      const chemin = await api.enregistrerImage(onglet.espace, dossierParent(onglet.chemin), nom, octets);
+      const liens: string[] = [];
+      for (const fichier of fichiers) {
+        const { octets, extension } = await preparerImage(fichier);
+        const nom = `${nomImage(fichier.name, new Date())}.${extension}`;
+        const chemin = await api.enregistrerImage(onglet.espace, dossierParent(onglet.chemin), nom, octets);
+        liens.push(`![](${encoderCible(chemin)})`);
+      }
       if (!vue || courant !== id) return;
-      vue.dispatch(vue.state.replaceSelection(`![](${encoderCible(chemin)})`), { scrollIntoView: true });
+      const texte = liens.join("\n\n");
+      if (position === undefined) {
+        vue.dispatch(vue.state.replaceSelection(texte), { scrollIntoView: true });
+      } else {
+        const ou = Math.min(position, vue.state.doc.length);
+        vue.dispatch({
+          changes: { from: ou, insert: texte },
+          selection: { anchor: ou + texte.length },
+          scrollIntoView: true,
+        });
+      }
+      vue.focus();
     } catch (e) {
       signaler(e);
     }
@@ -97,11 +115,25 @@
         const image = imageCollee(e.clipboardData);
         if (!image || courant === null) return false;
         e.preventDefault();
-        void collerImage(image, courant);
+        void insererImages([image], courant);
+        return true;
+      },
+      dragover(e) {
+        // Sans cela, le dépôt de fichiers n'est pas proposé à la page.
+        if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+        return false;
+      },
+      drop(e, vueCourante) {
+        const images = imagesDeposees(e.dataTransfer);
+        if (images.length === 0 || courant === null) return false;
+        e.preventDefault();
+        const position = vueCourante.posAtCoords({ x: e.clientX, y: e.clientY }) ?? undefined;
+        void insererImages(images, courant, position);
         return true;
       },
     }),
     EditorView.updateListener.of((maj) => {
+      if (maj.docChanged) etat.stats = statistiques(maj.state.doc.toString());
       if (!maj.docChanged || courant === null) return;
       if (maj.transactions.every((t) => t.annotation(externe))) return;
       marquerModifie(courant);
@@ -161,6 +193,7 @@
     const contenu = untrack(() => etat.onglets.find((o) => o.id === id)?.contenu ?? "");
     vue.setState(etats.get(id) ?? creerEtat(contenu, id));
     etats.delete(id);
+    etat.stats = statistiques(vue.state.doc.toString());
     vue.focus();
   });
 </script>
@@ -168,8 +201,20 @@
 <div class="editeur" class:masque={etat.actif === null} bind:this={hote}></div>
 {#if etat.actif === null}
   <div class="vide">
-    <p>Aucune note ouverte</p>
-    <p class="aide">Choisissez une note dans la barre latérale, ou créez-en une avec Cmd+N.</p>
+    <span class="logo"><Icone nom="carnet" taille={30} /></span>
+    <h2>Aucune note ouverte</h2>
+    <p>Choisissez une note dans la barre latérale ou commencez-en une nouvelle.</p>
+    <button class="principal" onclick={() => void nouvelleNote()}>Nouvelle note</button>
+    <dl>
+      <dt><kbd>Cmd</kbd> <kbd>N</kbd></dt>
+      <dd>Nouvelle note</dd>
+      <dt><kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>N</kbd></dt>
+      <dd>Nouveau dossier</dd>
+      <dt><kbd>Cmd</kbd> <kbd>Option</kbd> <kbd>T</kbd></dt>
+      <dd>Insérer un tableau</dd>
+      <dt><kbd>Cmd</kbd> <kbd>W</kbd></dt>
+      <dd>Fermer l'onglet</dd>
+    </dl>
   </div>
 {/if}
 
@@ -191,12 +236,41 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     color: var(--texte-discret);
   }
-  .vide p {
-    margin: 2px 0;
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 15px;
+    background: var(--accent-doux);
+    color: var(--accent);
   }
-  .aide {
+  h2 {
+    margin: 8px 0 0;
+    font-size: 16px;
+    color: var(--texte);
+  }
+  p {
+    margin: 0 0 8px;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 8px 14px;
+    margin: 22px 0 0;
+    padding: 14px 18px;
+    border: 1px solid var(--bord);
+    border-radius: 10px;
     font-size: 12px;
+  }
+  dt {
+    text-align: right;
+  }
+  dd {
+    margin: 0;
+    align-self: center;
   }
 </style>

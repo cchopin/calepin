@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import BarreEtat from "./lib/composants/BarreEtat.svelte";
   import BarreLaterale from "./lib/composants/BarreLaterale.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
   import DialogueTableau from "./lib/composants/DialogueTableau.svelte";
   import Editeur from "./lib/composants/Editeur.svelte";
+  import FilAriane from "./lib/composants/FilAriane.svelte";
+  import Icone from "./lib/composants/Icone.svelte";
   import MenuContextuel from "./lib/composants/MenuContextuel.svelte";
   import Onglets from "./lib/composants/Onglets.svelte";
   import { creerEspacesParDefaut, etat, initialiser } from "./lib/etat.svelte";
@@ -13,14 +16,19 @@
 
 {#if etat.pret && etat.espaces.length === 0}
   <div class="accueil">
-    <h1>Bienvenue dans Carnet</h1>
-    <p>
-      Un espace est un dossier de notes Markdown. Commencez avec les trois espaces proposés
-      (pro, perso, autres, rangés dans ~/Carnet) ou choisissez votre propre dossier.
-    </p>
-    <div class="boutons">
-      <button class="principal" onclick={() => void creerEspacesParDefaut()}>Créer les espaces par défaut</button>
-      <button onclick={() => (etat.dialogueEspace = true)}>Ajouter un espace</button>
+    <div class="glisser" data-tauri-drag-region></div>
+    <div class="carte">
+      <span class="logo"><Icone nom="carnet" taille={34} /></span>
+      <h1>Bienvenue dans Carnet</h1>
+      <p>
+        Vos notes sont de simples fichiers Markdown, rangés dans des espaces. Un espace est un dossier
+        de votre Mac, par exemple un pour le travail et un pour le reste.
+      </p>
+      <div class="boutons">
+        <button class="principal" onclick={() => void creerEspacesParDefaut()}>Créer les espaces par défaut</button>
+        <button onclick={() => (etat.dialogueEspace = true)}>Choisir un dossier</button>
+      </div>
+      <p class="precision">Les espaces par défaut sont pro, perso et autres, rangés dans ~/Carnet.</p>
     </div>
   </div>
 {:else if etat.pret}
@@ -28,7 +36,9 @@
     <BarreLaterale />
     <main>
       <Onglets />
+      <FilAriane />
       <Editeur />
+      <BarreEtat />
     </main>
   </div>
 {/if}
@@ -56,40 +66,67 @@
     flex-direction: column;
   }
   .accueil {
-    max-width: 460px;
-    margin: 18vh auto 0;
-    padding: 0 24px;
+    height: 100vh;
+    display: grid;
+    place-items: center;
+    background: var(--fond-lateral);
+  }
+  .glisser {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: var(--hauteur-titre);
+  }
+  .carte {
+    width: 440px;
+    padding: 32px 32px 24px;
     text-align: center;
+    background: var(--fond);
+    border: 1px solid var(--bord);
+    border-radius: 14px;
+    box-shadow: var(--ombre);
   }
-  .accueil h1 {
-    font-size: 22px;
-    margin-bottom: 12px;
+  .logo {
+    display: inline-grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    background: var(--accent-doux);
+    color: var(--accent);
   }
-  .accueil p {
+  h1 {
+    margin: 16px 0 8px;
+    font-size: 20px;
+  }
+  p {
+    margin: 0;
     color: var(--texte-discret);
-    line-height: 1.5;
+    line-height: 1.55;
   }
   .boutons {
     display: flex;
     gap: 8px;
     justify-content: center;
-    margin-top: 20px;
+    margin: 22px 0 14px;
+  }
+  .precision {
+    font-size: 12px;
   }
   .bandeau-erreur {
     position: fixed;
     left: 50%;
-    bottom: 16px;
+    bottom: 40px;
     transform: translateX(-50%);
     max-width: min(640px, 90vw);
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 8px 8px 8px 14px;
-    border-radius: 8px;
+    border-radius: 9px;
     background: var(--erreur-fond);
     color: var(--erreur-texte);
     border: 1px solid var(--erreur-bord);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+    box-shadow: var(--ombre);
     z-index: 30;
   }
 </style>

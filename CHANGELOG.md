@@ -2,6 +2,12 @@
 
 ## Non publié
 
+### Interface et images
+
+- Nouvel habillage : barre de titre intégrée, sélecteur d'espace avec pastille de couleur, icônes dans l'arborescence et les onglets, fil d'Ariane, barre d'état (mots, caractères, enregistrement), écran d'accueil et écran vide plus complets.
+- Rendu des notes affiné : titres, citations, cases à cocher, code en ligne, tableaux.
+- Glisser-déposer d'images depuis le Finder dans une note.
+
 ### Jalon 3 : tableaux
 
 - Édition visuelle des tableaux Markdown : navigation au clavier, ajout de lignes avec Tab ou Entrée.

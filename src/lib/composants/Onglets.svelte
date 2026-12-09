@@ -1,16 +1,10 @@
 <script lang="ts">
   import { nomDeBase, titre } from "../chemins";
-  import { etat, fermerOnglet, ongletActif } from "../etat.svelte";
-
-  const statut = $derived.by(() => {
-    const onglet = ongletActif();
-    if (!onglet) return "";
-    if (etat.sauvegardeEnErreur) return "Erreur d'enregistrement";
-    return onglet.modifie ? "Modifications en attente" : "Enregistré";
-  });
+  import { etat, fermerOnglet } from "../etat.svelte";
+  import Icone from "./Icone.svelte";
 </script>
 
-<div class="barre">
+<div class="barre" data-tauri-drag-region>
   <div class="onglets" role="tablist">
     {#each etat.onglets as onglet (onglet.id)}
       <div
@@ -28,55 +22,73 @@
           if (e.button === 1) void fermerOnglet(onglet.id);
         }}
       >
+        <Icone nom="note" taille={14} />
         <span class="titre">{titre(nomDeBase(onglet.chemin))}</span>
         <button
           class="fermer"
           class:modifie={onglet.modifie}
-          title="Fermer l'onglet"
+          title="Fermer l'onglet (Cmd+W)"
           aria-label="Fermer l'onglet"
           onclick={(e) => {
             e.stopPropagation();
             void fermerOnglet(onglet.id);
           }}
         >
-          <span class="croix" aria-hidden="true">&times;</span>
-          <span class="point" aria-hidden="true">&bull;</span>
+          <span class="croix"><Icone nom="croix" taille={12} /></span>
+          <span class="point" aria-hidden="true"></span>
         </button>
       </div>
     {/each}
   </div>
-  <span class="statut" class:erreur={etat.sauvegardeEnErreur}>{statut}</span>
 </div>
 
 <style>
   .barre {
     display: flex;
-    align-items: stretch;
-    height: 34px;
+    align-items: flex-end;
+    height: var(--hauteur-titre);
     flex-shrink: 0;
+    padding: 0 8px;
     background: var(--fond-lateral);
     border-bottom: 1px solid var(--bord);
   }
   .onglets {
-    flex: 1;
     min-width: 0;
     display: flex;
+    gap: 2px;
     overflow-x: auto;
     scrollbar-width: none;
   }
   .onglet {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
-    max-width: 200px;
-    padding: 0 6px 0 12px;
-    border-right: 1px solid var(--bord);
+    gap: 7px;
+    height: 31px;
+    max-width: 220px;
+    padding: 0 6px 0 11px;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
     color: var(--texte-discret);
     outline-offset: -2px;
   }
+  .onglet:hover {
+    background: var(--fond-survol);
+  }
   .onglet.actif {
     background: var(--fond);
+    border-color: var(--bord);
     color: var(--texte);
+    /* Recouvre la bordure basse de la barre : l'onglet se fond dans la note. */
+    margin-bottom: -1px;
+    height: 32px;
+  }
+  .onglet.actif :global(svg) {
+    color: var(--accent);
+  }
+  .onglet.actif .fermer :global(svg) {
+    color: inherit;
   }
   .titre {
     overflow: hidden;
@@ -84,32 +96,32 @@
     white-space: nowrap;
   }
   .fermer {
+    display: grid;
+    place-items: center;
     width: 18px;
     height: 18px;
     padding: 0;
     border: none;
+    border-radius: 4px;
     background: transparent;
-    line-height: 1;
+    color: var(--texte-discret);
     flex-shrink: 0;
   }
   .fermer:hover {
-    background: var(--fond-survol);
+    background: var(--fond-actif);
+    color: var(--texte);
   }
-  .point,
+  .point {
+    display: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--attente);
+  }
   .fermer.modifie:not(:hover) .croix {
     display: none;
   }
   .fermer.modifie:not(:hover) .point {
-    display: inline;
-  }
-  .statut {
-    align-self: center;
-    padding: 0 12px;
-    color: var(--texte-discret);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .statut.erreur {
-    color: var(--erreur-texte);
+    display: block;
   }
 </style>

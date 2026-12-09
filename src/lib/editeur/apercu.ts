@@ -364,7 +364,13 @@ export function construire(etat: EditorState, arbre: Tree, options: OptionsAperc
 
 const styles = EditorView.baseTheme({
   ".cm-titre": { fontWeight: "700", lineHeight: "1.3" },
-  ".cm-titre-1": { fontSize: "1.7em", paddingTop: "0.5em" },
+  ".cm-titre-1": {
+    fontSize: "1.7em",
+    paddingTop: "0.5em",
+    paddingBottom: "0.2em",
+    marginBottom: "0.3em",
+    borderBottom: "1px solid var(--bord)",
+  },
   ".cm-titre-2": { fontSize: "1.4em", paddingTop: "0.5em" },
   ".cm-titre-3": { fontSize: "1.2em", paddingTop: "0.4em" },
   ".cm-titre-4, .cm-titre-5, .cm-titre-6": { fontSize: "1.05em" },
@@ -375,9 +381,10 @@ const styles = EditorView.baseTheme({
   ".cm-code-en-ligne": {
     fontFamily: "var(--police-code)",
     fontSize: "0.9em",
+    color: "var(--code-en-ligne)",
     backgroundColor: "var(--code-fond)",
     borderRadius: "4px",
-    padding: "1px 4px",
+    padding: "1px 5px",
   },
   ".cm-bloc-code": {
     position: "relative",
@@ -402,6 +409,7 @@ const styles = EditorView.baseTheme({
     userSelect: "none",
     "-webkit-user-select": "none",
   },
+  ".cm-code-langue": { textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "10px" },
   ".cm-code-outils button": {
     padding: "1px 8px",
     fontSize: "11px",
@@ -410,7 +418,12 @@ const styles = EditorView.baseTheme({
     transition: "opacity 0.1s",
   },
   ".cm-bloc-code-debut:hover .cm-code-outils button, .cm-code-outils button:focus-visible": { opacity: "1" },
-  ".cm-citation": { borderLeft: "3px solid var(--bord)", paddingLeft: "12px", color: "var(--texte-discret)" },
+  ".cm-citation": {
+    borderLeft: "3px solid var(--accent)",
+    paddingLeft: "14px",
+    color: "var(--texte-discret)",
+    backgroundColor: "var(--accent-doux)",
+  },
   ".cm-filet": {
     backgroundImage: "linear-gradient(var(--bord), var(--bord))",
     backgroundSize: "100% 1px",
@@ -418,10 +431,23 @@ const styles = EditorView.baseTheme({
     backgroundRepeat: "no-repeat",
   },
   ".cm-filet-texte": { color: "transparent" },
-  ".cm-puce": { color: "var(--texte-discret)" },
-  ".cm-case": { margin: "0 4px 0 0", verticalAlign: "middle", cursor: "pointer" },
-  ".cm-tache-faite": { color: "var(--texte-discret)" },
-  ".cm-lien": { color: "var(--accent)", textDecoration: "underline", cursor: "pointer" },
+  ".cm-puce": { color: "var(--accent)", fontWeight: "700" },
+  ".cm-case": {
+    width: "15px",
+    height: "15px",
+    margin: "0 6px 2px 0",
+    verticalAlign: "middle",
+    cursor: "pointer",
+    accentColor: "var(--accent)",
+  },
+  ".cm-tache-faite": { color: "var(--texte-discret)", textDecoration: "line-through" },
+  ".cm-lien": {
+    color: "var(--accent)",
+    textDecoration: "underline",
+    textDecorationColor: "var(--accent-doux)",
+    textUnderlineOffset: "3px",
+    cursor: "pointer",
+  },
   ".cm-image": { padding: "4px 0" },
   ".cm-image img": { maxWidth: "100%", maxHeight: "70vh", borderRadius: "4px", display: "block" },
   ".cm-image-absente": { color: "var(--texte-discret)", fontSize: "0.85em", fontStyle: "italic" },

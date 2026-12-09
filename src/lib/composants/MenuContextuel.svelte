@@ -1,6 +1,9 @@
 <script lang="ts">
   import { etat } from "../etat.svelte";
+  import Icone from "./Icone.svelte";
 
+  const entrees = $derived(etat.menu?.entrees ?? []);
+  const avecCoches = $derived(entrees.some((e) => e.coche !== undefined));
   const fermer = () => (etat.menu = null);
 
   function placer(element: HTMLElement) {
@@ -27,9 +30,8 @@
 
 <svelte:window onclick={fermer} onblur={fermer} onkeydown={surTouche} />
 
-<!-- Le clic droit qui ouvre le menu ne doit pas le refermer aussitôt. -->
 <div class="menu-contextuel" role="menu" tabindex="-1" use:placer oncontextmenu={(e) => e.preventDefault()}>
-  {#each etat.menu?.entrees ?? [] as entree (entree.libelle)}
+  {#each entrees as entree, i (i)}
     {#if entree.separateur}<hr />{/if}
     <button
       role="menuitem"
@@ -40,6 +42,9 @@
         entree.action();
       }}
     >
+      {#if avecCoches}
+        <span class="coche">{#if entree.coche}<Icone nom="coche" taille={13} />{/if}</span>
+      {/if}
       {entree.libelle}
     </button>
   {/each}
@@ -49,14 +54,15 @@
   .menu-contextuel {
     position: fixed;
     z-index: 20;
-    min-width: 180px;
-    padding: 4px;
+    min-width: 190px;
+    padding: 5px;
     display: flex;
     flex-direction: column;
-    background: var(--fond);
+    background: var(--fond-flottant);
     border: 1px solid var(--bord);
-    border-radius: 8px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+    border-radius: 9px;
+    box-shadow: var(--ombre);
+    outline: none;
   }
   hr {
     width: 100%;
@@ -65,6 +71,9 @@
     border-top: 1px solid var(--bord);
   }
   button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     text-align: left;
     border: none;
     background: transparent;
@@ -76,5 +85,9 @@
     background: var(--accent);
     color: var(--accent-texte);
     outline: none;
+  }
+  .coche {
+    width: 13px;
+    flex-shrink: 0;
   }
 </style>

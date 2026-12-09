@@ -12,6 +12,7 @@
     ouvrirNote,
     renommer,
   } from "../etat.svelte";
+  import Icone from "./Icone.svelte";
   import Self from "./NoeudArbre.svelte";
 
   let { noeud, niveau }: { noeud: Noeud; niveau: number } = $props();
@@ -53,7 +54,7 @@
   class="ligne"
   class:actif
   class:survol
-  style:padding-left="{8 + niveau * 14}px"
+  style:padding-left="{8 + niveau * 16}px"
   role="treeitem"
   tabindex="0"
   aria-selected={actif}
@@ -96,7 +97,12 @@
     glisser.chemin = null;
   }}
 >
-  <span class="chevron" aria-hidden="true">{noeud.dossier ? (deplie ? "▾" : "▸") : ""}</span>
+  <span class="chevron">
+    {#if noeud.dossier}<Icone nom={deplie ? "chevron-bas" : "chevron-droit"} taille={12} />{/if}
+  </span>
+  <span class="icone" class:dossier={noeud.dossier}>
+    <Icone nom={noeud.dossier ? (deplie ? "dossier-ouvert" : "dossier") : "note"} taille={15} />
+  </span>
   {#if enEdition}
     <input
       type="text"
@@ -132,18 +138,22 @@
   .ligne {
     display: flex;
     align-items: center;
-    gap: 4px;
-    height: 26px;
+    gap: 5px;
+    height: 28px;
     padding-right: 8px;
-    margin: 0 4px;
-    border-radius: 5px;
+    margin: 1px 8px;
+    border-radius: 6px;
     outline-offset: -2px;
+    color: var(--texte);
   }
   .ligne:hover {
     background: var(--fond-survol);
   }
   .ligne.actif {
-    background: var(--fond-actif);
+    background: var(--accent-doux);
+  }
+  .ligne.actif .icone {
+    color: var(--accent);
   }
   .ligne.survol {
     box-shadow: inset 0 0 0 2px var(--accent);
@@ -152,8 +162,12 @@
     width: 12px;
     flex-shrink: 0;
     color: var(--texte-discret);
-    font-size: 10px;
-    text-align: center;
+  }
+  .icone {
+    color: var(--texte-discret);
+  }
+  .icone.dossier {
+    color: var(--dossier);
   }
   .nom {
     overflow: hidden;

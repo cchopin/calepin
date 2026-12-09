@@ -1,4 +1,4 @@
-// Images collées depuis le presse-papiers.
+// Images collées depuis le presse-papiers ou déposées dans la note.
 
 const EXTENSIONS: Record<string, string> = {
   "image/png": "png",
@@ -17,6 +17,20 @@ export function nomCapture(date: Date): string {
 }
 
 /**
+ * Nom, sans extension, sous lequel enregistrer une image. Un fichier déposé garde son nom,
+ * débarrassé des caractères gênants dans un lien ; une capture sans nom reçoit un nom horodaté.
+ */
+export function nomImage(nomOrigine: string, date: Date): string {
+  const base = nomOrigine
+    .replace(/\.[a-z0-9]+$/i, "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+  // Le presse-papiers nomme toutes les captures « image.png ».
+  return base === "" || base.toLowerCase() === "image" ? nomCapture(date) : base;
+}
+
+/**
  * Image du presse-papiers, s'il ne contient que cela. Un tableau copié depuis Excel
  * fournit à la fois du texte et une image : le texte l'emporte.
  */
@@ -29,7 +43,12 @@ export function imageCollee(donnees: DataTransfer | null): File | null {
   return null;
 }
 
-/** Octets et extension à enregistrer. Les formats peu courants (TIFF) sont convertis en PNG. */
+/** Images parmi les fichiers déposés. */
+export function imagesDeposees(donnees: DataTransfer | null): File[] {
+  return [...(donnees?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+}
+
+/** Octets et extension à enregistrer. Les formats peu courants (TIFF, HEIC) sont convertis en PNG. */
 export async function preparerImage(fichier: File): Promise<{ octets: Uint8Array; extension: string }> {
   const extension = EXTENSIONS[fichier.type];
   if (extension) return { octets: new Uint8Array(await fichier.arrayBuffer()), extension };

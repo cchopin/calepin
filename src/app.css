@@ -1,15 +1,23 @@
 :root {
   color-scheme: light dark;
+  --hauteur-titre: 40px;
   --fond: #ffffff;
-  --fond-lateral: #f4f3f0;
-  --fond-survol: #e9e7e2;
-  --fond-actif: #dcdfe6;
-  --bord: #dedbd4;
+  --fond-lateral: #f5f4f1;
+  --fond-flottant: #ffffff;
+  --fond-survol: #eae8e3;
+  --fond-actif: #dfe3ea;
+  --bord: #e0ddd6;
   --texte: #1f2328;
-  --texte-discret: #6b7078;
-  --accent: #2f5d8a;
+  --texte-discret: #6c7179;
+  --accent: #2f66ad;
   --accent-texte: #ffffff;
-  --code-fond: #f1efea;
+  --accent-doux: rgba(47, 102, 173, 0.12);
+  --dossier: #b98a2e;
+  --succes: #3a9d5d;
+  --attente: #d9822b;
+  --ombre: 0 8px 28px rgba(30, 30, 40, 0.16), 0 1px 3px rgba(30, 30, 40, 0.1);
+  --code-fond: #f3f1ec;
+  --code-en-ligne: #a03a52;
   --code-motcle: #a626a4;
   --code-chaine: #2f7d32;
   --code-commentaire: #8a8f98;
@@ -27,16 +35,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fond: #1e1f22;
-    --fond-lateral: #26272b;
-    --fond-survol: #313338;
-    --fond-actif: #3a3f4b;
-    --bord: #3a3b40;
-    --texte: #e3e4e8;
-    --texte-discret: #9a9ca3;
-    --accent: #7fb0e0;
-    --accent-texte: #14202c;
-    --code-fond: #2a2b30;
+    --fond: #1c1d21;
+    --fond-lateral: #232429;
+    --fond-flottant: #2a2c32;
+    --fond-survol: #2f3138;
+    --fond-actif: #3a3f4c;
+    --bord: #35373d;
+    --texte: #e4e5e9;
+    --texte-discret: #9a9da6;
+    --accent: #7fb2ee;
+    --accent-texte: #10202f;
+    --accent-doux: rgba(127, 178, 238, 0.15);
+    --dossier: #d6ab58;
+    --succes: #5fc283;
+    --attente: #e8a45a;
+    --ombre: 0 10px 32px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --code-fond: #26282e;
+    --code-en-ligne: #f09bb0;
     --code-motcle: #d19ae6;
     --code-chaine: #9bcf8a;
     --code-commentaire: #7d828c;
@@ -115,4 +130,17 @@ input[type="text"] {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--bord);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--fond-lateral);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: center;
 }

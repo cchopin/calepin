@@ -1,0 +1,46 @@
+<script lang="ts" module>
+  const TRACES = {
+    note: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h4",
+    "note-plus": "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M12 11.5v6 M9 14.5h6",
+    dossier: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+    "dossier-ouvert":
+      "M3 10V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1 M2.5 10h19l-1.6 7.4a2 2 0 0 1-2 1.6H6.1a2 2 0 0 1-2-1.6z",
+    "dossier-plus":
+      "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10.5v5 M9.5 13h5",
+    "chevron-droit": "M9 6l6 6-6 6",
+    "chevron-bas": "M6 9l6 6 6-6",
+    selecteur: "M8 9.5l4-4 4 4 M8 14.5l4 4 4-4",
+    plus: "M12 5v14 M5 12h14",
+    croix: "M6.5 6.5l11 11 M17.5 6.5l-11 11",
+    coche: "M5 12.5l4.5 4.5L19 7.5",
+    carnet: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7z M7 3v18 M4.5 7.5h2.5 M4.5 12h2.5 M4.5 16.5h2.5 M11 8.5h5 M11 12.5h3",
+    tableau: "M4 5h16v14H4z M4 10h16 M4 14.5h16 M10 5v14",
+  } as const;
+
+  export type NomIcone = keyof typeof TRACES;
+</script>
+
+<script lang="ts">
+  let { nom, taille = 16 }: { nom: NomIcone; taille?: number } = $props();
+</script>
+
+<svg
+  width={taille}
+  height={taille}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.7"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <path d={TRACES[nom]} />
+</svg>
+
+<style>
+  svg {
+    flex-shrink: 0;
+    display: block;
+  }
+</style>

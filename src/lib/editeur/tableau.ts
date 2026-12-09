@@ -25,6 +25,8 @@ export interface EntreeMenu {
   action: () => void;
   /** Trace un séparateur au-dessus de l'entrée. */
   separateur?: boolean;
+  /** Affiche une coche devant l'entrée (choix courant d'une liste). */
+  coche?: boolean;
 }
 
 export type OuvrirMenu = (x: number, y: number, entrees: EntreeMenu[]) => void;
@@ -438,15 +440,27 @@ export function insertionBloc(etat: EditorState, bloc: string): { changes: Chang
 
 export const stylesTableau = EditorView.baseTheme({
   ".cm-tableau": { padding: "6px 0", overflowX: "auto", cursor: "default" },
-  ".cm-tableau table": { borderCollapse: "collapse", fontSize: "0.93em", lineHeight: "1.45" },
-  ".cm-tableau th, .cm-tableau td": {
+  ".cm-tableau table": {
+    borderCollapse: "separate",
+    borderSpacing: "0",
+    fontSize: "0.93em",
+    lineHeight: "1.45",
     border: "1px solid var(--bord)",
+    borderRadius: "8px",
+    overflow: "hidden",
+  },
+  ".cm-tableau th, .cm-tableau td": {
+    borderRight: "1px solid var(--bord)",
+    borderBottom: "1px solid var(--bord)",
     padding: "0",
     verticalAlign: "top",
     cursor: "text",
   },
+  ".cm-tableau tr > :last-child": { borderRight: "none" },
+  ".cm-tableau tbody tr:last-child td": { borderBottom: "none" },
+  ".cm-tableau tbody tr:nth-child(even) td": { backgroundColor: "var(--code-fond)" },
   ".cm-tableau th": { backgroundColor: "var(--fond-lateral)", fontWeight: "600", position: "relative" },
-  ".cm-tableau tbody tr:hover td": { backgroundColor: "var(--fond-lateral)" },
+  ".cm-tableau tbody tr:hover td": { backgroundColor: "var(--accent-doux)" },
   ".cm-cellule": {
     minWidth: "64px",
     minHeight: "1.45em",

@@ -1,17 +1,13 @@
 <script lang="ts">
-  import {
-    changerEspace,
-    deplacer,
-    etat,
-    glisser,
-    menuArbre,
-    nouveauDossier,
-    nouvelleNote,
-    retirerEspaceActif,
-  } from "../etat.svelte";
+  import { compterNotes, couleurEspace, initiale } from "../espaces";
+  import { deplacer, etat, glisser, menuArbre, menuEspaces, nouveauDossier, nouvelleNote } from "../etat.svelte";
+  import Icone from "./Icone.svelte";
   import NoeudArbre from "./NoeudArbre.svelte";
 
   let survolRacine = $state(false);
+
+  const espace = $derived(etat.espaces.find((e) => e.id === etat.espaceActif));
+  const total = $derived(compterNotes(etat.arbre));
 
   function surDepot(e: DragEvent) {
     e.preventDefault();
@@ -19,34 +15,36 @@
     if (glisser.chemin !== null) void deplacer(glisser.chemin, "");
     glisser.chemin = null;
   }
+
+  function ouvrirEspaces(e: MouseEvent) {
+    e.stopPropagation();
+    const cadre = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menuEspaces(cadre.left, cadre.bottom + 4);
+  }
 </script>
 
 <aside>
-  <div class="espaces">
-    <select
-      aria-label="Espace"
-      value={etat.espaceActif}
-      onchange={(e) => void changerEspace(e.currentTarget.value)}
-    >
-      {#each etat.espaces as espace (espace.id)}
-        <option value={espace.id}>{espace.nom}</option>
-      {/each}
-    </select>
-    <button title="Ajouter un espace" aria-label="Ajouter un espace" onclick={() => (etat.dialogueEspace = true)}>
-      +
-    </button>
-    <button
-      title="Retirer cet espace de Carnet"
-      aria-label="Retirer cet espace de Carnet"
-      onclick={() => void retirerEspaceActif()}
-    >
-      &minus;
-    </button>
-  </div>
+  <!-- Zone de la barre de titre : laisse la place aux boutons de fenêtre et sert à la déplacer. -->
+  <div class="titre" data-tauri-drag-region></div>
 
-  <div class="actions">
-    <button onclick={() => void nouvelleNote("")}>Nouvelle note</button>
-    <button onclick={() => void nouveauDossier("")}>Nouveau dossier</button>
+  {#if espace}
+    <button class="espace" onclick={ouvrirEspaces} aria-haspopup="menu" title="Changer d'espace">
+      <span class="pastille" style:background={couleurEspace(espace.id)}>{initiale(espace.nom)}</span>
+      <span class="nom">{espace.nom}</span>
+      <Icone nom="selecteur" taille={14} />
+    </button>
+  {/if}
+
+  <div class="section">
+    <span class="libelle">Notes</span>
+    <span class="compte">{total}</span>
+    <span class="pousse"></span>
+    <button class="outil" title="Nouvelle note (Cmd+N)" aria-label="Nouvelle note" onclick={() => void nouvelleNote("")}>
+      <Icone nom="note-plus" />
+    </button>
+    <button class="outil" title="Nouveau dossier (Cmd+Maj+N)" aria-label="Nouveau dossier" onclick={() => void nouveauDossier("")}>
+      <Icone nom="dossier-plus" />
+    </button>
   </div>
 
   <div
@@ -72,43 +70,124 @@
     {#each etat.arbre as noeud (noeud.chemin)}
       <NoeudArbre {noeud} niveau={0} />
     {:else}
-      <p class="vide">Aucune note dans cet espace.</p>
+      <div class="vide">
+        <Icone nom="note" taille={28} />
+        <p>Cet espace est vide.</p>
+        <button onclick={() => void nouvelleNote("")}>Créer une note</button>
+      </div>
     {/each}
   </div>
 </aside>
 
 <style>
   aside {
-    width: 260px;
+    width: 256px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
     background: var(--fond-lateral);
     border-right: 1px solid var(--bord);
   }
-  .espaces,
-  .actions {
-    display: flex;
-    gap: 6px;
-    padding: 8px 8px 0;
+  .titre {
+    height: var(--hauteur-titre);
+    flex-shrink: 0;
   }
-  .espaces select,
-  .actions button {
+  .espace {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 2px 10px 0;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--texte-discret);
+    text-align: left;
+  }
+  .espace:hover {
+    background: var(--fond-survol);
+    border-color: var(--bord);
+  }
+  .pastille {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .nom {
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--texte);
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .section {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    padding: 0 10px 0 18px;
+    height: 24px;
+    color: var(--texte-discret);
+  }
+  .libelle {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .compte {
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--fond-survol);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pousse {
+    flex: 1;
+  }
+  .outil {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--texte-discret);
+  }
+  .outil:hover {
+    background: var(--fond-survol);
+    color: var(--texte);
   }
   .arbre {
     flex: 1;
     overflow-y: auto;
-    margin-top: 8px;
-    padding: 4px 0 24px;
+    margin-top: 4px;
+    padding: 2px 0 24px;
     outline: none;
   }
   .arbre.survol {
     box-shadow: inset 0 0 0 2px var(--accent);
   }
   .vide {
-    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 40px;
     color: var(--texte-discret);
+  }
+  .vide p {
+    margin: 4px 0;
   }
 </style>

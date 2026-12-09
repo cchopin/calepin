@@ -38,7 +38,8 @@ npm run check                  # types TypeScript et Svelte
 
 Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier lancement, Carnet propose de créer les espaces `pro`, `perso` et `autres` dans `~/Carnet`, ou de choisir un dossier existant.
 
-- Le sélecteur en haut de la barre latérale change d'espace. Les boutons `+` et `−` ajoutent un espace ou le retirent de la liste (les fichiers restent sur le disque).
+- Le nom de l'espace, en haut de la barre latérale, ouvre un menu pour changer d'espace, en ajouter un ou retirer l'espace courant de la liste (les fichiers restent sur le disque).
+- Le fil d'Ariane au-dessus de la note rappelle son emplacement ; la barre du bas indique le nombre de mots et l'état de l'enregistrement.
 - Clic sur une note pour l'ouvrir dans un onglet, clic sur un dossier pour le déplier.
 - Clic droit dans l'arborescence : nouvelle note, nouveau dossier, renommer, mettre à la corbeille.
 - Glisser-déposer une note ou un dossier pour le déplacer, y compris vers la racine.
@@ -52,7 +53,7 @@ Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, 
 - **Cases à cocher** : `- [ ] tâche` affiche une case cliquable.
 - **Liens** : un clic ouvre le lien (navigateur pour `http`, `https` et `mailto`, nouvel onglet pour une note `.md` de l'espace). Sur la ligne en cours d'édition, le clic place le curseur et Cmd+clic ouvre le lien.
 - **Blocs de code** : coloration pour SQL (T-SQL par défaut, `postgres`, `mysql`, `plsql`), PowerShell, Bash, Python, JSON, YAML, TOML, Dockerfile et diff. Le bouton « Copier » apparaît au survol de la première ligne du bloc.
-- **Images** : coller une capture d'écran l'enregistre dans le dossier `assets/` voisin de la note, sous un nom horodaté (`capture-AAAAMMJJ-HHMMSS.png`), et insère le lien. Seules les images locales de l'espace sont affichées ; une image distante reste sous forme de lien.
+- **Images** : glisser une image depuis le Finder la copie dans `assets/` sous son nom d'origine et insère le lien à l'endroit du dépôt. Coller une capture d'écran l'enregistre dans le dossier `assets/` voisin de la note, sous un nom horodaté (`capture-AAAAMMJJ-HHMMSS.png`), et insère le lien. Seules les images locales de l'espace sont affichées ; une image distante reste sous forme de lien.
 - **Front matter** : l'en-tête YAML entre `---` est reconnu et affiché en retrait.
 
 ### Tableaux

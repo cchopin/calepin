@@ -40,6 +40,8 @@ export const etat = $state({
   dialogueTableau: false,
   erreur: null as string | null,
   sauvegardeEnErreur: false,
+  /** Statistiques de la note active, tenues à jour par l'éditeur. */
+  stats: { mots: 0, caracteres: 0 },
 });
 
 /** Accès au texte des onglets, fourni par le composant éditeur. */
@@ -218,6 +220,19 @@ export async function enregistrerTout() {
 
 export function ouvrirMenu(x: number, y: number, entrees: EntreeMenu[]) {
   etat.menu = entrees.length > 0 ? { x, y, entrees } : null;
+}
+
+/** Menu du sélecteur d'espace : changer d'espace, en ajouter un, retirer le courant. */
+export function menuEspaces(x: number, y: number) {
+  ouvrirMenu(x, y, [
+    ...etat.espaces.map((espace) => ({
+      libelle: espace.nom,
+      coche: espace.id === etat.espaceActif,
+      action: () => void changerEspace(espace.id),
+    })),
+    { libelle: "Ajouter un espace...", action: () => (etat.dialogueEspace = true), separateur: true },
+    { libelle: "Retirer cet espace de Carnet", action: () => void retirerEspaceActif() },
+  ]);
 }
 
 /** Menu de l'arborescence : `null` pour le fond de la barre latérale. */
