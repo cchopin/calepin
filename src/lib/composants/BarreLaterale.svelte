@@ -53,6 +53,16 @@
     Actions ouvertes
   </button>
 
+  <button
+    class="raccourci"
+    class:actif={etat.vue === "tags"}
+    title="Notes par tag (Cmd+Maj+T)"
+    onclick={() => (etat.vue = etat.vue === "tags" ? "notes" : "tags")}
+  >
+    <Icone nom="tag" taille={15} />
+    Tags
+  </button>
+
   <div class="section">
     <span class="libelle">Notes</span>
     <span class="compte">{total}</span>

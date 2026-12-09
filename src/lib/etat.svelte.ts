@@ -3,6 +3,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { tick } from "svelte";
 import * as api from "./api";
 import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
+import { Annuaire } from "./editeur/liens-internes";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
 import type { EntreeMenu } from "./editeur/tableau";
 
@@ -21,7 +22,15 @@ interface Menu {
   entrees: EntreeMenu[];
 }
 
+/** Ce que liste la palette : tout, ou un choix de modèle. */
+export type ModePalette =
+  | { genre: "tout" }
+  | { genre: "depuis-modele" }
+  | { genre: "modeles" }
+  | { genre: "modele-dossier"; dossier: string };
+
 const DELAI_SAUVEGARDE = 800;
+const CLE_RETROLIENS = "panneau-retroliens";
 
 export const etat = $state({
   pret: false,
@@ -42,7 +51,17 @@ export const etat = $state({
   dialogueEspace: false,
   dialogueTableau: false,
   /** Zone principale : les notes, ou la vue des actions ouvertes. */
-  vue: "notes" as "notes" | "actions",
+  vue: "notes" as "notes" | "actions" | "tags",
+  /** Tag affiché dans la vue par tag. */
+  tag: null as string | null,
+  /** Tous les tags connus, pour l'autocomplétion. */
+  tags: [] as string[],
+  /** Augmente quand la liste des notes ou leur contenu indexé change. */
+  revision: 0,
+  /** Lignes des autres notes qui citent la note active. */
+  retroliens: [] as api.Retrolien[],
+  panneauRetroliens: localStorage.getItem(CLE_RETROLIENS) === "oui",
+  modePalette: { genre: "tout" } as ModePalette,
   /** Réunions parmi lesquelles choisir pour la note de réunion. */
   dialogueReunion: null as api.Evenement[] | null,
   dialogueCompteRendu: false,
@@ -76,6 +95,36 @@ export const crochets = {
   /** Entrée de menu que ce module ne traite pas lui-même. */
   menu: (_identifiant: string): void => {},
 };
+
+const annuaires = new Map<string, Annuaire>();
+const annuaireVide = new Annuaire([]);
+
+/** Notes connues d'un espace, pour résoudre les liens internes. */
+export function annuaire(espace: string): Annuaire {
+  return annuaires.get(espace) ?? annuaireVide;
+}
+
+/** Relit la liste des notes et des tags tenue par l'index. */
+export async function rafraichirNotes() {
+  try {
+    const [notes, tags] = await Promise.all([api.listerNotes(), api.listerTags(null)]);
+    const parEspace = new Map<string, string[]>();
+    for (const note of notes) {
+      const chemins = parEspace.get(note.espace);
+      if (chemins) chemins.push(note.chemin);
+      else parEspace.set(note.espace, [note.chemin]);
+    }
+    annuaires.clear();
+    for (const [espace, chemins] of parEspace) annuaires.set(espace, new Annuaire(chemins));
+    etat.tags = tags.map((t) => t.tag);
+  } catch (e) {
+    signaler(e);
+  }
+  etat.revision++;
+}
+
+/** Notes créées sous un nom provisoire : leur titre suivra le premier renommage. */
+const fraiches = new Set<string>();
 
 /** Élément en cours de glisser-déposer dans l'arborescence. */
 export const glisser = { chemin: null as string | null };
@@ -320,6 +369,50 @@ export async function journal() {
   await ouvrirA(espace, chemin, Number.MAX_SAFE_INTEGER);
 }
 
+/** Suit un lien `[[cible]]` écrit dans la note `depuis`. Une note qui n'existe pas encore est créée à côté. */
+export async function ouvrirLienInterne(espace: string, depuis: string, cible: string) {
+  const trouvee = annuaire(espace).resoudre(cible, depuis);
+  if (trouvee) {
+    await ouvrirA(espace, trouvee);
+    return;
+  }
+  const nom = cible.slice(cible.lastIndexOf("/") + 1).replace(/[:\\]/g, " ").trim();
+  if (nom === "") return;
+  const chemin = await essayer(() => api.creerNote(espace, dossierParent(depuis), nom));
+  if (chemin === undefined) return;
+  if (espace === etat.espaceActif) await rafraichirArbre();
+  await ouvrirA(espace, chemin, Number.MAX_SAFE_INTEGER);
+}
+
+export function ouvrirTag(tag: string) {
+  etat.tag = tag;
+  etat.vue = "tags";
+}
+
+export function basculerRetroliens() {
+  etat.panneauRetroliens = !etat.panneauRetroliens;
+  localStorage.setItem(CLE_RETROLIENS, etat.panneauRetroliens ? "oui" : "non");
+}
+
+export function ouvrirPalette(mode: ModePalette = { genre: "tout" }) {
+  etat.recherche = false;
+  etat.modePalette = mode;
+  etat.palette = true;
+}
+
+/** Ouvre le fichier d'un modèle pour le modifier ; il est créé dans l'espace s'il n'y est pas encore. */
+export async function ouvrirModele(nom: string) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  const chemin = await essayer(() => api.preparerModele(espace, nom));
+  if (chemin !== undefined) await ouvrirNote(espace, chemin);
+}
+
+export async function associerModele(dossier: string, modele: string | null) {
+  const espace = etat.espaceActif;
+  if (espace) await essayer(() => api.associerModele(espace, dossier, modele));
+}
+
 /** Crée une note au titre donné dans le dossier courant et l'ouvre. */
 export async function creerNoteNommee(nom: string) {
   const espace = etat.espaceActif;
@@ -368,6 +461,10 @@ export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
     ? [
         { libelle: "Nouvelle note ici", action: () => void nouvelleNote(noeud.chemin) },
         { libelle: "Nouveau dossier ici", action: () => void nouveauDossier(noeud.chemin) },
+        {
+          libelle: "Modèle par défaut...",
+          action: () => ouvrirPalette({ genre: "modele-dossier", dossier: noeud.chemin }),
+        },
       ]
     : [{ libelle: "Ouvrir", action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) }];
   ouvrirMenu(x, y, [...propres, ...communes]);
@@ -388,11 +485,12 @@ function deplier(dossier: string) {
   }
 }
 
-export async function nouvelleNote(dossier: string = etat.dossierCourant) {
+export async function nouvelleNote(dossier: string = etat.dossierCourant, modele: string | null = null) {
   const espace = etat.espaceActif;
   if (!espace) return;
-  const chemin = await essayer(() => api.creerNote(espace, dossier, "Sans titre"));
+  const chemin = await essayer(() => api.creerNote(espace, dossier, "Sans titre", modele));
   if (chemin === undefined) return;
+  fraiches.add(`${espace}:${chemin}`);
   deplier(dossier);
   await rafraichirArbre();
   await ouvrirNote(espace, chemin);
@@ -437,6 +535,18 @@ export async function renommer(noeud: api.Noeud, saisie: string) {
   const nouveau = await essayer(() => api.renommer(espace, noeud.chemin, nom));
   if (nouveau === undefined) return;
   suivreDeplacement(espace, noeud.chemin, nouveau);
+  // Une note tout juste créée depuis un modèle porte son nom provisoire en titre : il suit.
+  if (fraiches.delete(`${espace}:${noeud.chemin}`)) {
+    const onglet = etat.onglets.find((o) => o.espace === espace && o.chemin === nouveau);
+    const texte = onglet ? pont.texte(onglet.id) : null;
+    const provisoire = `# ${titre(noeud.nom)}`;
+    if (onglet && texte !== null && texte.split("\n").includes(provisoire)) {
+      const lignes = texte.split("\n");
+      lignes[lignes.indexOf(provisoire)] = `# ${titre(nouveau.slice(nouveau.lastIndexOf("/") + 1))}`;
+      pont.remplacer(onglet.id, lignes.join("\n"));
+      marquerModifie(onglet.id);
+    }
+  }
   await rafraichirArbre();
 }
 
@@ -482,6 +592,7 @@ export async function supprimer(noeud: api.Noeud) {
 // --- Modifications faites hors de Carnet ---
 
 async function surModifications(modifications: api.Modification[]) {
+  void rafraichirNotes();
   for (const { espace, chemins } of modifications) {
     crochets.modification(espace);
     if (espace === etat.espaceActif) void rafraichirArbre();
@@ -534,8 +645,17 @@ function surMenu(identifiant: string) {
       etat.vue = etat.vue === "actions" ? "notes" : "actions";
       break;
     case "palette":
-      etat.recherche = false;
-      etat.palette = !etat.palette;
+      if (etat.palette) etat.palette = false;
+      else ouvrirPalette();
+      break;
+    case "note-modele":
+      ouvrirPalette({ genre: "depuis-modele" });
+      break;
+    case "tags":
+      etat.vue = etat.vue === "tags" ? "notes" : "tags";
+      break;
+    case "retroliens":
+      basculerRetroliens();
       break;
     case "rechercher":
       etat.palette = false;
@@ -560,4 +680,7 @@ export async function initialiser() {
 
   await listen<api.Modification[]>("fichiers-modifies", (e) => void surModifications(e.payload));
   await listen<string>("menu", (e) => surMenu(e.payload));
+  // L'index est construit en arrière-plan au lancement.
+  await listen("index-pret", () => void rafraichirNotes());
+  void rafraichirNotes();
 }

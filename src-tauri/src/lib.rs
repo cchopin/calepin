@@ -8,6 +8,8 @@ pub mod espaces;
 pub mod fichiers;
 pub mod git;
 pub mod journal;
+pub mod liens;
+pub mod modeles;
 mod menu;
 pub mod recherche;
 pub mod reunions;
@@ -82,6 +84,12 @@ pub fn run() {
             commandes::creer_note_reunion,
             commandes::lister_actions,
             commandes::rechercher,
+            commandes::retroliens,
+            commandes::lister_tags,
+            commandes::notes_du_tag,
+            commandes::lister_modeles,
+            commandes::associer_modele,
+            commandes::preparer_modele,
             commandes::lister_notes,
             commandes::ouvrir_journal,
             commandes::capturer,

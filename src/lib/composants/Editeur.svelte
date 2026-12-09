@@ -10,7 +10,9 @@
   import { onMount, untrack } from "svelte";
   import * as api from "../api";
   import { dossierParent } from "../chemins";
-  import { apercu } from "../editeur/apercu";
+  import { actualiserApercu, apercu } from "../editeur/apercu";
+  import { completion } from "../editeur/completion";
+  import { titreDe } from "../editeur/liens-internes";
   import { imageCollee, imagesDeposees, nomImage, preparerImage } from "../editeur/images";
   import { langageDuBloc } from "../editeur/langages";
   import { suivreTheme } from "../editeur/mermaid";
@@ -18,7 +20,18 @@
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
   import { theme } from "../editeur/theme";
   import { statistiques } from "../espaces";
-  import { etat, marquerModifie, nouvelleNote, ouvrirMenu, ouvrirNote, pont, signaler } from "../etat.svelte";
+  import {
+    annuaire,
+    etat,
+    marquerModifie,
+    nouvelleNote,
+    ouvrirLienInterne,
+    ouvrirMenu,
+    ouvrirNote,
+    ouvrirTag,
+    pont,
+    signaler,
+  } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import { tableauColle } from "../tableaux/coller";
   import { formater } from "../tableaux/modele";
@@ -104,6 +117,28 @@
       menu: ouvrirMenu,
       exporter: async (nom, octets) => void (await api.exporterFichier(nom, octets)),
       signaler,
+      lienInterne: {
+        existe(etatEditeur, cible) {
+          const onglet = ongletDe(etatEditeur);
+          return !!onglet && annuaire(onglet.espace).resoudre(cible, onglet.chemin) !== null;
+        },
+        ouvrir(etatEditeur, cible) {
+          const onglet = ongletDe(etatEditeur);
+          if (onglet) void ouvrirLienInterne(onglet.espace, onglet.chemin, cible);
+        },
+      },
+      ouvrirTag,
+    }),
+    completion({
+      notes(etatEditeur) {
+        const onglet = ongletDe(etatEditeur);
+        if (!onglet) return [];
+        const notes = annuaire(onglet.espace);
+        return notes.chemins
+          .filter((chemin) => chemin !== onglet.chemin)
+          .map((chemin) => ({ cible: notes.ecrire(chemin), titre: titreDe(chemin), dossier: dossierParent(chemin) }));
+      },
+      tags: () => etat.tags,
     }),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     EditorView.domEventHandlers({
@@ -201,6 +236,12 @@
       arreterTheme();
       vue?.destroy();
     };
+  });
+
+  // La liste des notes a changé : un lien vers une note absente peut être devenu valide.
+  $effect(() => {
+    void etat.revision;
+    vue?.dispatch({ effects: actualiserApercu.of(null) });
   });
 
   // Change de document quand l'onglet actif change.

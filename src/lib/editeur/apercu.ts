@@ -2,10 +2,11 @@
 // réapparaît quand le curseur ou la sélection touche sa ligne.
 
 import { syntaxTree } from "@codemirror/language";
-import { type EditorState, type Extension, type Range, StateField } from "@codemirror/state";
+import { type EditorState, type Extension, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { analyser } from "../tableaux/modele";
+import { liensDeLigne, tagsDeLigne } from "./liens-internes";
 import { DiagrammeWidget, type Exporter, stylesMermaid } from "./mermaid";
 import { type OuvrirMenu, stylesTableau, TableauWidget } from "./tableau";
 
@@ -20,6 +21,28 @@ export interface OptionsApercu {
   exporter: Exporter;
   /** Signale une erreur à l'utilisateur. */
   signaler: (erreur: unknown) => void;
+  /** Liens internes `[[note]]` : la note visée existe-t-elle, et comment l'ouvrir. */
+  lienInterne?: {
+    existe: (etat: EditorState, cible: string) => boolean;
+    ouvrir: (etat: EditorState, cible: string) => void;
+  };
+  /** Ouvre la vue d'un tag cliqué. */
+  ouvrirTag?: (tag: string) => void;
+}
+
+/** À envoyer à l'éditeur quand la liste des notes change : les liens internes sont réévalués. */
+export const actualiserApercu = StateEffect.define<null>();
+
+/** Vrai si la position est dans du code, l'en-tête YAML, une adresse ou un lien Markdown. */
+function horsTexte(arbre: Tree, position: number): boolean {
+  let noeud: SyntaxNode | null = arbre.resolveInner(position, 1);
+  for (; noeud; noeud = noeud.parent) {
+    if (/^(FencedCode|CodeBlock|InlineCode|Frontmatter|URL|Image|HTMLBlock|HTMLTag|Comment|CommentBlock)$/.test(noeud.name)) {
+      return true;
+    }
+    if (noeud.name === "Link" && noeud.getChild("URL")) return true;
+  }
+  return false;
 }
 
 // --- Widgets ---
@@ -375,6 +398,36 @@ export function construire(etat: EditorState, arbre: Tree, options: OptionsAperc
     },
   });
 
+  // Liens internes et tags : repérés dans le texte, le Markdown standard ne les connaît pas.
+  if (options.lienInterne || options.ouvrirTag) {
+    for (let n = 1; n <= doc.lines; n++) {
+      const courante = doc.line(n);
+      if (options.lienInterne && courante.text.includes("[[")) {
+        for (const lien of liensDeLigne(courante.text)) {
+          const from = courante.from + lien.debut;
+          const to = courante.from + lien.fin;
+          if (horsTexte(arbre, from)) continue;
+          const classe = options.lienInterne.existe(etat, lien.cible) ? "cm-lien cm-lien-interne" : "cm-lien cm-lien-interne cm-lien-absent";
+          const attributes = { "data-interne": lien.cible };
+          if (active(from, to)) {
+            decos.push(Decoration.mark({ class: classe, attributes }).range(from + 2, to - 2));
+          } else {
+            cacher(from, courante.from + lien.debutTexte);
+            decos.push(Decoration.mark({ class: classe, attributes }).range(courante.from + lien.debutTexte, courante.from + lien.finTexte));
+            cacher(courante.from + lien.finTexte, to);
+          }
+        }
+      }
+      if (options.ouvrirTag && courante.text.includes("#")) {
+        for (const tag of tagsDeLigne(courante.text)) {
+          const from = courante.from + tag.debut;
+          if (horsTexte(arbre, from)) continue;
+          decos.push(Decoration.mark({ class: "cm-tag", attributes: { "data-tag": tag.tag } }).range(from, courante.from + tag.fin));
+        }
+      }
+    }
+  }
+
   return decos;
 }
 
@@ -466,6 +519,15 @@ const styles = EditorView.baseTheme({
     textUnderlineOffset: "3px",
     cursor: "pointer",
   },
+  ".cm-lien-absent": { color: "var(--texte-discret)", textDecorationStyle: "dashed", textDecorationColor: "var(--texte-discret)" },
+  ".cm-tag": {
+    color: "var(--accent)",
+    backgroundColor: "var(--accent-doux)",
+    borderRadius: "9px",
+    padding: "1px 7px",
+    fontSize: "0.9em",
+    cursor: "pointer",
+  },
   ".cm-image": { padding: "4px 0" },
   ".cm-image img": { maxWidth: "100%", maxHeight: "70vh", borderRadius: "4px", display: "block" },
   ".cm-image-absente": { color: "var(--texte-discret)", fontSize: "0.85em", fontStyle: "italic" },
@@ -480,7 +542,10 @@ export function apercu(options: OptionsApercu): Extension {
     update(valeur, tr) {
       const nouvelle = signature(tr.state);
       const inchange =
-        !tr.docChanged && nouvelle === valeur.signature && syntaxTree(tr.state) === syntaxTree(tr.startState);
+        !tr.docChanged &&
+        nouvelle === valeur.signature &&
+        syntaxTree(tr.state) === syntaxTree(tr.startState) &&
+        !tr.effects.some((e) => e.is(actualiserApercu));
       return inchange ? valeur : { decos: calculer(tr.state), signature: nouvelle };
     },
     provide: (c) => EditorView.decorations.from(c, (v) => v.decos),
@@ -489,15 +554,18 @@ export function apercu(options: OptionsApercu): Extension {
   const clics = EditorView.domEventHandlers({
     mousedown(e, vue) {
       if (e.button !== 0 || !(e.target instanceof Element)) return false;
-      const lien = e.target.closest<HTMLElement>(".cm-lien");
-      const url = lien?.dataset.url;
-      if (!lien || !url) return false;
+      const lien = e.target.closest<HTMLElement>(".cm-lien, .cm-tag");
+      if (!lien) return false;
+      const { url, interne, tag } = lien.dataset;
+      if (!url && !interne && !tag) return false;
       // Sur la ligne en cours d'édition, un simple clic place le curseur ; Cmd+clic ouvre le lien.
       const position = vue.posAtDOM(lien);
       const enEdition = lignesActives(vue.state).some((p) => p.from <= position && position <= p.to);
       if (enEdition && !e.metaKey) return false;
       e.preventDefault();
-      options.ouvrirLien(vue.state, url);
+      if (url) options.ouvrirLien(vue.state, url);
+      else if (interne) options.lienInterne?.ouvrir(vue.state, interne);
+      else if (tag) options.ouvrirTag?.(tag);
       return true;
     },
   });

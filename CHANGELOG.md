@@ -2,6 +2,13 @@
 
 ## Non publié
 
+### Jalon 8 : liens internes, tags et modèles
+
+- Liens internes `[[note]]` avec autocomplétion, création de la note manquante au clic, et panneau de rétroliens.
+- Les liens suivent le renommage et le déplacement d'une note.
+- Tags dans le texte (`#tag`) et dans l'en-tête, autocomplétion, vue par tag.
+- Modèles par espace dans `.carnet/modeles/`, modèle par défaut par dossier, modèles fournis : note simple, réunion, incident, journal.
+
 ### Jalon 7 : navigation et capture
 
 - Palette de commandes (Cmd+K) : ouvrir, créer et déplacer une note, changer d'espace, lancer une commande.

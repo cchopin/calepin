@@ -9,6 +9,8 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
+use crate::liens::{self, Lien};
+
 const TAILLE_MAX: u64 = 2 * 1024 * 1024;
 const EXTRAITS_MAX: usize = 3;
 const LARGEUR_EXTRAIT: usize = 160;
@@ -74,6 +76,8 @@ struct Note {
     lignes: Vec<Ligne>,
     chemin_plie: String,
     modifie: u64,
+    liens: Vec<Lien>,
+    tags: Vec<String>,
 }
 
 impl Note {
@@ -82,6 +86,8 @@ impl Note {
             lignes: texte.lines().map(|l| Ligne { texte: l.to_string(), pliee: plier(l) }).collect(),
             chemin_plie: plier(chemin.trim_end_matches(".md")),
             modifie,
+            liens: liens::extraire(texte),
+            tags: liens::tags(texte),
         }
     }
 }
@@ -155,7 +161,23 @@ pub struct Index {
     notes: BTreeMap<(String, String), Note>,
 }
 
-fn est_visible(relatif: &str) -> bool {
+/// Note qui cite une autre note par un lien `[[...]]`.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Retrolien {
+    pub chemin: String,
+    pub ligne: usize,
+    pub texte: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct TagCompte {
+    pub tag: String,
+    /// Nombre de notes qui portent le tag.
+    pub notes: usize,
+}
+
+/// Vrai pour une note de l'arborescence : ni dossier caché (`.carnet`), ni `assets`.
+pub fn est_visible(relatif: &str) -> bool {
     relatif.split('/').all(|partie| !partie.starts_with('.') && partie != "assets")
 }
 
@@ -218,6 +240,68 @@ impl Index {
     /// Toutes les notes connues, pour la palette de commandes.
     pub fn notes(&self) -> Vec<NoteListee> {
         self.notes.keys().map(|(espace, chemin)| NoteListee { espace: espace.clone(), chemin: chemin.clone() }).collect()
+    }
+
+    /// Chemins des notes d'un espace.
+    pub fn chemins(&self, espace: &str) -> Vec<String> {
+        self.notes.keys().filter(|(e, _)| e == espace).map(|(_, c)| c.clone()).collect()
+    }
+
+    /// Lignes des notes de l'espace dont un lien `[[...]]` désigne `chemin`.
+    pub fn retroliens(&self, espace: &str, chemin: &str) -> Vec<Retrolien> {
+        let chemins = self.chemins(espace);
+        let titre = liens::cle(liens::titre_de(chemin));
+        let mut trouves = Vec::new();
+        for ((e, source), note) in &self.notes {
+            if e != espace {
+                continue;
+            }
+            for lien in &note.liens {
+                // Le titre visé doit être le bon avant de chercher laquelle des notes homonymes l'est.
+                if liens::cle(liens::titre_de(&lien.cible)) != titre {
+                    continue;
+                }
+                if liens::resoudre(&lien.cible, source, chemins.iter().map(String::as_str)) != Some(chemin) {
+                    continue;
+                }
+                let texte: String =
+                    note.lignes.get(lien.ligne - 1).map(|l| l.texte.trim()).unwrap_or("").chars().take(240).collect();
+                if trouves.last().is_some_and(|r: &Retrolien| r.chemin == *source && r.ligne == lien.ligne) {
+                    continue;
+                }
+                trouves.push(Retrolien { chemin: source.clone(), ligne: lien.ligne, texte });
+            }
+        }
+        trouves
+    }
+
+    /// Tags d'un espace ou de tous, les plus employés d'abord.
+    pub fn tags(&self, espace: Option<&str>) -> Vec<TagCompte> {
+        let mut comptes: BTreeMap<&str, usize> = BTreeMap::new();
+        for ((e, _), note) in &self.notes {
+            if espace.is_none_or(|voulu| voulu == e) {
+                for tag in &note.tags {
+                    *comptes.entry(tag).or_default() += 1;
+                }
+            }
+        }
+        let mut tags: Vec<TagCompte> =
+            comptes.into_iter().map(|(tag, notes)| TagCompte { tag: tag.to_string(), notes }).collect();
+        tags.sort_by(|a, b| b.notes.cmp(&a.notes).then(a.tag.cmp(&b.tag)));
+        tags
+    }
+
+    /// Notes qui portent le tag, ou l'un de ses sous-tags (`projet` couvre `projet/alpha`).
+    pub fn notes_du_tag(&self, tag: &str, espace: Option<&str>) -> Vec<NoteListee> {
+        let tag = tag.trim_start_matches('#').to_lowercase();
+        let prefixe = format!("{tag}/");
+        self.notes
+            .iter()
+            .filter(|((e, _), note)| {
+                espace.is_none_or(|voulu| voulu == e) && note.tags.iter().any(|t| *t == tag || t.starts_with(&prefixe))
+            })
+            .map(|((e, c), _)| NoteListee { espace: e.clone(), chemin: c.clone() })
+            .collect()
     }
 
     /// Notes qui contiennent tous les termes (dans leur texte ou leur chemin), les meilleures d'abord.
@@ -340,6 +424,42 @@ mod tests {
         let (debut, fin) = e.marques[0];
         let unites: Vec<u16> = e.texte.encode_utf16().collect();
         assert_eq!(String::from_utf16(&unites[debut..fin]).unwrap(), "cible");
+    }
+
+    #[test]
+    fn releve_les_retroliens() {
+        let mut i = Index::default();
+        i.definir("e", "Plan.md", "le plan\n", 0);
+        i.definir("e", "Projets/Plan.md", "autre plan, voir [[Plan]]\n", 0);
+        i.definir("e", "Projets/a.md", "# A\n\nvoir [[plan]] et [[Plan|encore]]\n", 0);
+        i.definir("e", "b.md", "- lire [[PLAN#Étapes]]\n- et [[Projets/Plan]]\n", 0);
+        i.definir("autre", "c.md", "[[Plan]]\n", 0);
+        // Depuis « Projets », le titre seul désigne la note du même dossier.
+        assert_eq!(
+            i.retroliens("e", "Plan.md"),
+            [Retrolien { chemin: "b.md".into(), ligne: 1, texte: "- lire [[PLAN#Étapes]]".into() }]
+        );
+        let vers_projet: Vec<(String, usize)> =
+            i.retroliens("e", "Projets/Plan.md").into_iter().map(|r| (r.chemin, r.ligne)).collect();
+        assert_eq!(vers_projet, [("Projets/Plan.md".into(), 1), ("Projets/a.md".into(), 3), ("b.md".into(), 2)]);
+        assert!(i.retroliens("autre", "Plan.md").is_empty());
+    }
+
+    #[test]
+    fn compte_les_tags_et_retrouve_leurs_notes() {
+        let mut i = Index::default();
+        i.definir("pro", "a.md", "---\ntags: [mssql, prod]\n---\n#projet/alpha\n", 0);
+        i.definir("pro", "b.md", "#MSSQL et #projet\n", 0);
+        i.definir("perso", "c.md", "#mssql\n", 0);
+        let comptes = |e| i.tags(e).into_iter().map(|t| (t.tag, t.notes)).collect::<Vec<_>>();
+        assert_eq!(comptes(None)[0], ("mssql".to_string(), 3));
+        assert_eq!(
+            comptes(Some("pro")),
+            [("mssql".into(), 2), ("prod".into(), 1), ("projet".into(), 1), ("projet/alpha".into(), 1)]
+        );
+        assert_eq!(i.notes_du_tag("#Projet", None).iter().map(|n| n.chemin.as_str()).collect::<Vec<_>>(), ["a.md", "b.md"]);
+        assert_eq!(i.notes_du_tag("mssql", Some("perso")).len(), 1);
+        assert!(i.notes_du_tag("pro", None).is_empty());
     }
 
     #[test]

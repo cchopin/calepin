@@ -21,6 +21,7 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let fichier = SubmenuBuilder::new(app, "Fichier")
         .item(&MenuItemBuilder::with_id("nouvelle-note", "Nouvelle note").accelerator("CmdOrCtrl+N").build(app)?)
         // Sans raccourci affiché : celui de la note de réunion est global et réglable.
+        .item(&MenuItemBuilder::with_id("note-modele", "Nouvelle note depuis un modèle...").build(app)?)
         .item(&MenuItemBuilder::with_id("note-reunion", "Note de réunion").build(app)?)
         .item(&MenuItemBuilder::with_id("journal", "Journal du jour").accelerator("CmdOrCtrl+J").build(app)?)
         .item(&MenuItemBuilder::with_id("capture-rapide", "Capture rapide...").build(app)?)
@@ -84,6 +85,8 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 .accelerator("CmdOrCtrl+Shift+A")
                 .build(app)?,
         )
+        .item(&MenuItemBuilder::with_id("tags", "Tags").accelerator("CmdOrCtrl+Shift+T").build(app)?)
+        .item(&MenuItemBuilder::with_id("retroliens", "Rétroliens").accelerator("CmdOrCtrl+Shift+B").build(app)?)
         .build()?;
 
     let fenetre = SubmenuBuilder::new(app, "Fenêtre")

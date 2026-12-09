@@ -16,6 +16,8 @@
   import Onglets from "./lib/composants/Onglets.svelte";
   import Palette from "./lib/composants/Palette.svelte";
   import Recherche from "./lib/composants/Recherche.svelte";
+  import Retroliens from "./lib/composants/Retroliens.svelte";
+  import VueTags from "./lib/composants/VueTags.svelte";
   import VueActions from "./lib/composants/VueActions.svelte";
   import { creerEspacesParDefaut, etat, initialiser } from "./lib/etat.svelte";
   import { demarrer, synchro } from "./lib/synchro.svelte";
@@ -52,9 +54,11 @@
       <div class="notes" class:cache={etat.vue !== "notes"}>
         <FilAriane />
         <Editeur />
+        <Retroliens />
         <BarreEtat />
       </div>
       {#if etat.vue === "actions"}<VueActions />{/if}
+      {#if etat.vue === "tags"}<VueTags />{/if}
     </main>
   </div>
 {/if}

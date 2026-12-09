@@ -143,8 +143,40 @@ export const listerArborescence = (espace: string) => invoke<Noeud[]>("lister_ar
 export const lireNote = (espace: string, chemin: string) => invoke<string>("lire_note", { espace, chemin });
 export const ecrireNote = (espace: string, chemin: string, contenu: string) =>
   invoke<void>("ecrire_note", { espace, chemin, contenu });
-export const creerNote = (espace: string, dossier: string, titre: string) =>
-  invoke<string>("creer_note", { espace, dossier, titre });
+/** Sans `modele`, la note reçoit le modèle par défaut de son dossier, s'il y en a un. */
+export const creerNote = (espace: string, dossier: string, titre: string, modele: string | null = null) =>
+  invoke<string>("creer_note", { espace, dossier, titre, modele });
+
+export interface Retrolien {
+  chemin: string;
+  ligne: number;
+  texte: string;
+}
+
+export interface TagCompte {
+  tag: string;
+  notes: number;
+}
+
+export interface Modele {
+  nom: string;
+  fourni: boolean;
+  personnalise: boolean;
+}
+
+export interface ModelesEspace {
+  modeles: Modele[];
+  /** Modèle par défaut de chaque dossier qui en a un (clé vide : tout l'espace). */
+  par_dossier: Record<string, string>;
+}
+
+export const retroliens = (espace: string, chemin: string) => invoke<Retrolien[]>("retroliens", { espace, chemin });
+export const listerTags = (espace: string | null) => invoke<TagCompte[]>("lister_tags", { espace });
+export const notesDuTag = (tag: string, espace: string | null) => invoke<NoteListee[]>("notes_du_tag", { tag, espace });
+export const listerModeles = (espace: string) => invoke<ModelesEspace>("lister_modeles", { espace });
+export const associerModele = (espace: string, dossier: string, modele: string | null) =>
+  invoke<void>("associer_modele", { espace, dossier, modele });
+export const preparerModele = (espace: string, nom: string) => invoke<string>("preparer_modele", { espace, nom });
 export const creerDossier = (espace: string, dossier: string, nom: string) =>
   invoke<string>("creer_dossier", { espace, dossier, nom });
 export const renommer = (espace: string, chemin: string, nom: string) =>

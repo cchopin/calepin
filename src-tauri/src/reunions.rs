@@ -165,10 +165,7 @@ fn precedente(dossier: &Path, titre: &str, date: &str) -> Option<String> {
 }
 
 fn lire_modele(racine: &Path) -> String {
-    ["réunion.md", "reunion.md"]
-        .iter()
-        .find_map(|nom| fs::read_to_string(racine.join(".carnet/modeles").join(nom)).ok())
-        .unwrap_or_else(|| MODELE.to_string())
+    crate::modeles::lire(racine, "réunion").unwrap_or_else(|| MODELE.to_string())
 }
 
 /// Crée `Réunions/AAAA-MM-JJ - <titre>.md` depuis le modèle et renvoie son chemin dans l'espace.

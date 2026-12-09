@@ -40,7 +40,7 @@ pub fn ouvrir(racine: &Path, maintenant: NaiveDateTime) -> Resultat<String> {
         return Ok(relatif);
     }
     fs::create_dir_all(racine.join(&dossier))?;
-    let modele = fs::read_to_string(racine.join(".carnet/modeles/journal.md")).unwrap_or_else(|_| MODELE.to_string());
+    let modele = crate::modeles::lire(racine, "journal").unwrap_or_else(|| MODELE.to_string());
     let contenu = appliquer_modele(
         &modele,
         &[

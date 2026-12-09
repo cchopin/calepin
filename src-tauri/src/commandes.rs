@@ -13,7 +13,9 @@ use crate::actions::Action;
 use crate::calendrier;
 use crate::config::{self, Config};
 use crate::journal;
-use crate::recherche::{Index, NoteListee, Resultat as Trouve};
+use crate::liens;
+use crate::modeles::{self, Modele};
+use crate::recherche::{self, Index, NoteListee, Resultat as Trouve, Retrolien, TagCompte};
 use crate::reunions::{self, Evenement};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
@@ -72,6 +74,7 @@ impl Etat {
         // L'index est reconstruit à part : la recherche reste disponible pendant ce temps.
         let index = self.index.clone();
         let a_indexer = espaces.clone();
+        let pret = app.clone();
         std::thread::spawn(move || {
             let mut neuf = Index::default();
             for espace in &a_indexer {
@@ -80,6 +83,7 @@ impl Etat {
             if let Ok(mut courant) = index.write() {
                 *courant = neuf;
             }
+            let _ = pret.emit("index-pret", ());
         });
         let mut garde = self.surveillance.lock().unwrap();
         *garde = None;
@@ -190,7 +194,7 @@ pub fn lire_note(etat: State<'_, Etat>, espace: String, chemin: String) -> Resul
 #[tauri::command]
 pub fn ecrire_note(etat: State<'_, Etat>, espace: String, chemin: String, contenu: String) -> Resultat<()> {
     fichiers::ecrire(&etat.racine(&espace)?, &chemin, &contenu)?;
-    if chemin.to_lowercase().ends_with(".md") {
+    if chemin.to_lowercase().ends_with(".md") && recherche::est_visible(&chemin) {
         let instant = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -203,8 +207,59 @@ pub fn ecrire_note(etat: State<'_, Etat>, espace: String, chemin: String, conten
 }
 
 #[tauri::command]
-pub fn creer_note(etat: State<'_, Etat>, espace: String, dossier: String, titre: String) -> Resultat<String> {
-    fichiers::creer_note(&etat.racine(&espace)?, &dossier, &titre)
+pub fn creer_note(
+    etat: State<'_, Etat>,
+    espace: String,
+    dossier: String,
+    titre: String,
+    modele: Option<String>,
+) -> Resultat<String> {
+    let racine = etat.racine(&espace)?;
+    // Modèle demandé, sinon celui du dossier. Sans modèle, la note est vide.
+    let texte = match modele {
+        Some(nom) => {
+            Some(modeles::lire(&racine, &nom).ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?)
+        }
+        None => modeles::pour_dossier(&racine, &dossier).and_then(|nom| modeles::lire(&racine, &nom)),
+    };
+    let chemin = fichiers::creer_note(&racine, &dossier, &titre)?;
+    if let Some(texte) = texte {
+        let contenu = modeles::remplir(&texte, liens::titre_de(&chemin), chrono::Local::now().naive_local());
+        fichiers::ecrire(&racine, &chemin, &contenu)?;
+    }
+    Ok(chemin)
+}
+
+/// Renomme ou déplace, puis remet d'aplomb ce qui désignait l'ancien chemin : liens `[[...]]`
+/// vers une note, modèle par défaut d'un dossier.
+fn deplacer_en_suivant(
+    etat: &Etat,
+    espace: &str,
+    chemin: &str,
+    operation: impl FnOnce(&std::path::Path) -> Resultat<String>,
+) -> Resultat<String> {
+    let racine = etat.racine(espace)?;
+    let est_note = chemin.to_lowercase().ends_with(".md");
+    let avant = if est_note {
+        etat.index.read().ok().map(|index| {
+            let sources: Vec<String> = index.retroliens(espace, chemin).into_iter().map(|r| r.chemin).collect();
+            (sources, index.chemins(espace))
+        })
+    } else {
+        None
+    };
+    let nouveau = operation(&racine)?;
+    match avant {
+        Some((mut sources, notes)) => {
+            sources.dedup();
+            liens::corriger(&racine, &sources, &notes, chemin, &nouveau);
+        }
+        None if !est_note => {
+            let _ = modeles::suivre(&racine, chemin, &nouveau);
+        }
+        None => {}
+    }
+    Ok(nouveau)
 }
 
 #[tauri::command]
@@ -214,12 +269,12 @@ pub fn creer_dossier(etat: State<'_, Etat>, espace: String, dossier: String, nom
 
 #[tauri::command]
 pub fn renommer(etat: State<'_, Etat>, espace: String, chemin: String, nom: String) -> Resultat<String> {
-    fichiers::renommer(&etat.racine(&espace)?, &chemin, &nom)
+    deplacer_en_suivant(&etat, &espace, &chemin, |racine| fichiers::renommer(racine, &chemin, &nom))
 }
 
 #[tauri::command]
 pub fn deplacer(etat: State<'_, Etat>, espace: String, chemin: String, destination: String) -> Resultat<String> {
-    fichiers::deplacer(&etat.racine(&espace)?, &chemin, &destination)
+    deplacer_en_suivant(&etat, &espace, &chemin, |racine| fichiers::deplacer(racine, &chemin, &destination))
 }
 
 #[tauri::command]
@@ -433,4 +488,49 @@ pub fn ouvrir_capture(app: AppHandle) {
 #[tauri::command]
 pub fn fermer_capture(app: AppHandle) {
     crate::barre_menus::masquer_capture(&app);
+}
+
+// --- Liens internes, tags et modèles ---
+
+/// Lignes des autres notes de l'espace qui citent cette note par un lien `[[...]]`.
+#[tauri::command(async)]
+pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<Retrolien> {
+    etat.index
+        .read()
+        .map(|i| i.retroliens(&espace, &chemin).into_iter().filter(|r| r.chemin != chemin).collect())
+        .unwrap_or_default()
+}
+
+#[tauri::command(async)]
+pub fn lister_tags(etat: State<'_, Etat>, espace: Option<String>) -> Vec<TagCompte> {
+    etat.index.read().map(|i| i.tags(espace.as_deref())).unwrap_or_default()
+}
+
+#[tauri::command(async)]
+pub fn notes_du_tag(etat: State<'_, Etat>, tag: String, espace: Option<String>) -> Vec<NoteListee> {
+    etat.index.read().map(|i| i.notes_du_tag(&tag, espace.as_deref())).unwrap_or_default()
+}
+
+#[derive(serde::Serialize)]
+pub struct ModelesEspace {
+    modeles: Vec<Modele>,
+    /// Modèle par défaut de chaque dossier qui en a un (`""` : tout l'espace).
+    par_dossier: std::collections::BTreeMap<String, String>,
+}
+
+#[tauri::command(async)]
+pub fn lister_modeles(etat: State<'_, Etat>, espace: String) -> Resultat<ModelesEspace> {
+    let racine = etat.racine(&espace)?;
+    Ok(ModelesEspace { modeles: modeles::lister(&racine), par_dossier: modeles::associations(&racine) })
+}
+
+#[tauri::command(async)]
+pub fn associer_modele(etat: State<'_, Etat>, espace: String, dossier: String, modele: Option<String>) -> Resultat<()> {
+    modeles::associer(&etat.racine(&espace)?, &dossier, modele.as_deref())
+}
+
+/// Crée au besoin le fichier du modèle dans l'espace et renvoie son chemin, pour l'ouvrir.
+#[tauri::command(async)]
+pub fn preparer_modele(etat: State<'_, Etat>, espace: String, nom: String) -> Resultat<String> {
+    modeles::preparer(&etat.racine(&espace)?, &nom)
 }

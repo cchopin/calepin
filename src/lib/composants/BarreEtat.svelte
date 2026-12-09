@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { etat, ongletActif } from "../etat.svelte";
+  import { basculerRetroliens, etat, ongletActif } from "../etat.svelte";
 
   const onglet = $derived(ongletActif());
   const sauvegarde = $derived(
@@ -16,6 +16,14 @@
   <footer>
     <span>{pluriel(etat.stats.mots, "mot")}</span>
     <span>{pluriel(etat.stats.caracteres, "caractère")}</span>
+    <button
+      class="retroliens"
+      class:actif={etat.panneauRetroliens}
+      title="Notes qui citent celle-ci (Cmd+Maj+B)"
+      onclick={basculerRetroliens}
+    >
+      {pluriel(etat.retroliens.length, "rétrolien")}
+    </button>
     <span class="pousse"></span>
     <span class="sauvegarde {sauvegarde.classe}"><span class="voyant"></span>{sauvegarde.texte}</span>
   </footer>
@@ -37,6 +45,19 @@
   }
   .pousse {
     flex: 1;
+  }
+  .retroliens {
+    padding: 1px 7px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  .retroliens:hover,
+  .retroliens.actif {
+    background: var(--fond-survol);
+    color: var(--texte);
   }
   .sauvegarde {
     display: flex;

@@ -3,21 +3,26 @@
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
   import {
+    associerModele,
+    basculerRetroliens,
     changerEspace,
     commande,
     creerNoteNommee,
     deplacer,
     etat,
+    nouvelleNote,
     ongletActif,
     ouvrirA,
+    ouvrirModele,
     rafraichirArbre,
     signaler,
+    type ModePalette,
   } from "../etat.svelte";
-  import { classer } from "../palette";
+  import { classer, plier } from "../palette";
 
   interface Ligne {
     cle: string;
-    genre: "Commande" | "Note" | "Espace" | "Dossier" | "Créer";
+    genre: "Commande" | "Note" | "Espace" | "Dossier" | "Modèle" | "Créer";
     libelle: string;
     detail?: string;
     raccourci?: string;
@@ -25,13 +30,15 @@
     action: () => boolean | void;
   }
 
+  type Mode = ModePalette | { genre: "deplacer"; chemin: string };
+
   const LIMITE = 40;
 
   let requete = $state("");
   let choisie = $state(0);
-  /** Chemin de la note à déplacer : la palette liste alors les dossiers. */
-  let aDeplacer = $state<string | null>(null);
+  let mode = $state<Mode>(etat.modePalette);
   let notes = $state<api.NoteListee[]>([]);
+  let modeles = $state<api.ModelesEspace>({ modeles: [], par_dossier: {} });
   let champ: HTMLInputElement;
   let liste: HTMLDivElement;
 
@@ -41,10 +48,19 @@
   onMount(() => {
     champ.focus();
     api.listerNotes().then((n) => (notes = n), signaler);
+    if (etat.espaceActif) api.listerModeles(etat.espaceActif).then((m) => (modeles = m), signaler);
   });
 
   function dossiers(noeuds: api.Noeud[]): string[] {
     return noeuds.flatMap((n) => (n.dossier ? [n.chemin, ...dossiers(n.enfants)] : []));
+  }
+
+  /** Passe la palette dans un autre mode, champ vidé. */
+  function passer(nouveau: Mode): true {
+    mode = nouveau;
+    requete = "";
+    void tick().then(() => champ.focus());
+    return true;
   }
 
   async function choisirDeplacement() {
@@ -52,10 +68,7 @@
     if (!onglet) return;
     if (onglet.espace !== etat.espaceActif) await changerEspace(onglet.espace);
     else await rafraichirArbre();
-    aDeplacer = onglet.chemin;
-    requete = "";
-    await tick();
-    champ.focus();
+    passer({ genre: "deplacer", chemin: onglet.chemin });
   }
 
   function simple(libelle: string, identifiant: string, raccourci?: string): Ligne {
@@ -66,10 +79,17 @@
     const ouverte = etat.actif !== null;
     return [
       simple("Nouvelle note", "nouvelle-note", "Cmd N"),
+      {
+        cle: "c:depuis-modele",
+        genre: "Commande",
+        libelle: "Nouvelle note depuis un modèle...",
+        action: () => passer({ genre: "depuis-modele" }),
+      },
       simple("Journal du jour", "journal", "Cmd J"),
       simple("Note de réunion", "note-reunion", "Cmd Maj M"),
       simple("Rechercher dans les notes", "rechercher", "Cmd Maj F"),
       simple("Actions ouvertes", "actions-ouvertes", "Cmd Maj A"),
+      simple("Tags", "tags", "Cmd Maj T"),
       { cle: "c:capture", genre: "Commande", libelle: "Capture rapide", action: () => void api.ouvrirCapture() },
       ...(ouverte
         ? [
@@ -82,12 +102,26 @@
                 return true;
               },
             },
+            {
+              cle: "c:retroliens",
+              genre: "Commande" as const,
+              libelle: etat.panneauRetroliens ? "Masquer les rétroliens" : "Afficher les rétroliens",
+              raccourci: "Cmd Maj B",
+              action: basculerRetroliens,
+            },
             simple("Compte rendu par mail", "compte-rendu"),
             simple("Insérer un tableau", "inserer-tableau", "Cmd Option T"),
             simple("Fermer l'onglet", "fermer-onglet", "Cmd W"),
           ]
         : []),
       simple("Nouveau dossier", "nouveau-dossier", "Cmd Maj N"),
+      { cle: "c:modeles", genre: "Commande", libelle: "Modifier un modèle...", action: () => passer({ genre: "modeles" }) },
+      {
+        cle: "c:modele-espace",
+        genre: "Commande",
+        libelle: "Modèle par défaut de l'espace...",
+        action: () => passer({ genre: "modele-dossier", dossier: "" }),
+      },
       simple("Synchroniser maintenant", "synchroniser", "Cmd Maj S"),
       simple("Dépôt distant...", "depot-distant"),
       {
@@ -109,9 +143,12 @@
     ];
   });
 
+  const origine = (m: api.Modele) => (!m.fourni ? "de l'espace" : m.personnalise ? "fourni, modifié" : "fourni");
+
   const lignes = $derived.by((): Ligne[] => {
-    if (aDeplacer !== null) {
-      const source = aDeplacer;
+    const courant = mode;
+    if (courant.genre === "deplacer") {
+      const source = courant.chemin;
       const destinations = ["", ...dossiers(etat.arbre)].filter((d) => d !== dossierParent(source));
       return classer(
         destinations.map(
@@ -122,6 +159,67 @@
             action: () => void deplacer(source, d),
           }),
         ),
+        requete,
+        LIMITE,
+      );
+    }
+    if (courant.genre === "depuis-modele") {
+      return classer(
+        modeles.modeles.map(
+          (m): Ligne => ({
+            cle: `m:${m.nom}`,
+            genre: "Modèle",
+            libelle: m.nom,
+            detail: origine(m),
+            action: () => void nouvelleNote(etat.dossierCourant, m.nom),
+          }),
+        ),
+        requete,
+        LIMITE,
+      );
+    }
+    if (courant.genre === "modeles") {
+      const trouves = classer(
+        modeles.modeles.map(
+          (m): Ligne => ({
+            cle: `m:${m.nom}`,
+            genre: "Modèle",
+            libelle: m.nom,
+            detail: origine(m),
+            action: () => void ouvrirModele(m.nom),
+          }),
+        ),
+        requete,
+        LIMITE,
+      );
+      const nom = requete.trim();
+      if (nom !== "" && !modeles.modeles.some((m) => plier(m.nom) === plier(nom))) {
+        trouves.push({ cle: "creer", genre: "Créer", libelle: `Créer le modèle « ${nom} »`, action: () => void ouvrirModele(nom) });
+      }
+      return trouves;
+    }
+    if (courant.genre === "modele-dossier") {
+      const dossier = courant.dossier;
+      const actuel = modeles.par_dossier[dossier] ?? null;
+      return classer(
+        [
+          {
+            cle: "aucun",
+            genre: "Modèle" as const,
+            libelle: "Aucun modèle",
+            detail: actuel === null ? "choix actuel" : undefined,
+            action: () => void associerModele(dossier, null),
+          },
+          ...modeles.modeles.map(
+            (m): Ligne => ({
+              cle: `m:${m.nom}`,
+              genre: "Modèle",
+              libelle: m.nom,
+              detail: actuel !== null && plier(actuel) === plier(m.nom) ? "choix actuel" : origine(m),
+              action: () => void associerModele(dossier, m.nom),
+            }),
+          ),
+        ],
         requete,
         LIMITE,
       );
@@ -150,9 +248,26 @@
     return trouvees;
   });
 
+  const invite = $derived.by(() => {
+    switch (mode.genre) {
+      case "deplacer":
+        return `Déplacer « ${titre(nomDeBase(mode.chemin))} » vers...`;
+      case "depuis-modele":
+        return "Nouvelle note depuis le modèle...";
+      case "modeles":
+        return "Modèle à modifier, ou nom d'un nouveau modèle...";
+      case "modele-dossier":
+        return mode.dossier === ""
+          ? "Modèle des nouvelles notes de l'espace..."
+          : `Modèle des nouvelles notes de « ${mode.dossier} »...`;
+      default:
+        return "Ouvrir une note, lancer une commande, créer une note...";
+    }
+  });
+
   $effect(() => {
     void requete;
-    void aDeplacer;
+    void mode;
     choisie = 0;
   });
 
@@ -165,7 +280,8 @@
   async function touche(e: KeyboardEvent) {
     if (e.key === "Escape") {
       e.preventDefault();
-      if (aDeplacer !== null) aDeplacer = null;
+      // Un mode ouvert depuis la liste générale y revient ; ouvert directement, il se ferme.
+      if (mode.genre !== "tout" && etat.modePalette.genre === "tout") passer({ genre: "tout" });
       else fermer();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -191,9 +307,7 @@
       type="text"
       spellcheck="false"
       autocomplete="off"
-      placeholder={aDeplacer !== null
-        ? `Déplacer « ${titre(nomDeBase(aDeplacer))} » vers...`
-        : "Ouvrir une note, lancer une commande, créer une note..."}
+      placeholder={invite}
     />
     <div class="liste" bind:this={liste} role="listbox">
       {#each lignes as ligne, i (ligne.cle)}

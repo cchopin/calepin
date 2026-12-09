@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 7 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide). Voir `CHANGELOG.md`.
+État actuel : jalon 8 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide, liens internes, rétroliens, tags, modèles). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -164,6 +164,31 @@ Une icône de carnet est présente dans la barre de menus de macOS tant que Carn
 - L'espace choisi est mémorisé pour la fois suivante.
 - Un clic droit sur l'icône propose aussi la note de réunion, l'ouverture de Carnet et la fermeture.
 
+### Liens internes et rétroliens
+
+- `[[Titre de la note]]` crée un lien vers une note du même espace. `[[Titre|texte affiché]]` change le texte, `[[Dossier/Titre]]` précise le dossier quand deux notes portent le même titre. La casse et les accents ne comptent pas.
+- Taper `[[` propose les notes de l'espace ; Entrée complète le lien.
+- Un clic suit le lien (Cmd+clic sur la ligne en cours d'édition). Si la note n'existe pas, le lien est en pointillés et le clic la crée à côté de la note courante.
+- **Rétroliens** : le bas de la fenêtre indique combien de notes citent la note ouverte. Un clic sur ce compteur (ou Cmd+Maj+B) ouvre la liste, avec la ligne de chaque citation.
+- Renommer ou déplacer une note met à jour les liens qui la désignent. Ce n'est pas le cas quand on renomme un dossier : seuls les liens écrits avec ce dossier (`[[Dossier/Titre]]`) sont alors à reprendre.
+
+Ces liens restent du texte ordinaire ailleurs : GitHub les affiche tels quels, entre crochets.
+
+### Tags
+
+Un tag s'écrit `#projet` dans le texte (ou `#projet/alpha` pour un sous-tag), ou dans l'en-tête de la note : `tags: [projet, prod]`. Taper `#` suivi d'une lettre propose les tags déjà employés.
+
+La vue « Tags » (barre latérale, ou Cmd+Maj+T) liste les tags de tous les espaces ou d'un seul, avec le nombre de notes ; un tag choisi montre ses notes, sous-tags compris. Un clic sur un tag dans une note ouvre cette vue.
+
+### Modèles
+
+Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaque espace. Quatre sont fournis : note simple, réunion, incident, journal.
+
+- **Créer depuis un modèle** : « Nouvelle note depuis un modèle... » dans le menu Fichier ou dans la palette.
+- **Modèle par défaut d'un dossier** : clic droit sur le dossier, « Modèle par défaut... ». Toute note créée dans ce dossier ou ses sous-dossiers le reçoit (par exemple le modèle d'incident pour `Incidents/`). La palette propose aussi « Modèle par défaut de l'espace... ». Ces choix sont notés dans `.carnet/reglages.json`, donc synchronisés avec l'espace.
+- **Modifier ou créer un modèle** : « Modifier un modèle... » dans la palette. Un modèle fourni est d'abord copié dans l'espace ; taper un nouveau nom crée un modèle.
+- **Variables** : `{{titre}}`, `{{date}}`, `{{heure}}`, et pour les notes de réunion `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.
+
 ### Raccourcis
 
 | Raccourci | Action |
@@ -178,6 +203,8 @@ Une icône de carnet est présente dans la barre de menus de macOS tant que Carn
 | Cmd+Maj+S | Synchroniser l'espace maintenant |
 | Cmd+Maj+M | Note de réunion (raccourci global, réglable) |
 | Cmd+Maj+A | Actions ouvertes |
+| Cmd+Maj+T | Tags |
+| Cmd+Maj+B | Rétroliens de la note ouverte |
 | Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | F2 | Renommer l'élément sélectionné dans l'arborescence |
