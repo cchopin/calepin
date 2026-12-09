@@ -108,6 +108,7 @@ Limites connues : pas de récupération périodique en cours de session (seuleme
 
 Avant chaque commit, les fichiers ajoutés ou modifiés sont examinés : tokens GitHub, clés AWS et Azure, clés privées, chaînes de connexion SQL Server avec mot de passe, mots de passe et clés d'API écrits en clair. Si un secret est trouvé, rien n'est enregistré dans l'historique ni envoyé, et un dialogue indique la note et la ligne.
 
+- Pendant la frappe, une ligne qui contient un secret est surlignée en rouge dans l'éditeur, avec la règle en infobulle : inutile d'attendre la synchronisation pour le voir.
 - « Ouvrir la note » place le curseur sur la ligne concernée.
 - « Ignorer ce secret » l'accepte durablement. Seule une empreinte est consignée, dans `.carnet/secrets-ignores.json`, jamais la valeur.
 
@@ -167,6 +168,7 @@ Sur une note de réunion, le bouton « Compte rendu par mail » (ou menu Fichier
 Cmd+K ouvre la palette : tapez quelques lettres, flèches pour choisir, Entrée pour valider, Échap pour fermer.
 
 - **Ouvrir une note** de n'importe quel espace, par son titre, son dossier ou son espace. Les accents et les majuscules ne comptent pas.
+- **Notes récentes** : sans rien taper, les dernières notes ouvertes sont en tête de liste. Cmd+Option+Gauche et Droite reviennent à la note précédente ou repartent vers la suivante.
 - **Créer** : la dernière ligne propose de créer une note portant le texte tapé, dans le dossier courant.
 - **Déplacer** : « Déplacer la note vers... » liste les dossiers de l'espace de la note ouverte.
 - **Changer d'espace** et lancer les commandes des menus (journal, note de réunion, synchronisation, recherche, capture rapide...).
@@ -220,7 +222,7 @@ Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaqu
 
 ### Historique d'une note
 
-Fichier > « Historique de la note... » (Cmd+Maj+H, ou la palette) liste les versions enregistrées de la note ouverte, de la plus récente à la plus ancienne. Une version est créée à chaque synchronisation de l'espace (toutes les 5 minutes d'inactivité, à la fermeture, ou à la demande).
+Fichier > « Historique de la note... » (Cmd+Maj+H, ou la palette) liste les versions enregistrées de la note ouverte, de la plus récente à la plus ancienne. Une version locale est enregistrée après une minute sans modification, sans rien envoyer, et à chaque synchronisation de l'espace.
 
 - Un clic sur une version, ou les flèches haut et bas, la compare à la note actuelle : les deux textes sont côte à côte, les lignes qui diffèrent sont surlignées.
 - « Restaurer cette version » remplace le texte de la note. Le texte actuel est d'abord enregistré dans l'historique : il reste récupérable de la même façon.
@@ -254,6 +256,7 @@ Fichier > « Exporter en HTML... » et « Exporter en PDF... » (aussi dans la p
 | Cmd+Maj+T | Tags |
 | Cmd+Maj+B | Rétroliens de la note ouverte |
 | Cmd+Maj+H | Historique de la note ouverte |
+| Cmd+Option+Gauche / Droite | Note précédente / suivante du parcours |
 | Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | F2 | Renommer l'élément sélectionné dans l'arborescence |

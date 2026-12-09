@@ -16,6 +16,7 @@
   import { imageCollee, imagesDeposees, nomImage, preparerImage } from "../editeur/images";
   import { langageDuBloc } from "../editeur/langages";
   import { suivreTheme } from "../editeur/mermaid";
+  import { secrets } from "../editeur/secrets";
   import { cheminImage, classerLien, encoderCible } from "../editeur/liens";
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
   import { theme } from "../editeur/theme";
@@ -139,6 +140,10 @@
           .map((chemin) => ({ cible: notes.ecrire(chemin), titre: titreDe(chemin), dossier: dossierParent(chemin) }));
       },
       tags: () => etat.tags,
+    }),
+    secrets(async (etatEditeur, texte) => {
+      const onglet = ongletDe(etatEditeur);
+      return onglet ? await api.analyserSecrets(onglet.espace, onglet.chemin, texte) : [];
     }),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     EditorView.domEventHandlers({

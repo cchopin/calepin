@@ -22,7 +22,7 @@
 
   interface Ligne {
     cle: string;
-    genre: "Commande" | "Note" | "Espace" | "Dossier" | "Modèle" | "Créer";
+    genre: "Commande" | "Note" | "Récente" | "Espace" | "Dossier" | "Modèle" | "Créer";
     libelle: string;
     detail?: string;
     raccourci?: string;
@@ -33,6 +33,8 @@
   type Mode = ModePalette | { genre: "deplacer"; chemin: string };
 
   const LIMITE = 40;
+  /** Notes récentes proposées en tête quand rien n'est tapé. */
+  const RECENTES = 7;
 
   let requete = $state("");
   let choisie = $state(0);
@@ -110,6 +112,8 @@
               action: basculerRetroliens,
             },
             simple("Compte rendu par mail", "compte-rendu"),
+            simple("Note précédente", "note-precedente", "Cmd Option Gauche"),
+            simple("Note suivante", "note-suivante", "Cmd Option Droite"),
             simple("Historique de la note", "historique", "Cmd Maj H"),
             simple("Exporter la note en HTML", "exporter-html"),
             simple("Exporter la note en PDF", "exporter-pdf"),
@@ -237,9 +241,25 @@
         action: () => void ouvrirA(n.espace, n.chemin),
       }),
     );
-    // Sans rien de tapé : les commandes d'abord. Dès qu'on tape : la meilleure correspondance.
-    const trouvees = classer([...commandes, ...desNotes], requete, LIMITE);
     const nom = requete.trim();
+    // Sans rien de tapé : les notes récentes (sauf celle affichée), puis les commandes.
+    // Dès qu'on tape : la meilleure correspondance.
+    let recentes: Ligne[] = [];
+    if (nom === "") {
+      const actif = ongletActif();
+      const parCle = new Map(desNotes.map((ligne) => [ligne.cle, ligne]));
+      recentes = etat.recents
+        .filter((r) => !(actif && r.espace === actif.espace && r.chemin === actif.chemin))
+        .map((r) => parCle.get(`n:${r.espace}:${r.chemin}`))
+        .filter((ligne): ligne is Ligne => ligne !== undefined)
+        .slice(0, RECENTES)
+        .map((ligne) => ({ ...ligne, genre: "Récente" }));
+    }
+    const vues = new Set(recentes.map((ligne) => ligne.cle));
+    const trouvees = [
+      ...recentes,
+      ...classer([...commandes, ...desNotes.filter((ligne) => !vues.has(ligne.cle))], requete, LIMITE - recentes.length),
+    ];
     if (nom !== "" && etat.espaceActif) {
       trouvees.push({
         cle: "creer",

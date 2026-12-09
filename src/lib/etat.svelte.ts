@@ -6,6 +6,7 @@ import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemin
 import { Annuaire } from "./editeur/liens-internes";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
 import type { EntreeMenu } from "./editeur/tableau";
+import { ajouterRecent, lireLieux, Parcours, type Lieu } from "./navigation";
 
 export interface Onglet {
   id: number;
@@ -31,6 +32,7 @@ export type ModePalette =
 
 const DELAI_SAUVEGARDE = 800;
 const CLE_RETROLIENS = "panneau-retroliens";
+const CLE_RECENTS = "notes-recentes";
 
 export const etat = $state({
   pret: false,
@@ -66,6 +68,8 @@ export const etat = $state({
   dialogueReunion: null as api.Evenement[] | null,
   dialogueCompteRendu: false,
   dialogueHistorique: false,
+  /** Dernières notes ouvertes, la plus récente d'abord. */
+  recents: lireLieux(localStorage.getItem(CLE_RECENTS)) as Lieu[],
   /** Message de confirmation passager, par exemple après un export. */
   information: null as string | null,
   palette: false,
@@ -369,6 +373,29 @@ export async function ouvrirA(espace: string, chemin: string, ligne?: number) {
   if (ligne === undefined) return;
   await tick();
   pont.allerALigne(ligne);
+}
+
+// --- Parcours des notes visitées ---
+
+const parcours = new Parcours();
+
+// Chaque note affichée entre dans le parcours et dans les notes récentes.
+$effect.root(() => {
+  $effect(() => {
+    const onglet = ongletActif();
+    if (!onglet) return;
+    const lieu = { espace: onglet.espace, chemin: onglet.chemin };
+    parcours.visiter(lieu);
+    const recents = ajouterRecent($state.snapshot(etat.recents), lieu);
+    etat.recents = recents;
+    localStorage.setItem(CLE_RECENTS, JSON.stringify(recents));
+  });
+});
+
+/** Revient à la note précédente du parcours (`pas` = -1) ou repart en avant (+1). */
+export async function parcourir(pas: -1 | 1) {
+  const lieu = parcours.aller(pas, (l) => annuaire(l.espace).chemins.includes(l.chemin));
+  if (lieu) await ouvrirA(lieu.espace, lieu.chemin);
 }
 
 /** Note du jour de l'espace affiché, créée au besoin ; le curseur va à la fin. */
@@ -679,6 +706,12 @@ function surMenu(identifiant: string) {
       break;
     case "compte-rendu":
       if (etat.actif !== null) etat.dialogueCompteRendu = true;
+      break;
+    case "note-precedente":
+      void parcourir(-1);
+      break;
+    case "note-suivante":
+      void parcourir(1);
       break;
     case "historique":
       if (etat.actif !== null) etat.dialogueHistorique = true;

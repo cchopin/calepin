@@ -81,6 +81,7 @@ pub fn run() {
             commandes::abandonner_synchro,
             commandes::ignorer_secret,
             commandes::definir_distant,
+            commandes::analyser_secrets,
             commandes::historique_note,
             commandes::enregistrer_version,
             commandes::lire_image,

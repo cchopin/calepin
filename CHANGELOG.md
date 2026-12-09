@@ -2,6 +2,13 @@
 
 ## Non publié
 
+### Confort d'usage, lot A
+
+- Versions locales : l'état de l'espace entre dans l'historique après une minute sans modification, sans envoi. L'historique d'une note a des étapes rapprochées.
+- Parcours des notes : note précédente et suivante (Cmd+Option+Gauche et Droite), comme dans un navigateur.
+- Palette : sans rien taper, les notes récemment ouvertes sont proposées en tête.
+- Secrets signalés pendant la frappe : la ligne est surlignée dans l'éditeur avant toute synchronisation.
+
 ### Jalon 10 : historique d'une note et exports
 
 - Historique d'une note (Cmd+Maj+H) : liste des versions, comparaison côte à côte avec la note actuelle, restauration sans perte du texte remplacé. Les renommages sont suivis, les espaces chiffrés sont pris en charge.

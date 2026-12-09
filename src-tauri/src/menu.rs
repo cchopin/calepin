@@ -96,6 +96,17 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         )
         .item(&MenuItemBuilder::with_id("tags", "Tags").accelerator("CmdOrCtrl+Shift+T").build(app)?)
         .item(&MenuItemBuilder::with_id("retroliens", "Rétroliens").accelerator("CmdOrCtrl+Shift+B").build(app)?)
+        .separator()
+        .item(
+            &MenuItemBuilder::with_id("note-precedente", "Note précédente")
+                .accelerator("CmdOrCtrl+Alt+Left")
+                .build(app)?,
+        )
+        .item(
+            &MenuItemBuilder::with_id("note-suivante", "Note suivante")
+                .accelerator("CmdOrCtrl+Alt+Right")
+                .build(app)?,
+        )
         .build()?;
 
     let fenetre = SubmenuBuilder::new(app, "Fenêtre")

@@ -414,6 +414,18 @@ pub fn ignorer_secret(etat: State<'_, Etat>, espace: String, empreinte: String) 
     etat.dans_depot(&espace, |racine| secrets::ignorer(racine, &empreinte))
 }
 
+/// Secrets présents dans un texte en cours de frappe, pour les signaler avant la synchronisation.
+#[tauri::command(async)]
+pub fn analyser_secrets(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    texte: String,
+) -> Resultat<Vec<secrets::Trouvaille>> {
+    let racine = etat.racine(&espace)?;
+    Ok(secrets::analyser(&chemin, &texte, &secrets::charger_ignores(&racine)))
+}
+
 // --- Historique d'une note ---
 
 #[tauri::command(async)]

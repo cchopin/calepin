@@ -20,9 +20,12 @@ export const synchro = $state({
 
 const DELAI_FERMETURE = 20_000;
 const DELAI_RAFRAICHISSEMENT = 1500;
+/** Pause après laquelle l'état de l'espace entre dans son historique local, sans envoi. */
+const DELAI_VERSION = 60_000;
 
 const minuteries = new Map<string, ReturnType<typeof setTimeout>>();
 const rafraichissements = new Map<string, ReturnType<typeof setTimeout>>();
+const versions = new Map<string, ReturnType<typeof setTimeout>>();
 
 const texteErreur = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
 
@@ -70,6 +73,30 @@ function planifier(espace: string) {
   clearTimeout(minuteries.get(espace));
   const delai = Math.max(1, etat.inactiviteMinutes) * 60_000;
   minuteries.set(espace, setTimeout(() => void synchroniser(espace), delai));
+}
+
+/**
+ * Enregistre une version locale après une pause : l'historique d'une note garde ainsi des
+ * étapes rapprochées, même entre deux synchronisations. Rien n'est envoyé.
+ */
+function versionBientot(espace: string) {
+  clearTimeout(versions.get(espace));
+  versions.set(
+    espace,
+    setTimeout(async () => {
+      versions.delete(espace);
+      const s = suivi(espace);
+      if (s.enCours) return;
+      try {
+        await enregistrerTout();
+        await api.enregistrerVersion(espace);
+        const lu = await api.etatSynchro(espace);
+        if (!s.enCours) s.etat = lu;
+      } catch {
+        // La prochaine synchronisation enregistrera ces modifications.
+      }
+    }, DELAI_VERSION),
+  );
 }
 
 /** Relit l'état du dépôt peu après une modification, pour tenir l'indicateur à jour. */
@@ -142,6 +169,7 @@ export async function demarrer() {
   crochets.modification = (espace) => {
     planifier(espace);
     rafraichirBientot(espace);
+    versionBientot(espace);
   };
   crochets.menu = (identifiant) => {
     const actif = etat.espaceActif;

@@ -216,6 +216,10 @@ export const exporterPdf = (nom: string) => invoke<string | null>("exporter_pdf"
 /** Octets d'une image de l'espace. */
 export const lireImage = (espace: string, chemin: string) => invoke<ArrayBuffer>("lire_image", { espace, chemin });
 
+/** Secrets reconnus dans un texte en cours de frappe ; les secrets ignorés sont écartés. */
+export const analyserSecrets = (espace: string, chemin: string, texte: string) =>
+  invoke<Trouvaille[]>("analyser_secrets", { espace, chemin, texte });
+
 /** Une version enregistrée d'une note. */
 export interface Version {
   commit: string;
