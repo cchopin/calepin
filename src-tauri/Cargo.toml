@@ -37,3 +37,10 @@ objc2-event-kit = { version = "0.3", features = ["EKEventStore", "EKEvent", "EKC
 
 [dev-dependencies]
 tempfile = "3"
+
+# Sans cela, cargo passe les bibliothèques de macros par « strip », et macOS refuse ensuite de les charger.
+[profile.release]
+strip = "none"
+
+[profile.release.build-override]
+strip = "none"
