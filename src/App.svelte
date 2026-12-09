@@ -6,6 +6,7 @@
   import DialogueConflits from "./lib/composants/DialogueConflits.svelte";
   import DialogueChiffrement from "./lib/composants/DialogueChiffrement.svelte";
   import DialogueDistant from "./lib/composants/DialogueDistant.svelte";
+  import DialogueHistorique from "./lib/composants/DialogueHistorique.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
   import DialogueReunion from "./lib/composants/DialogueReunion.svelte";
   import DialogueSecrets from "./lib/composants/DialogueSecrets.svelte";
@@ -69,6 +70,8 @@
 {#if etat.dialogueTableau}<DialogueTableau />{/if}
 {#if etat.dialogueReunion}<DialogueReunion />{/if}
 {#if etat.dialogueCompteRendu}<DialogueCompteRendu />{/if}
+{#if etat.dialogueHistorique}<DialogueHistorique />{/if}
+{#if etat.information}<div class="information" role="status">{etat.information}</div>{/if}
 {#if etat.palette}<Palette />{/if}
 {#if etat.recherche}<Recherche />{/if}
 {#if synchro.dialogueDistant}<DialogueDistant />{/if}
@@ -93,6 +96,23 @@
 {/if}
 
 <style>
+  .information {
+    position: fixed;
+    left: 50%;
+    bottom: 34px;
+    transform: translateX(-50%);
+    z-index: 20;
+    max-width: 70vw;
+    padding: 7px 14px;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    background: var(--fond-flottant);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .application {
     display: flex;
     height: 100vh;

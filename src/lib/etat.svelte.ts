@@ -65,6 +65,9 @@ export const etat = $state({
   /** Réunions parmi lesquelles choisir pour la note de réunion. */
   dialogueReunion: null as api.Evenement[] | null,
   dialogueCompteRendu: false,
+  dialogueHistorique: false,
+  /** Message de confirmation passager, par exemple après un export. */
+  information: null as string | null,
   palette: false,
   recherche: false,
   /** Espace des notes de réunion, s'il est fixé dans la configuration. */
@@ -132,6 +135,15 @@ export const glisser = { chemin: null as string | null };
 let compteur = 0;
 const minuteries = new Map<number, ReturnType<typeof setTimeout>>();
 const ecritures = new Map<number, Promise<void>>();
+
+let finInformation: ReturnType<typeof setTimeout> | undefined;
+
+/** Affiche un court message de confirmation, qui s'efface de lui-même. */
+export function informer(message: string) {
+  etat.information = message;
+  clearTimeout(finInformation);
+  finInformation = setTimeout(() => (etat.information = null), 5000);
+}
 
 export function signaler(e: unknown) {
   etat.erreur = typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
@@ -667,6 +679,13 @@ function surMenu(identifiant: string) {
       break;
     case "compte-rendu":
       if (etat.actif !== null) etat.dialogueCompteRendu = true;
+      break;
+    case "historique":
+      if (etat.actif !== null) etat.dialogueHistorique = true;
+      break;
+    case "exporter-html":
+    case "exporter-pdf":
+      void import("./exports").then((m) => m.exporterNote(identifiant === "exporter-pdf" ? "pdf" : "html"));
       break;
     default:
       crochets.menu(identifiant);

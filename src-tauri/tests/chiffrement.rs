@@ -238,6 +238,24 @@ fn un_commit_fait_sans_filtre_est_rechiffre_avant_l_envoi() {
 }
 
 #[test]
+fn l_historique_d_une_note_chiffree_se_lit_en_clair() {
+    let (banc, _) = banc_chiffre();
+    fs::write(banc.a.join("note.md"), "deuxième version\n").unwrap();
+    git::synchroniser(&banc.a, "notes: v2").unwrap();
+    let versions = git::historique(&banc.a, "note.md").unwrap();
+    let messages: Vec<&str> = versions.iter().map(|v| v.message.as_str()).collect();
+    // L'historique d'avant le chiffrement, gardé sur ce poste, reste consultable.
+    assert_eq!(messages, ["notes: v2", "chore: activation du chiffrement", "notes: avant"]);
+    assert_eq!(git::contenu_version(&banc.a, &versions[0].commit, "note.md").unwrap(), "deuxième version\n");
+    for ancienne in &versions[1..] {
+        assert_eq!(
+            git::contenu_version(&banc.a, &ancienne.commit, "note.md").unwrap(),
+            "# Mot de passe du coffre\n\nligne 2\n"
+        );
+    }
+}
+
+#[test]
 fn git_dans_un_terminal_chiffre_aussi() {
     let (banc, _) = banc_chiffre();
     // Le filtre est inscrit dans la configuration du dépôt : un `git add` ordinaire chiffre.

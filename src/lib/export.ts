@@ -1,0 +1,141 @@
+// Export d'une note en page HTML autonome : styles, images et diagrammes sont inclus dans le
+// fichier, qui s'ouvre sans Carnet et sans réseau. Le même rendu sert à l'export PDF.
+
+import { Marked, type Tokens } from "marked";
+
+export interface Ressources {
+  /** Image locale sous forme d'adresse `data:`, ou `null` pour la laisser telle quelle. */
+  image(src: string): Promise<string | null>;
+  /** Diagramme Mermaid rendu en SVG, ou un message d'erreur. */
+  diagramme(code: string): Promise<{ svg: string } | { erreur: string }>;
+}
+
+const echapper = (texte: string) =>
+  texte.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Retire l'en-tête YAML d'une note. */
+export function sansEntete(markdown: string): string {
+  const trouve = /^---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(markdown);
+  return trouve ? markdown.slice(trouve[0].length) : markdown;
+}
+
+/** Titre du document : le premier titre de niveau 1, sinon le nom de la note. */
+export function titreDocument(markdown: string, nom: string): string {
+  const trouve = /^#[ \t]+(.+?)[ \t#]*$/m.exec(sansEntete(markdown).replace(/^(```|~~~)[\s\S]*?^\1[ \t]*$/gm, ""));
+  return trouve ? trouve[1].replace(/[*_`]/g, "").trim() : nom;
+}
+
+interface Diagramme extends Tokens.Code {
+  rendu?: { svg: string } | { erreur: string };
+}
+
+/** Corps HTML d'une note. Le HTML écrit dans la note est affiché comme du texte, jamais interprété. */
+export async function corpsHtml(markdown: string, ressources: Ressources): Promise<string> {
+  const moteur = new Marked({ gfm: true, async: true });
+  moteur.use({
+    async walkTokens(jeton) {
+      if (jeton.type === "image") {
+        const image = jeton as Tokens.Image;
+        image.href = (await ressources.image(image.href).catch(() => null)) ?? image.href;
+      } else if (jeton.type === "code" && (jeton as Tokens.Code).lang?.trim().toLowerCase() === "mermaid") {
+        const bloc = jeton as Diagramme;
+        bloc.rendu = await ressources.diagramme(bloc.text).catch((e) => ({ erreur: String(e) }));
+      }
+    },
+    extensions: [
+      {
+        name: "lienInterne",
+        level: "inline",
+        start: (source: string) => source.indexOf("[["),
+        tokenizer(source: string) {
+          const trouve = /^\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]*))?\]\]/.exec(source);
+          if (!trouve) return undefined;
+          const libelle = (trouve[2] ?? "").trim() || trouve[1].split("#")[0].trim();
+          return { type: "lienInterne", raw: trouve[0], libelle };
+        },
+        renderer: (jeton) => `<span class="lien-interne">${echapper((jeton as unknown as { libelle: string }).libelle)}</span>`,
+      },
+    ],
+    renderer: {
+      html: (jeton: Tokens.HTML | Tokens.Tag) => echapper(jeton.text),
+      code(jeton: Tokens.Code) {
+        const rendu = (jeton as Diagramme).rendu;
+        if (!rendu) return false;
+        if ("svg" in rendu) return `<figure class="diagramme">${rendu.svg}</figure>\n`;
+        return `<pre class="diagramme-erreur"><code>${echapper(`Diagramme illisible : ${rendu.erreur}\n\n${jeton.text}`)}</code></pre>\n`;
+      },
+    },
+  });
+  return await moteur.parse(sansEntete(markdown));
+}
+
+/** Styles du document exporté. Tout est sous `.carnet-export`, pour servir aussi à l'impression. */
+export const STYLES = `
+.carnet-export { color-scheme: light; -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #1f2328; background: #fff; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; overflow-wrap: break-word; }
+.carnet-export h1, .carnet-export h2, .carnet-export h3, .carnet-export h4 { line-height: 1.25; margin: 1.6em 0 0.5em; break-after: avoid; }
+.carnet-export h1 { font-size: 1.9em; margin-top: 0; }
+.carnet-export h2 { font-size: 1.4em; padding-bottom: 0.25em; border-bottom: 1px solid #d8dee4; }
+.carnet-export h3 { font-size: 1.15em; }
+.carnet-export p, .carnet-export ul, .carnet-export ol, .carnet-export blockquote, .carnet-export table, .carnet-export pre, .carnet-export figure { margin: 0 0 1em; }
+.carnet-export a { color: #0b5cad; }
+.carnet-export ul, .carnet-export ol { padding-left: 1.6em; }
+.carnet-export li > ul, .carnet-export li > ol { margin-bottom: 0; }
+.carnet-export li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.4em; }
+.carnet-export li > input[type="checkbox"] { margin: 0 0.45em 0 0; }
+.carnet-export blockquote { padding: 0 1em; color: #59636e; border-left: 3px solid #d0d7de; }
+.carnet-export code { font: 0.88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: #f1f3f5; padding: 0.15em 0.35em; border-radius: 4px; }
+.carnet-export pre { padding: 12px 14px; background: #f6f8fa; border: 1px solid #e3e6ea; border-radius: 6px; white-space: pre-wrap; break-inside: avoid; }
+.carnet-export pre code { background: none; padding: 0; font-size: 0.85em; }
+.carnet-export table { border-collapse: collapse; break-inside: avoid; }
+.carnet-export th, .carnet-export td { padding: 6px 12px; border: 1px solid #d0d7de; text-align: left; vertical-align: top; }
+.carnet-export th { background: #f6f8fa; font-weight: 600; }
+.carnet-export img, .carnet-export svg { max-width: 100%; height: auto; }
+.carnet-export figure.diagramme { text-align: center; break-inside: avoid; }
+.carnet-export hr { border: 0; border-top: 1px solid #d8dee4; margin: 2em 0; }
+.carnet-export .lien-interne { color: #0b5cad; }
+.carnet-export .diagramme-erreur { color: #9a2c1f; }
+`;
+
+/** Page HTML complète et autonome. */
+export function pageHtml(titre: string, corps: string): string {
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Carnet">
+<title>${echapper(titre)}</title>
+<style>
+html { background: #fff; }
+body { margin: 0 auto; padding: 40px 28px 64px; max-width: 820px; }
+@media print { body { padding: 0; max-width: none; } }
+${STYLES}</style>
+</head>
+<body class="carnet-export">
+${corps}</body>
+</html>
+`;
+}
+
+/** Type MIME d'une image d'après son extension, ou `null` si ce n'en est pas une. */
+export function typeImage(chemin: string): string | null {
+  const extension = /\.([a-z0-9]+)$/i.exec(chemin)?.[1].toLowerCase() ?? "";
+  const types: Record<string, string> = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    svg: "image/svg+xml",
+    avif: "image/avif",
+    bmp: "image/bmp",
+    heic: "image/heic",
+  };
+  return types[extension] ?? null;
+}
+
+export function enBase64(octets: Uint8Array): string {
+  let binaire = "";
+  for (let i = 0; i < octets.length; i += 0x8000) binaire += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(binaire);
+}

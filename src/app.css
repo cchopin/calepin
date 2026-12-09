@@ -146,3 +146,23 @@ kbd {
   font-size: 11.5px;
   text-align: center;
 }
+
+/* Export PDF : seule la note préparée dans #impression est imprimée. */
+#impression {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body > *:not(#impression) {
+    display: none !important;
+  }
+  #impression {
+    display: block;
+  }
+}

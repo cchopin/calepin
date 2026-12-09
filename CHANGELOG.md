@@ -2,6 +2,13 @@
 
 ## Non publié
 
+### Jalon 10 : historique d'une note et exports
+
+- Historique d'une note (Cmd+Maj+H) : liste des versions, comparaison côte à côte avec la note actuelle, restauration sans perte du texte remplacé. Les renommages sont suivis, les espaces chiffrés sont pris en charge.
+- Export d'une note en page HTML autonome : styles, images et diagrammes Mermaid inclus dans le fichier.
+- Export d'une note en PDF, mis en pages par le système d'impression de macOS.
+- Message de confirmation discret après un export ou une restauration.
+
 ### Jalon 9 : chiffrement par espace
 
 - Chiffrement optionnel d'un espace avec age : les notes restent en clair sur le Mac, leur contenu est chiffré dans le dépôt Git et sur GitHub.

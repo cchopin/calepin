@@ -814,6 +814,74 @@ fn mettre_en_clair(racine: &Path, secret: &str) -> Resultat<()> {
     Ok(())
 }
 
+// --- Historique d'une note ---
+
+/// Une version enregistrée d'une note.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Version {
+    pub commit: String,
+    /// Date du commit, au format ISO 8601.
+    pub date: String,
+    pub auteur: String,
+    pub message: String,
+    /// Chemin de la note dans cette version : il diffère si elle a été renommée ou déplacée depuis.
+    pub chemin: String,
+}
+
+const VERSIONS_MAX: &str = "500";
+/// Historique en clair d'avant l'activation du chiffrement, gardé sur ce Mac seulement.
+const REF_AVANT_CHIFFREMENT: &str = "refs/carnet/avant-chiffrement";
+
+/// Versions d'une note, de la plus récente à la plus ancienne, renommages suivis.
+pub fn historique(racine: &Path, chemin: &str) -> Resultat<Vec<Version>> {
+    fichiers::resoudre(racine, chemin)?;
+    if !est_depot(racine) || !a_des_commits(racine)? {
+        return Ok(Vec::new());
+    }
+    let mut args =
+        vec!["log", "--follow", "--name-only", "--format=%x1e%H%x1f%aI%x1f%an%x1f%s", "-n", VERSIONS_MAX, "HEAD"];
+    if git(racine, &["rev-parse", "--verify", "-q", REF_AVANT_CHIFFREMENT])?.ok {
+        args.push(REF_AVANT_CHIFFREMENT);
+    }
+    args.extend(["--", chemin]);
+    let sortie = git(racine, &args)?;
+    if !sortie.ok {
+        return Err(Erreur::message(expliquer(&sortie.stderr)));
+    }
+    let texte = String::from_utf8_lossy(&sortie.stdout);
+    Ok(texte
+        .split('\u{1e}')
+        .filter_map(|bloc| {
+            let mut lignes = bloc.lines();
+            let mut champs = lignes.next()?.split('\u{1f}');
+            let (commit, date, auteur) = (champs.next()?, champs.next()?, champs.next()?);
+            let message = champs.next().unwrap_or_default();
+            // Un nom que Git a dû mettre entre guillemets est laissé de côté : le chemin actuel sert alors.
+            let ancien = lignes.filter(|l| !l.is_empty()).last().filter(|l| !l.starts_with('"')).unwrap_or(chemin);
+            Some(Version {
+                commit: commit.to_string(),
+                date: date.to_string(),
+                auteur: auteur.to_string(),
+                message: message.to_string(),
+                chemin: ancien.to_string(),
+            })
+        })
+        .collect())
+}
+
+/// Texte d'une note dans une version donnée, déchiffré si l'espace est chiffré.
+pub fn contenu_version(racine: &Path, commit: &str, chemin: &str) -> Resultat<String> {
+    fichiers::resoudre(racine, chemin)?;
+    if !(7..=64).contains(&commit.len()) || !commit.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(Erreur::message("version inconnue"));
+    }
+    let sortie = git(racine, &["cat-file", "--filters", &format!("{commit}:{chemin}")])?;
+    if !sortie.ok {
+        return Err(Erreur::message("cette version de la note est introuvable"));
+    }
+    String::from_utf8(sortie.stdout).map_err(|_| Erreur::message("cette version n'est pas du texte lisible"))
+}
+
 // --- Conflits ---
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -1013,6 +1081,45 @@ mod tests {
 
     fn journal(dossier: &Path) -> Vec<String> {
         git_ok(dossier, &["log", "--format=%s"]).unwrap().lines().map(String::from).collect()
+    }
+
+    #[test]
+    fn l_historique_liste_les_versions_et_suit_un_renommage() {
+        let d = tempfile::tempdir().unwrap();
+        let racine = d.path();
+        assert_eq!(historique(racine, "note.md").unwrap(), []);
+        fs::write(racine.join("note.md"), "un\n").unwrap();
+        fs::write(racine.join("autre.md"), "à part\n").unwrap();
+        synchroniser(racine, "notes: v1").unwrap();
+        fs::write(racine.join("note.md"), "un\ndeux\n").unwrap();
+        synchroniser(racine, "notes: v2").unwrap();
+        fs::create_dir(racine.join("Projets")).unwrap();
+        fs::rename(racine.join("note.md"), racine.join("Projets/plan.md")).unwrap();
+        synchroniser(racine, "notes: déplacement").unwrap();
+        fs::write(racine.join("Projets/plan.md"), "un\ndeux\ntrois\n").unwrap();
+        synchroniser(racine, "notes: v3").unwrap();
+
+        let versions = historique(racine, "Projets/plan.md").unwrap();
+        let resume: Vec<(&str, &str)> = versions.iter().map(|v| (v.message.as_str(), v.chemin.as_str())).collect();
+        assert_eq!(
+            resume,
+            [
+                ("notes: v3", "Projets/plan.md"),
+                ("notes: déplacement", "Projets/plan.md"),
+                ("notes: v2", "note.md"),
+                ("notes: v1", "note.md")
+            ]
+        );
+        assert!(versions[0].date.starts_with("20") && versions[0].date.contains('T'));
+        assert_eq!(contenu_version(racine, &versions[2].commit, &versions[2].chemin).unwrap(), "un\ndeux\n");
+        assert_eq!(contenu_version(racine, &versions[3].commit, &versions[3].chemin).unwrap(), "un\n");
+        assert_eq!(historique(racine, "autre.md").unwrap().len(), 1);
+        // Une note jamais enregistrée n'a pas d'historique ; une version inventée est refusée.
+        fs::write(racine.join("neuve.md"), "x").unwrap();
+        assert_eq!(historique(racine, "neuve.md").unwrap(), []);
+        assert!(contenu_version(racine, "HEAD; rm -rf", "autre.md").is_err());
+        assert!(contenu_version(racine, &versions[0].commit, "absente.md").is_err());
+        assert!(historique(racine, "../ailleurs.md").is_err());
     }
 
     #[test]

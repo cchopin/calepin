@@ -21,7 +21,7 @@ use crate::reunions::{self, Evenement};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
 use crate::fichiers::{self, Noeud};
-use crate::git::{self, Bilan, Choix, Conflit, EtatSynchro};
+use crate::git::{self, Bilan, Choix, Conflit, EtatSynchro, Version};
 use crate::secrets;
 use crate::surveillance::{self, Surveillance};
 
@@ -306,6 +306,26 @@ pub fn enregistrer_image(etat: State<'_, Etat>, requete: Request<'_>) -> Resulta
     fichiers::enregistrer_image(&racine, &entete(&requete, "x-dossier")?, &entete(&requete, "x-nom")?, octets)
 }
 
+/// Pour les essais : dossier où vont les fichiers exportés, sans boîte de dialogue.
+const VARIABLE_EXPORTS: &str = "CARNET_EXPORTS_ESSAI";
+
+/// Emplacement d'un fichier exporté, choisi par l'utilisateur dans la boîte de dialogue du
+/// système. `None` s'il annule.
+fn emplacement_export(app: &AppHandle, propose: &str) -> Resultat<Option<PathBuf>> {
+    let nom = fichiers::valider_nom(propose)?;
+    if let Some(dossier) = std::env::var_os(VARIABLE_EXPORTS).filter(|v| !v.is_empty()) {
+        return Ok(Some(PathBuf::from(dossier).join(nom)));
+    }
+    let mut dialogue = app.dialog().file().set_file_name(nom);
+    if let Some((_, extension)) = nom.rsplit_once('.') {
+        dialogue = dialogue.add_filter(extension.to_uppercase(), &[extension]);
+    }
+    let Some(choix) = dialogue.blocking_save_file() else {
+        return Ok(None);
+    };
+    Ok(Some(choix.into_path().map_err(|e| Erreur::message(format!("emplacement inutilisable : {e}")))?))
+}
+
 /// Enregistre un fichier exporté (diagramme, note) à l'emplacement choisi dans la boîte de
 /// dialogue du système. L'interface ne fournit que le nom proposé et le contenu, jamais le chemin.
 /// Renvoie le chemin retenu, ou `None` si l'utilisateur a annulé.
@@ -314,17 +334,32 @@ pub fn exporter_fichier(app: AppHandle, requete: Request<'_>) -> Resultat<Option
     let InvokeBody::Raw(octets) = requete.body() else {
         return Err(Erreur::message("contenu attendu en données brutes"));
     };
-    let propose = entete(&requete, "x-nom")?;
-    let nom = fichiers::valider_nom(&propose)?;
-    let mut dialogue = app.dialog().file().set_file_name(nom);
-    if let Some((_, extension)) = nom.rsplit_once('.') {
-        dialogue = dialogue.add_filter(extension.to_uppercase(), &[extension]);
-    }
-    let Some(choix) = dialogue.blocking_save_file() else {
+    let Some(chemin) = emplacement_export(&app, &entete(&requete, "x-nom")?)? else {
         return Ok(None);
     };
-    let chemin = choix.into_path().map_err(|e| Erreur::message(format!("emplacement inutilisable : {e}")))?;
     std::fs::write(&chemin, octets)?;
+    Ok(Some(chemin.display().to_string()))
+}
+
+/// Octets d'une image de l'espace, pour l'inclure dans une note exportée.
+#[tauri::command(async)]
+pub fn lire_image(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<tauri::ipc::Response> {
+    const TAILLE_MAX: u64 = 30 * 1024 * 1024;
+    let fichier = fichiers::resoudre(&etat.racine(&espace)?, &chemin)?;
+    if std::fs::metadata(&fichier)?.len() > TAILLE_MAX {
+        return Err(Erreur::message("image trop volumineuse pour être incluse"));
+    }
+    Ok(tauri::ipc::Response::new(std::fs::read(fichier)?))
+}
+
+/// Exporte en PDF ce que l'interface a préparé pour l'impression, à l'emplacement choisi dans
+/// la boîte de dialogue du système. Renvoie le chemin retenu, ou `None` si l'utilisateur a annulé.
+#[tauri::command(async)]
+pub fn exporter_pdf(app: AppHandle, fenetre: tauri::WebviewWindow, nom: String) -> Resultat<Option<String>> {
+    let Some(chemin) = emplacement_export(&app, &nom)? else {
+        return Ok(None);
+    };
+    crate::pdf::imprimer(&fenetre, &chemin)?;
     Ok(Some(chemin.display().to_string()))
 }
 
@@ -377,6 +412,34 @@ pub fn ignorer_secret(etat: State<'_, Etat>, espace: String, empreinte: String) 
         return Err(Erreur::message("empreinte invalide"));
     }
     etat.dans_depot(&espace, |racine| secrets::ignorer(racine, &empreinte))
+}
+
+// --- Historique d'une note ---
+
+#[tauri::command(async)]
+pub fn historique_note(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<Vec<Version>> {
+    etat.dans_depot(&espace, |racine| git::historique(racine, &chemin))
+}
+
+/// Enregistre l'état actuel de l'espace dans son historique local, sans rien envoyer.
+/// Sert avant de restaurer une ancienne version : le texte remplacé reste récupérable.
+#[tauri::command(async)]
+pub fn enregistrer_version(etat: State<'_, Etat>, espace: String) -> Resultat<()> {
+    let message = format!("notes: mise à jour du {}", maintenant("%Y-%m-%d %H:%M"));
+    etat.dans_depot(&espace, |racine| {
+        git::initialiser(racine)?;
+        let actuel = git::etat(racine)?;
+        // Conflit en cours ou espace verrouillé : l'historique n'est pas touché.
+        if actuel.conflit || actuel.chiffrement == chiffrement::Etat::Verrouille {
+            return Ok(());
+        }
+        git::committer(racine, &message).map(|_| ())
+    })
+}
+
+#[tauri::command(async)]
+pub fn version_note(etat: State<'_, Etat>, espace: String, commit: String, chemin: String) -> Resultat<String> {
+    etat.dans_depot(&espace, |racine| git::contenu_version(racine, &commit, &chemin))
 }
 
 // --- Chiffrement ---

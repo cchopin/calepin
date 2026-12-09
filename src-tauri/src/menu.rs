@@ -43,6 +43,14 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&MenuItemBuilder::with_id("chiffrement", "Chiffrement de l'espace...").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("compte-rendu", "Compte rendu par mail...").build(app)?)
+        .separator()
+        .item(
+            &MenuItemBuilder::with_id("historique", "Historique de la note...")
+                .accelerator("CmdOrCtrl+Shift+H")
+                .build(app)?,
+        )
+        .item(&MenuItemBuilder::with_id("exporter-html", "Exporter en HTML...").build(app)?)
+        .item(&MenuItemBuilder::with_id("exporter-pdf", "Exporter en PDF...").build(app)?)
         .build()?;
 
     let edition = SubmenuBuilder::new(app, "Édition")

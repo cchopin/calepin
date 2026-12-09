@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 9 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide, liens internes, rétroliens, tags, modèles, chiffrement par espace). Voir `CHANGELOG.md`.
+État actuel : les 10 jalons du cahier des charges sont faits (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide, liens internes, rétroliens, tags, modèles, chiffrement par espace, historique d'une note, export HTML et PDF). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -218,6 +218,25 @@ Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaqu
 - **Modifier ou créer un modèle** : « Modifier un modèle... » dans la palette. Un modèle fourni est d'abord copié dans l'espace ; taper un nouveau nom crée un modèle.
 - **Variables** : `{{titre}}`, `{{date}}`, `{{heure}}`, et pour les notes de réunion `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.
 
+### Historique d'une note
+
+Fichier > « Historique de la note... » (Cmd+Maj+H, ou la palette) liste les versions enregistrées de la note ouverte, de la plus récente à la plus ancienne. Une version est créée à chaque synchronisation de l'espace (toutes les 5 minutes d'inactivité, à la fermeture, ou à la demande).
+
+- Un clic sur une version, ou les flèches haut et bas, la compare à la note actuelle : les deux textes sont côte à côte, les lignes qui diffèrent sont surlignées.
+- « Restaurer cette version » remplace le texte de la note. Le texte actuel est d'abord enregistré dans l'historique : il reste récupérable de la même façon.
+- L'historique suit la note quand elle a été renommée ou déplacée.
+- Dans un espace chiffré, les versions sont déchiffrées à la lecture. Les versions d'avant l'activation du chiffrement restent consultables sur le Mac où il a été activé.
+
+### Export HTML et PDF
+
+Fichier > « Exporter en HTML... » et « Exporter en PDF... » (aussi dans la palette) exportent la note ouverte à l'emplacement de votre choix.
+
+- **HTML** : un seul fichier autonome. Les styles, les images de l'espace et les diagrammes Mermaid (en SVG) y sont inclus ; il s'ouvre dans n'importe quel navigateur, sans Carnet et sans réseau.
+- **PDF** : le même rendu, mis en pages A4 par le système d'impression de macOS.
+- L'en-tête YAML n'est pas exporté. Les liens internes apparaissent par leur libellé. Les images distantes restent des liens vers leur adresse.
+- Le HTML écrit dans une note est exporté comme du texte, jamais interprété : une note ne peut pas glisser de script dans le fichier produit.
+- Les diagrammes sont rendus en thème clair, quel que soit le thème de l'application.
+
 ### Raccourcis
 
 | Raccourci | Action |
@@ -234,6 +253,7 @@ Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaqu
 | Cmd+Maj+A | Actions ouvertes |
 | Cmd+Maj+T | Tags |
 | Cmd+Maj+B | Rétroliens de la note ouverte |
+| Cmd+Maj+H | Historique de la note ouverte |
 | Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | F2 | Renommer l'élément sélectionné dans l'arborescence |
@@ -241,7 +261,7 @@ Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaqu
 
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, et `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement).
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), et `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.

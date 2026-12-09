@@ -210,6 +210,30 @@ export const supprimer = (espace: string, chemin: string) => invoke<void>("suppr
 export const exporterFichier = (nom: string, octets: Uint8Array) =>
   invoke<string | null>("exporter_fichier", octets, { headers: { "x-nom": encodeURIComponent(nom) } });
 
+/** Exporte en PDF ce qui est préparé pour l'impression. Renvoie le chemin, ou `null` si annulé. */
+export const exporterPdf = (nom: string) => invoke<string | null>("exporter_pdf", { nom });
+
+/** Octets d'une image de l'espace. */
+export const lireImage = (espace: string, chemin: string) => invoke<ArrayBuffer>("lire_image", { espace, chemin });
+
+/** Une version enregistrée d'une note. */
+export interface Version {
+  commit: string;
+  /** Date ISO 8601. */
+  date: string;
+  auteur: string;
+  message: string;
+  /** Chemin de la note dans cette version. */
+  chemin: string;
+}
+
+export const historiqueNote = (espace: string, chemin: string) =>
+  invoke<Version[]>("historique_note", { espace, chemin });
+export const versionNote = (espace: string, commit: string, chemin: string) =>
+  invoke<string>("version_note", { espace, commit, chemin });
+/** Enregistre l'état actuel de l'espace dans son historique local. */
+export const enregistrerVersion = (espace: string) => invoke<void>("enregistrer_version", { espace });
+
 /** Enregistre une image dans `assets/` à côté de la note. Renvoie le chemin relatif à la note. */
 export const enregistrerImage = (espace: string, dossier: string, nom: string, octets: Uint8Array) =>
   invoke<string>("enregistrer_image", octets, {

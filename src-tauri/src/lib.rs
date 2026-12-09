@@ -11,6 +11,7 @@ pub mod git;
 pub mod journal;
 pub mod liens;
 pub mod modeles;
+mod pdf;
 mod menu;
 pub mod recherche;
 pub mod reunions;
@@ -80,6 +81,11 @@ pub fn run() {
             commandes::abandonner_synchro,
             commandes::ignorer_secret,
             commandes::definir_distant,
+            commandes::historique_note,
+            commandes::enregistrer_version,
+            commandes::lire_image,
+            commandes::exporter_pdf,
+            commandes::version_note,
             commandes::etat_chiffrement,
             commandes::activer_chiffrement,
             commandes::cle_chiffrement,

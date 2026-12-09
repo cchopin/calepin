@@ -18,9 +18,9 @@ let compteur = 0;
 const cache = new Map<string, Resultat>();
 const TAILLE_CACHE = 60;
 
-async function moteur() {
+async function moteur(enSombre: boolean) {
   const mermaid = (await import("mermaid")).default;
-  const theme = sombre() ? "dark" : "default";
+  const theme = enSombre ? "dark" : "default";
   if (theme !== themeApplique) {
     mermaid.initialize({
       startOnLoad: false,
@@ -49,9 +49,13 @@ export function messageErreur(erreur: unknown): string {
   return lignes.filter((l) => l.trim() !== "").slice(0, 4).join("\n") || "Diagramme invalide";
 }
 
-/** Rend un diagramme. Les rendus se suivent un par un et sont mis en cache par thème. */
-export function rendre(code: string): Promise<Resultat> {
-  const cle = `${sombre() ? "sombre" : "clair"}\n${code}`;
+/**
+ * Rend un diagramme. Les rendus se suivent un par un et sont mis en cache par thème.
+ * `clair` impose le thème clair, pour un document exporté ou imprimé.
+ */
+export function rendre(code: string, clair = false): Promise<Resultat> {
+  const enSombre = !clair && sombre();
+  const cle = `${enSombre ? "sombre" : "clair"}\n${code}`;
   const connu = cache.get(cle);
   if (connu) return Promise.resolve(connu);
   const tache = file.then(async (): Promise<Resultat> => {
@@ -61,7 +65,7 @@ export function rendre(code: string): Promise<Resultat> {
     } else {
       const id = `carnet-mermaid-${++compteur}`;
       try {
-        const mermaid = await moteur();
+        const mermaid = await moteur(enSombre);
         resultat = { svg: (await mermaid.render(id, code)).svg };
       } catch (e) {
         resultat = { erreur: messageErreur(e) };
