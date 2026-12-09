@@ -34,6 +34,7 @@
     "@lezer/highlight": "^1.2.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tauri-apps/plugin-opener": "^2.7.3"
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "mermaid": "^12.4.1"
   }
 }

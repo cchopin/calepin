@@ -6,6 +6,7 @@ import { type EditorState, type Extension, type Range, StateField } from "@codem
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { analyser } from "../tableaux/modele";
+import { DiagrammeWidget, type Exporter, stylesMermaid } from "./mermaid";
 import { type OuvrirMenu, stylesTableau, TableauWidget } from "./tableau";
 
 export interface OptionsApercu {
@@ -15,6 +16,10 @@ export interface OptionsApercu {
   ouvrirLien: (etat: EditorState, url: string) => void;
   /** Affiche un menu contextuel (tableaux). */
   menu: OuvrirMenu;
+  /** Enregistre un fichier exporté (diagrammes). */
+  exporter: Exporter;
+  /** Signale une erreur à l'utilisateur. */
+  signaler: (erreur: unknown) => void;
 }
 
 // --- Widgets ---
@@ -242,6 +247,19 @@ export function construire(etat: EditorState, arbre: Tree, options: OptionsAperc
         }
 
         case "FencedCode": {
+          const etiquette = ref.node.getChild("CodeInfo");
+          if (etiquette && /^mermaid\b/i.test(doc.sliceString(etiquette.from, etiquette.to).trim())) {
+            const diagramme = (sourceVisible: boolean) =>
+              new DiagrammeWidget(texteDuBloc(etat, ref.node), sourceVisible, options.exporter, options.signaler);
+            const lignesEntieres = from === doc.lineAt(from).from && to === doc.lineAt(to).to;
+            if (!active(from, to) && lignesEntieres) {
+              // Curseur ailleurs : le diagramme remplace le source.
+              decos.push(Decoration.replace({ widget: diagramme(false), block: true }).range(from, to));
+              return false;
+            }
+            // Curseur dans le bloc : le source reste éditable et le diagramme suit en dessous.
+            decos.push(Decoration.widget({ widget: diagramme(true), block: true, side: 1 }).range(doc.lineAt(to).to));
+          }
           const premiere = doc.lineAt(from).number;
           surChaqueLigne(from, to, (n, derniere) =>
             ["cm-bloc-code", n === premiere ? "cm-bloc-code-debut" : "", derniere ? "cm-bloc-code-fin" : ""]
@@ -367,8 +385,8 @@ const styles = EditorView.baseTheme({
   ".cm-titre-1": {
     fontSize: "1.7em",
     paddingTop: "0.5em",
-    paddingBottom: "0.2em",
-    marginBottom: "0.3em",
+    // Pas de marge sur une ligne : l'éditeur ne la mesure pas et les clics se décalent.
+    paddingBottom: "0.25em",
     borderBottom: "1px solid var(--bord)",
   },
   ".cm-titre-2": { fontSize: "1.4em", paddingTop: "0.5em" },
@@ -484,5 +502,5 @@ export function apercu(options: OptionsApercu): Extension {
     },
   });
 
-  return [champ, clics, styles, stylesTableau];
+  return [champ, clics, styles, stylesTableau, stylesMermaid];
 }

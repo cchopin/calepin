@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 3 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels). Voir `CHANGELOG.md`.
+État actuel : jalon 4 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -68,6 +68,18 @@ Un tableau Markdown s'affiche comme une grille éditable. Chaque modification r�
 - Un tableau écrit à la main ou venu d'un autre éditeur est réaligné à l'enregistrement.
 
 Limites connues : le contenu des cellules est affiché en texte brut (pas de gras ni de liens rendus), et un tableau imbriqué dans une liste reste en Markdown brut.
+
+### Diagrammes Mermaid
+
+Un bloc ```` ```mermaid ```` est remplacé par son diagramme.
+
+- **Source et rendu** : au survol du diagramme, « Afficher le source » place le curseur dans le bloc (un double-clic sur le diagramme fait de même). Le source s'affiche alors au-dessus du diagramme, qui se redessine pendant la frappe. « Masquer le source », ou simplement sortir le curseur du bloc, revient au diagramme seul.
+- **Erreurs** : une syntaxe invalide affiche un message avec le numéro de ligne. Le dernier diagramme valide reste visible, estompé, et le reste de la note n'est pas affecté.
+- **Export** : les boutons « SVG » et « PNG » enregistrent le diagramme à l'emplacement de votre choix. Le PNG est en double résolution, sur le fond du thème en cours.
+- **Modèles** : menu Insertion > Diagramme (organigramme, séquence, Gantt, entités et relations, états).
+- Les diagrammes suivent le thème clair ou sombre de macOS.
+
+Les libellés sont rendus en texte SVG simple, pour que les exports s'ouvrent partout ; le HTML dans les libellés n'est pas pris en charge.
 
 Limite connue : déplacer une note ne déplace pas encore ses images.
 

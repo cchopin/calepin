@@ -13,6 +13,7 @@
   import { apercu } from "../editeur/apercu";
   import { imageCollee, imagesDeposees, nomImage, preparerImage } from "../editeur/images";
   import { langageDuBloc } from "../editeur/langages";
+  import { suivreTheme } from "../editeur/mermaid";
   import { cheminImage, classerLien, encoderCible } from "../editeur/liens";
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
   import { theme } from "../editeur/theme";
@@ -97,7 +98,13 @@
     EditorView.lineWrapping,
     yamlFrontmatter({ content: markdown({ base: markdownLanguage, codeLanguages: langageDuBloc }) }),
     theme,
-    apercu({ urlImage, ouvrirLien, menu: ouvrirMenu }),
+    apercu({
+      urlImage,
+      ouvrirLien,
+      menu: ouvrirMenu,
+      exporter: async (nom, octets) => void (await api.exporterFichier(nom, octets)),
+      signaler,
+    }),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     EditorView.domEventHandlers({
       paste(e, vueCourante) {
@@ -180,7 +187,11 @@
       if (courant === id) courant = null;
     };
 
-    return () => vue?.destroy();
+    const arreterTheme = suivreTheme(vue);
+    return () => {
+      arreterTheme();
+      vue?.destroy();
+    };
   });
 
   // Change de document quand l'onglet actif change.

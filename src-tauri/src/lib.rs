@@ -41,6 +41,7 @@ pub fn run() {
             commandes::deplacer,
             commandes::supprimer,
             commandes::enregistrer_image,
+            commandes::exporter_fichier,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Carnet");

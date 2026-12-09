@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::config::{self, Config};
 use crate::erreur::{Erreur, Resultat};
@@ -165,4 +166,26 @@ pub fn enregistrer_image(etat: State<'_, Etat>, requete: Request<'_>) -> Resulta
     };
     let racine = etat.racine(&entete(&requete, "x-espace")?)?;
     fichiers::enregistrer_image(&racine, &entete(&requete, "x-dossier")?, &entete(&requete, "x-nom")?, octets)
+}
+
+/// Enregistre un fichier exporté (diagramme, note) à l'emplacement choisi dans la boîte de
+/// dialogue du système. L'interface ne fournit que le nom proposé et le contenu, jamais le chemin.
+/// Renvoie le chemin retenu, ou `None` si l'utilisateur a annulé.
+#[tauri::command(async)]
+pub fn exporter_fichier(app: AppHandle, requete: Request<'_>) -> Resultat<Option<String>> {
+    let InvokeBody::Raw(octets) = requete.body() else {
+        return Err(Erreur::message("contenu attendu en données brutes"));
+    };
+    let propose = entete(&requete, "x-nom")?;
+    let nom = fichiers::valider_nom(&propose)?;
+    let mut dialogue = app.dialog().file().set_file_name(nom);
+    if let Some((_, extension)) = nom.rsplit_once('.') {
+        dialogue = dialogue.add_filter(extension.to_uppercase(), &[extension]);
+    }
+    let Some(choix) = dialogue.blocking_save_file() else {
+        return Ok(None);
+    };
+    let chemin = choix.into_path().map_err(|e| Erreur::message(format!("emplacement inutilisable : {e}")))?;
+    std::fs::write(&chemin, octets)?;
+    Ok(Some(chemin.display().to_string()))
 }

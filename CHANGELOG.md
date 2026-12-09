@@ -2,6 +2,16 @@
 
 ## Non publié
 
+### Jalon 4 : diagrammes Mermaid
+
+- Rendu en direct des blocs `mermaid`, avec bascule entre le source et le diagramme.
+- Message d'erreur lisible en cas de syntaxe invalide, sans effet sur le reste de la note.
+- Export des diagrammes en SVG et en PNG.
+- Modèles : organigramme, séquence, Gantt, entités et relations, états.
+- Diagrammes accordés au thème clair ou sombre.
+- Boîtes de dialogue du système en français.
+- Correction : les clics et les flèches du clavier tombaient une ligne trop bas sous un titre de niveau 1.
+
 ### Interface et images
 
 - Nouvel habillage : barre de titre intégrée, sélecteur d'espace avec pastille de couleur, icônes dans l'arborescence et les onglets, fil d'Ariane, barre d'état (mots, caractères, enregistrement), écran d'accueil et écran vide plus complets.

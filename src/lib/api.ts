@@ -43,6 +43,13 @@ export const deplacer = (espace: string, chemin: string, destination: string) =>
   invoke<string>("deplacer", { espace, chemin, destination });
 export const supprimer = (espace: string, chemin: string) => invoke<void>("supprimer", { espace, chemin });
 
+/**
+ * Propose d'enregistrer un fichier exporté. L'emplacement est choisi dans la boîte de dialogue
+ * du système, côté Rust : l'interface ne fournit jamais de chemin. Renvoie `null` si annulé.
+ */
+export const exporterFichier = (nom: string, octets: Uint8Array) =>
+  invoke<string | null>("exporter_fichier", octets, { headers: { "x-nom": encodeURIComponent(nom) } });
+
 /** Enregistre une image dans `assets/` à côté de la note. Renvoie le chemin relatif à la note. */
 export const enregistrerImage = (espace: string, dossier: string, nom: string, octets: Uint8Array) =>
   invoke<string>("enregistrer_image", octets, {

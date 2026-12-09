@@ -25,7 +25,7 @@ function monter(doc = DOC) {
       extensions: [
         history(),
         langage(),
-        apercu({ urlImage: () => null, ouvrirLien: () => {}, menu: (_x, _y, entrees) => (menu = entrees) }),
+        apercu({ urlImage: () => null, ouvrirLien: () => {}, menu: (_x, _y, entrees) => (menu = entrees), exporter: async () => {}, signaler: () => {} }),
       ],
     }),
   });

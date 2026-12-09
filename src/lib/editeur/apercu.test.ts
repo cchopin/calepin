@@ -11,6 +11,8 @@ const options = {
   urlImage: (_: EditorState, src: string) => (src.startsWith("http") ? null : `asset://${src}`),
   ouvrirLien: () => {},
   menu: () => {},
+  exporter: async () => {},
+  signaler: () => {},
 };
 
 function preparer(doc: string, curseur: number) {

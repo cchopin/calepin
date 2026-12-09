@@ -39,12 +39,22 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
         .build()?;
 
+    let diagramme = |id: &str, libelle: &str| MenuItemBuilder::with_id(format!("diagramme-{id}"), libelle).build(app);
+    let diagrammes = SubmenuBuilder::new(app, "Diagramme")
+        .item(&diagramme("flowchart", "Organigramme")?)
+        .item(&diagramme("sequence", "Séquence")?)
+        .item(&diagramme("gantt", "Gantt")?)
+        .item(&diagramme("er", "Entités et relations")?)
+        .item(&diagramme("etat", "États")?)
+        .build()?;
+
     let insertion = SubmenuBuilder::new(app, "Insertion")
         .item(
             &MenuItemBuilder::with_id("inserer-tableau", "Tableau...")
                 .accelerator("CmdOrCtrl+Alt+T")
                 .build(app)?,
         )
+        .item(&diagrammes)
         .build()?;
 
     let fenetre = SubmenuBuilder::new(app, "Fenêtre")

@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import * as api from "./api";
 import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
+import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
 import type { EntreeMenu } from "./editeur/tableau";
 
 export interface Onglet {
@@ -385,6 +386,10 @@ async function surModifications(modifications: api.Modification[]) {
 }
 
 function surMenu(identifiant: string) {
+  if (identifiant.startsWith("diagramme-")) {
+    if (etat.actif !== null) pont.insererBloc(blocMermaid(identifiant.slice("diagramme-".length) as NomModele));
+    return;
+  }
   switch (identifiant) {
     case "nouvelle-note":
       void nouvelleNote();
