@@ -1,326 +1,85 @@
 # Carnet
 
-Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
+**Vos notes en Markdown, sur votre Mac, synchronisées par Git. Rien d'autre entre vous et vos fichiers.**
 
-État actuel : les 10 jalons du cahier des charges sont faits (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes, palette de commandes, recherche, journal, capture rapide, liens internes, rétroliens, tags, modèles, chiffrement par espace, historique d'une note, export HTML et PDF). Voir `CHANGELOG.md`.
+Carnet est une application macOS de prise de notes pensée pour les métiers techniques : administration de bases de données, exploitation, sécurité. Tout ce dont on a besoin au quotidien est intégré d'office, sans extension à installer ni compte à créer.
 
 ![Carnet : arborescence, onglets, et une note avec cases à cocher, tableau, bloc SQL coloré et diagramme Mermaid](docs/captures/carnet.png)
 
-La capture montre un carnet de démonstration fictif.
+## Pourquoi Carnet
 
-## Prérequis
+- **Vos notes vous appartiennent.** Ce sont de simples fichiers `.md` dans des dossiers. Ils restent lisibles avec n'importe quel éditeur, aujourd'hui comme dans dix ans.
+- **Git fait la synchronisation.** Chaque espace est un dépôt : historique complet, retour en arrière, plusieurs Mac, sans service tiers.
+- **Rien ne sort sans vous.** Aucune télémétrie, aucun serveur. Le seul accès réseau est celui de Git vers le dépôt que vous avez choisi.
+- **Tout au clavier.** Une palette de commandes, des raccourcis pour chaque geste, et l'aide qui les rappelle.
 
-- macOS 12 ou plus récent (Apple Silicon en priorité)
-- Rust stable (`rustup`)
-- Node.js 20 ou plus récent
-- Outils en ligne de commande Xcode (`xcode-select --install`), qui fournissent aussi `git`
+## Ce que vous pouvez faire
 
-## Installation et lancement
+### Écrire sans quitter le texte
+
+- Le Markdown est rendu en place : titres, listes, cases à cocher, liens et images s'affichent pendant la frappe, et la syntaxe réapparaît sur la ligne où se trouve le curseur.
+- **Tableaux visuels** : on édite les cellules directement, on trie, on ajoute lignes et colonnes ; le fichier garde un tableau Markdown propre.
+- **Blocs de code colorés** : SQL (T-SQL, PostgreSQL, MySQL, PL/SQL), PowerShell, Bash, Python, JSON, YAML et d'autres, avec un bouton pour copier.
+- **Diagrammes Mermaid** rendus en direct, exportables en SVG et en PNG.
+- **Images et pièces jointes** : collez une capture d'écran ou glissez un fichier, il est rangé à côté de la note et lié.
+- Rechercher et remplacer dans la note, plan de la note, mise en forme au clavier.
+
+### Retrouver et relier
+
+- **Palette de commandes** (Cmd+K) : ouvrir une note, en créer une, lancer n'importe quelle commande.
+- **Recherche plein texte** dans tous les espaces ou dans un seul.
+- **Liens entre notes** `[[Titre]]`, y compris d'un espace à l'autre, avec suggestions pendant la frappe. Renommer une note ou un dossier corrige les liens qui y mènent.
+- **Rétroliens** : chaque note montre celles qui la citent.
+- **Tags**, favoris, notes récentes, et un parcours précédent / suivant comme dans un navigateur.
+
+### Suivre ce qui est à faire
+
+- **Actions ouvertes** : toutes les cases non cochées de tous vos espaces dans une seule vue, triées par échéance, filtrables par personne, les retards en évidence.
+- **Rappel du matin** : une notification de macOS pour les actions du jour et celles en retard.
+- **Notes de réunion** : un raccourci global, depuis n'importe quelle application, crée la note de la réunion en cours à partir du Calendrier, avec ses participants.
+- **Compte rendu par mail** préparé à partir de la note.
+- **Journal quotidien** (Cmd+J) et **capture rapide** depuis la barre de menus, pour noter une idée sans ouvrir la fenêtre.
+- **Modèles** de notes, par dossier si besoin.
+
+### Synchroniser en confiance
+
+- **Synchronisation automatique** après quelques minutes sans frappe et à la fermeture, ou à la demande. L'authentification passe par votre clé SSH ou par un token rangé dans le Trousseau de macOS, jamais en clair.
+- **Conflits résolus dans l'application**, version par version, sans ligne de commande.
+- **Détection de secrets** : un mot de passe, un token ou une chaîne de connexion dans une note est surligné pendant la frappe, et l'envoi est bloqué tant que vous n'avez pas tranché.
+- **Chiffrement par espace** avec [age](https://age-encryption.org) : les notes restent en clair sur votre Mac, mais partent chiffrées dans le dépôt. La clé vit dans le Trousseau.
+- **Historique d'une note** : comparer deux versions côte à côte et en restaurer une, sans rien perdre.
+
+### Partager
+
+- Export d'une note en **HTML autonome**, en **PDF** ou en **Markdown** lisible hors de Carnet, images et diagrammes compris.
+
+## Installer
+
+Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
+
+1. Téléchargez l'archive de la [dernière version](https://github.com/cchopin/calepin/releases/latest).
+2. Décompressez-la et glissez `Carnet.app` dans Applications.
+3. Au premier lancement, macOS refuse d'ouvrir l'application, car elle n'est pas signée par un développeur identifié. Autorisez-la dans Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
+
+Carnet propose ensuite de créer vos premiers espaces ou d'ouvrir un dossier de notes existant.
+
+## Compiler soi-même
+
+Il faut Rust, Node.js 20 ou plus récent et les outils en ligne de commande Xcode.
 
 ```sh
 npm install
-npm run tauri dev
+npm run tauri dev      # lancer en développement
+npm run tauri build    # produire Carnet.app
 ```
 
-## Compilation
+## Aller plus loin
 
-```sh
-npm run tauri build
-```
+- [Guide complet](docs/guide.md) : mode d'emploi de chaque fonction, raccourcis, emplacement des données, tests.
+- [Journal des modifications](CHANGELOG.md).
 
-L'application est produite dans `src-tauri/target/release/bundle/macos/Carnet.app`, avec une signature ad hoc.
+Carnet est écrit en Rust et en TypeScript, avec Tauri 2, Svelte 5 et CodeMirror 6.
 
-## Tests
+## Licence
 
-```sh
-npm test                       # logique de l'interface (Vitest)
-npm run check                  # types TypeScript et Svelte
-(cd src-tauri && cargo test)   # logique métier Rust, et chiffrement de bout en bout avec le vrai filtre Git
-```
-
-`src-tauri/tests/robustesse.rs` rassemble les cas hors des sentiers battus : note qui n'est pas du texte, noms de fichiers inhabituels ou trop longs, réglages et configuration abîmés, verrou Git laissé par un arrêt brutal, dépôt abîmé.
-
-Les tests du chiffrement utilisent un faux Trousseau (un dossier temporaire) : ils ne touchent pas au Trousseau de macOS.
-
-## Utilisation
-
-Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier lancement, Carnet propose de créer les espaces `pro`, `perso` et `autres` dans `~/Carnet`, ou de choisir un dossier existant.
-
-- Le nom de l'espace, en haut de la barre latérale, ouvre un menu pour changer d'espace, en ajouter un ou retirer l'espace courant de la liste (les fichiers restent sur le disque).
-- Le fil d'Ariane au-dessus de la note rappelle son emplacement ; la barre du bas indique le nombre de mots et l'état de l'enregistrement.
-- Clic sur une note pour l'ouvrir dans un onglet, clic sur un dossier pour le déplier.
-- Clic droit dans l'arborescence : nouvelle note, nouveau dossier, renommer, mettre à la corbeille.
-- Glisser-déposer une note ou un dossier pour le déplacer, y compris vers la racine.
-- Les notes sont enregistrées automatiquement après une courte pause de frappe, au changement d'onglet et à la fermeture.
-- Une note modifiée depuis un autre éditeur est rechargée automatiquement tant qu'elle n'a pas de modification en attente dans Carnet.
-
-### Éditeur
-
-Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, listes, citations, filets, liens et images. La syntaxe d'un élément réapparaît dès que le curseur arrive sur sa ligne. Le fichier reste du Markdown standard, rien n'est ajouté.
-
-- **Cases à cocher** : `- [ ] tâche` affiche une case cliquable.
-- **Liens** : un clic ouvre le lien (navigateur pour `http`, `https` et `mailto`, nouvel onglet pour une note `.md` de l'espace). Sur la ligne en cours d'édition, le clic place le curseur et Cmd+clic ouvre le lien.
-- **Blocs de code** : coloration pour SQL (T-SQL par défaut, `postgres`, `mysql`, `plsql`), PowerShell, Bash, Python, JSON, YAML, TOML, Dockerfile et diff. Le bouton « Copier » apparaît au survol de la première ligne du bloc.
-- **Images** : glisser une image depuis le Finder la copie dans `assets/` sous son nom d'origine et insère le lien à l'endroit du dépôt. Coller une capture d'écran l'enregistre dans le dossier `assets/` voisin de la note, sous un nom horodaté (`capture-AAAAMMJJ-HHMMSS.png`), et insère le lien. Seules les images locales de l'espace sont affichées ; une image distante reste sous forme de lien.
-- **Pièces jointes** : glisser tout autre fichier (script SQL, PDF, archive, 50 Mo au plus) le copie aussi dans `assets/` et insère un lien `[nom](assets/nom)`. Un clic l'ouvre dans son application habituelle ; un fichier que macOS exécuterait (script, application, fichier exécutable) est seulement montré dans le Finder.
-- **Coller un lien** : coller une adresse `https://...` ou `mailto:...` sur un texte sélectionné en fait un lien Markdown.
-- **Front matter** : l'en-tête YAML entre `---` est reconnu et affiché en retrait.
-- **Mise en forme** : menu Format, ou Cmd+B (gras), Cmd+I (italique), Cmd+E (code), Cmd+Maj+X (barré). Le même raccourci retire la mise en forme. Sans sélection, les marques sont posées autour du curseur.
-- **Case à cocher au clavier** : Cmd+Entrée coche ou décoche la case de la ligne, ou en crée une si la ligne n'en a pas.
-- **Rechercher dans la note** : Cmd+F ouvre la recherche en haut de la note, avec remplacement, casse, mot entier et expression régulière. Cmd+G passe à l'occurrence suivante.
-- **Plan de la note** : Cmd+Maj+O liste les titres de la note dans l'ordre ; Entrée y conduit.
-- **Onglets** : Ctrl+Tab et Ctrl+Maj+Tab passent d'un onglet à l'autre, Cmd+1 à Cmd+8 vont à un onglet précis, Cmd+9 au dernier. Les onglets ouverts sont retrouvés au lancement suivant.
-- **Affichage** : Cmd+Option+S masque ou affiche la barre latérale. Cmd+Plus, Cmd+Moins et Cmd+0 règlent la taille de l'affichage.
-- **Note illisible** : un fichier `.md` qui n'est pas du texte UTF-8 n'est pas ouvert, et n'est jamais modifié.
-
-### Tableaux
-
-Un tableau Markdown s'affiche comme une grille éditable. Chaque modification réécrit le source, colonnes alignées.
-
-- **Saisie** : clic dans une cellule, Tab et Maj+Tab pour passer d'une cellule à l'autre. Tab dans la dernière cellule ajoute une ligne. Entrée en fin de ligne insère une ligne en dessous ; ailleurs, Entrée descend d'une ligne. Les flèches haut et bas changent de ligne, Échap sort du tableau.
-- **Clic droit** : insérer, déplacer ou supprimer une ligne ou une colonne, aligner la colonne à gauche, au centre ou à droite, supprimer le tableau.
-- **Tri** : la flèche qui apparaît au survol d'un en-tête trie la colonne, puis inverse le tri. Les nombres sont triés comme des nombres, les cellules vides restent en bas.
-- **Coller** : un tableau copié depuis Excel, Outlook, Teams ou une page web devient un tableau Markdown. La première ligne sert d'en-tête. Dans un bloc de code, le texte est collé tel quel.
-- **Insérer** : menu Insertion > Tableau (Cmd+Option+T), avec le nombre de lignes et de colonnes.
-- Un tableau écrit à la main ou venu d'un autre éditeur est réaligné à l'enregistrement.
-
-Limites connues : le contenu des cellules est affiché en texte brut (pas de gras ni de liens rendus), et un tableau imbriqué dans une liste reste en Markdown brut.
-
-### Diagrammes Mermaid
-
-Un bloc ```` ```mermaid ```` est remplacé par son diagramme.
-
-- **Source et rendu** : au survol du diagramme, « Afficher le source » place le curseur dans le bloc (un double-clic sur le diagramme fait de même). Le source s'affiche alors au-dessus du diagramme, qui se redessine pendant la frappe. « Masquer le source », ou simplement sortir le curseur du bloc, revient au diagramme seul.
-- **Erreurs** : une syntaxe invalide affiche un message avec le numéro de ligne. Le dernier diagramme valide reste visible, estompé, et le reste de la note n'est pas affecté.
-- **Export** : les boutons « SVG » et « PNG » enregistrent le diagramme à l'emplacement de votre choix. Le PNG est en double résolution, sur le fond du thème en cours.
-- **Modèles** : menu Insertion > Diagramme (organigramme, séquence, Gantt, entités et relations, états).
-- Les diagrammes suivent le thème clair ou sombre de macOS.
-
-Les libellés sont rendus en texte SVG simple, pour que les exports s'ouvrent partout ; le HTML dans les libellés n'est pas pris en charge.
-
-Limite connue : déplacer une note ne déplace pas encore ses images.
-
-Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés et les dossiers `assets` sont masqués.
-
-### Synchronisation Git
-
-Chaque espace est un dépôt Git local, avec ou sans dépôt distant. Carnet utilise le `git` du système.
-
-- **Automatique** : au lancement, chaque espace récupère le dépôt distant (rebase). Après 5 minutes sans modification, et à la fermeture, les changements sont enregistrés dans un commit `notes: mise à jour du AAAA-MM-JJ HH:MM` puis envoyés. Le délai se règle dans les réglages (Cmd+,).
-- **À la demande** : menu Fichier > Synchroniser maintenant (Cmd+Maj+S), ou un clic sur l'indicateur.
-- **Indicateur**, en haut à droite : à jour, modifications locales, synchronisation en cours, erreur, conflit, envoi bloqué par un secret, ou « Enregistré sur ce Mac » quand l'espace n'a pas de dépôt distant. Le survol donne le détail, le clic droit les autres actions.
-- **Dépôt distant** : menu Fichier > Dépôt distant, ou champ « Dépôt distant » de l'assistant d'ajout d'espace. Avec une adresse, l'assistant clone le dépôt si le dossier est vide ; sinon il relie le dossier existant au dépôt et réunit les notes des deux côtés.
-- **Authentification** : une adresse SSH (`git@github.com:compte/notes.git`) passe par vos clés et l'agent SSH. Une adresse `https://` peut utiliser un token GitHub, saisi dans le dialogue et rangé dans le Trousseau de macOS ; Carnet ne l'écrit dans aucun fichier.
-- **Conflits** : quand une note a changé ici et dans le dépôt distant, rien n'est écrasé. Les deux versions s'affichent côte à côte, différences en évidence, et vous gardez celle de ce Mac, celle du dépôt, ou les deux (la version de ce Mac est alors conservée dans une copie « note (version locale date) »). En attendant votre choix, la note reste telle qu'elle était sur ce Mac. « Annuler la synchronisation » revient à l'état d'avant.
-
-Si plusieurs commits attendaient l'envoi au moment d'un conflit, ils sont regroupés en un seul pour ne poser la question qu'une fois.
-
-Un dossier situé dans le dépôt Git d'un autre projet n'est pas synchronisé : Carnet ne touche pas à ce dépôt.
-
-Limites connues : pas de récupération périodique en cours de session (seulement au lancement et à chaque envoi) ; une application lancée depuis le Finder ne voit pas un agent SSH défini seulement dans la configuration du shell (dans ce cas, déclarez-le par `IdentityAgent` dans `~/.ssh/config`).
-
-### Détection de secrets
-
-Avant chaque commit, les fichiers ajoutés ou modifiés sont examinés : tokens GitHub, clés AWS et Azure, clés privées, chaînes de connexion SQL Server avec mot de passe, mots de passe et clés d'API écrits en clair. Si un secret est trouvé, rien n'est enregistré dans l'historique ni envoyé, et un dialogue indique la note et la ligne.
-
-- Pendant la frappe, une ligne qui contient un secret est surlignée en rouge dans l'éditeur, avec la règle en infobulle : inutile d'attendre la synchronisation pour le voir.
-- « Ouvrir la note » place le curseur sur la ligne concernée.
-- « Ignorer ce secret » l'accepte durablement. Seule une empreinte est consignée, dans `.carnet/secrets-ignores.json`, jamais la valeur.
-
-Un mot de passe n'est signalé que s'il en a l'allure (au moins 8 caractères, lettres mêlées de chiffres ou de symboles) : « mot de passe : inchangé » ne bloque rien.
-
-### Chiffrement d'un espace
-
-Fichier > « Chiffrement de l'espace... » (aussi dans la palette et par clic droit sur l'indicateur de synchronisation) chiffre un espace avec [age](https://age-encryption.org). Sur ce Mac, rien ne change : les notes restent des fichiers Markdown lisibles. Dans le dépôt Git, donc sur GitHub, le contenu des notes et des images est chiffré. Un cadenas apparaît dans l'indicateur de synchronisation.
-
-Ce qui reste visible sur le dépôt distant : les noms des fichiers et des dossiers, les dates et messages des commits, la taille approximative des fichiers, et trois fichiers en clair (`.gitattributes`, `.gitignore`, `.carnet/chiffrement.json` qui contient la clé publique).
-
-**La clé.** Elle est créée sur ce Mac et rangée dans le Trousseau de macOS (élément `app.carnet.chiffrement`), jamais dans un fichier de l'espace. Le même dialogue permet de l'afficher, de la copier ou de l'enregistrer dans un fichier. Sauvegardez-la dès l'activation, par exemple dans un gestionnaire de mots de passe : sans elle, la copie de vos notes sur GitHub est illisible et aucun autre Mac ne peut ouvrir l'espace. Le fichier exporté n'est pas protégé par un mot de passe.
-
-**Sur un autre Mac.** Ajoutez l'espace à partir de son dépôt distant. Carnet le signale comme « Espace verrouillé » et demande la clé (collée, ou lue dans le fichier exporté). Tant qu'elle manque, les notes sont illisibles et rien n'est synchronisé.
-
-**Sans Carnet.** Les fichiers du dépôt sont des fichiers age ordinaires. Avec l'outil `age` (version 1.3 ou plus récente, pour les clés post-quantiques) et le fichier de clé exporté : `age -d -i cle-carnet.txt note.md`.
-
-**Activation sur un espace déjà synchronisé.** Si rien n'a encore été envoyé, l'historique repart d'un commit chiffré ; les anciennes versions en clair restent sur ce Mac sous la référence `refs/carnet/avant-chiffrement`, qui n'est jamais envoyée. Si des notes ont déjà été envoyées en clair, Carnet prévient et demande confirmation : seules les versions à venir sont chiffrées, les anciennes restent lisibles dans l'historique du dépôt distant. Pour un historique entièrement chiffré, repartez d'un dépôt distant vide.
-
-**Mécanisme retenu.** Des filtres Git (clean et smudge, comme git-crypt), plutôt qu'un dépôt miroir chiffré : un seul dépôt, un historique normal par fichier, et Git lui-même garantit que ce qui entre dans le dépôt passe par le chiffrement. Le filtre est l'application elle-même (`carnet filtre`), il n'y a rien d'autre à installer. Carnet l'inscrit aussi dans la configuration du dépôt, si bien que `git` dans un terminal chiffre, déchiffre et affiche les différences en clair.
-
-- Chaque fichier est chiffré pour une clé age hybride résistante à l'ordinateur quantique (ML-KEM-768 et X25519).
-- age ne produit jamais deux fois le même chiffré. Pour qu'une note inchangée ne paraisse pas modifiée, Carnet retient dans `.git/carnet/chiffres` quel objet Git correspond à quel contenu (des empreintes seulement, aucun contenu).
-- Deux Mac qui modifient des passages différents d'une même note sont fusionnés ligne à ligne : un pilote de fusion déchiffre, fusionne et rechiffre. Les vrais conflits passent par le dialogue habituel.
-- Avant chaque envoi, Carnet vérifie que tout ce qui part est chiffré. Un commit fait à la main sans le filtre est refait chiffré ; à défaut, l'envoi est refusé.
-
-Limites :
-
-- Le chiffrement ne se désactive pas depuis Carnet.
-- La clé est rangée dans le Trousseau par l'outil `security` de macOS. Elle est donc lisible par les programmes lancés sous votre session sans demande de confirmation, comme le sont déjà les notes en clair sur le disque. Ce choix évite une demande d'autorisation à chaque nouvelle version de l'application, signée ad hoc.
-- La détection de secrets continue d'examiner les notes en clair avant chaque commit.
-
-### Notes de réunion
-
-Cmd+Maj+M, même quand Carnet est en arrière-plan, ou menu Fichier > Note de réunion.
-
-- Carnet lit dans le Calendrier de macOS (où votre compte Exchange ou Outlook est configuré) la réunion en cours et celles qui commencent dans l'heure. Une seule : la note est créée aussitôt. Plusieurs : vous choisissez. Aucune : la note est vierge.
-- La note est créée dans `Réunions/AAAA-MM-JJ - <titre>.md`, avec la date, l'heure et les participants dans l'en-tête, le lien Teams de l'invitation, et les sections Ordre du jour, Notes, Décisions, Actions. Refaire le raccourci pour la même réunion rouvre la note existante.
-- Si une note du même titre existe à une date antérieure, un lien « Réunion précédente » y conduit.
-- **Espace** : l'espace nommé « pro », sinon l'espace affiché. Les réglages (Cmd+,) permettent d'en imposer un autre.
-- **Raccourci** : il se change ou se retire dans les réglages (Cmd+,), avec effet immédiat. Attention : Cmd+Maj+M est aussi le raccourci du micro dans Teams ; tant que Carnet est ouvert, c'est Carnet qui le reçoit.
-- **Modèle** : un fichier `.carnet/modeles/réunion.md` dans l'espace remplace le modèle fourni. Variables : `{{date}}`, `{{heure}}`, `{{titre}}`, `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.
-- **Accès au Calendrier** : macOS le demande au premier usage. En cas de refus, la note est vierge ; l'accès se rétablit dans Réglages Système > Confidentialité et sécurité > Calendriers. Carnet ne fait que lire, et seulement les événements du moment.
-
-### Actions ouvertes
-
-Une action s'écrit `- [ ] @personne tâche (AAAA-MM-JJ)` ; la personne et l'échéance sont facultatives.
-
-La vue « Actions ouvertes » (barre latérale, ou Cmd+Maj+A) rassemble les cases non cochées de tous les espaces, de l'échéance la plus proche à la plus lointaine, les retards en évidence. Elle se filtre par espace, par personne et par échéance. Un clic sur une action ouvre sa note à la bonne ligne. Les cases écrites dans un bloc de code ou dans l'en-tête ne comptent pas.
-
-La pastille rouge à côté de « Actions ouvertes » compte ce qui est à faire aujourd'hui ou en retard ; la vue s'ouvre alors sur le filtre « Aujourd'hui et en retard ». Chaque matin à partir de 8 heures (ou au premier lancement de la journée), une notification de macOS annonce ce nombre. Elle se désactive dans les réglages. macOS peut demander d'autoriser les notifications de Carnet.
-
-### Compte rendu par mail
-
-Sur une note de réunion, le bouton « Compte rendu par mail » (ou menu Fichier > Compte rendu par mail, pour n'importe quelle note) prépare un brouillon : objet, décisions, actions avec leurs échéances. Le texte reste modifiable, puis s'ouvre dans la messagerie par défaut ou se copie dans le presse-papiers. Rien n'est envoyé par Carnet, et les destinataires restent à ajouter.
-
-### Palette de commandes
-
-Cmd+K ouvre la palette : tapez quelques lettres, flèches pour choisir, Entrée pour valider, Échap pour fermer.
-
-- **Ouvrir une note** de n'importe quel espace, par son titre, son dossier ou son espace. Les accents et les majuscules ne comptent pas.
-- **Notes récentes** : sans rien taper, les dernières notes ouvertes sont en tête de liste. Cmd+Option+Gauche et Droite reviennent à la note précédente ou repartent vers la suivante.
-- **Créer** : la dernière ligne propose de créer une note portant le texte tapé, dans le dossier courant.
-- **Déplacer** : « Déplacer la note vers... » liste les dossiers de l'espace de la note ouverte.
-- **Changer d'espace** et lancer les commandes des menus (journal, note de réunion, synchronisation, recherche, capture rapide...).
-
-### Recherche
-
-Cmd+Maj+F, ou « Rechercher » dans la barre latérale. La recherche porte sur le texte et le chemin de toutes les notes, dans tous les espaces ou dans un seul.
-
-- Tous les mots tapés doivent se trouver dans la note. Des guillemets cherchent une expression exacte.
-- Les accents et les majuscules ne comptent pas, et un fragment suffit : `sys.datab` trouve `sys.databases`.
-- Chaque résultat montre jusqu'à trois lignes, mots trouvés en évidence. Un clic sur une ligne ouvre la note à cet endroit.
-
-L'index est construit en mémoire au lancement et suit les modifications, y compris celles faites hors de Carnet. Rien n'est écrit sur le disque.
-
-### Journal quotidien
-
-Cmd+J, ou « Journal du jour » dans la barre latérale, ouvre la note du jour de l'espace affiché : `Journal/AAAA/AAAA-MM-JJ.md`, créée au besoin avec la date en titre. Un fichier `.carnet/modeles/journal.md` dans l'espace remplace ce modèle (variables `{{titre}}`, `{{date}}`, `{{heure}}`).
-
-### Capture rapide
-
-Une icône de carnet est présente dans la barre de menus de macOS tant que Carnet est ouvert. Pour qu'elle soit toujours là, cochez « Lancer Carnet à l'ouverture de session » dans les réglages.
-
-- Un clic ouvre une petite fenêtre de saisie. Cmd+Entrée ajoute le texte à la fin de `Inbox.md` de l'espace choisi, daté, sous forme de puce. Échap ou un clic ailleurs referme la fenêtre ; le texte en cours est gardé.
-- L'espace choisi est mémorisé pour la fois suivante.
-- Un clic droit sur l'icône propose aussi la note de réunion, l'ouverture de Carnet et la fermeture.
-
-### Réglages
-
-Menu Carnet > « Réglages... » (Cmd+,) :
-
-- le délai sans modification avant la synchronisation automatique ;
-- le raccourci global de la note de réunion (cliquez « Modifier » puis tapez le raccourci) ;
-- l'espace qui reçoit les notes de réunion ;
-- le lancement à l'ouverture de session. Carnet démarre alors sans fenêtre et reste dans la barre de menus. Fermer la fenêtre la cache seulement, après enregistrement et envoi ; un clic sur l'icône du Dock la rouvre, Cmd+Q quitte. Carnet installe pour cela un agent de lancement dans `~/Library/LaunchAgents/app.carnet.bureau.plist`, retiré quand la case est décochée. macOS peut signaler l'ajout d'un élément d'arrière-plan.
-
-### Favoris
-
-Clic droit sur une note > « Ajouter aux favoris » (ou la palette, ou le menu Fichier) l'épingle en haut de la barre latérale. Les favoris sont propres à chaque espace, rangés dans `.carnet/reglages.json` : ils suivent l'espace sur vos autres Mac, et les renommages.
-
-### Renommer un espace
-
-Sélecteur d'espace > « Renommer cet espace... ». Seul le nom affiché change : le dossier sur le disque et le dépôt distant restent les mêmes. Les liens `[[ancien nom:Titre]]` sont corrigés dans tous les espaces. Si l'espace s'appelait « pro », les notes de réunion continuent d'y aller.
-
-### Renommer
-
-F2 renomme l'élément sélectionné dans l'arborescence. Dans l'éditeur, F2 (ou un double-clic sur le titre au-dessus de la note, ou Fichier > « Renommer la note... ») renomme la note ouverte. Les liens `[[...]]` des autres notes suivent, y compris les liens `[[Dossier/Titre]]` quand un dossier est renommé ou déplacé.
-
-### Liens internes et rétroliens
-
-- `[[Titre de la note]]` crée un lien vers une note du même espace. `[[Titre|texte affiché]]` change le texte, `[[Dossier/Titre]]` précise le dossier quand deux notes portent le même titre. La casse et les accents ne comptent pas.
-- `[[espace:Titre]]` désigne une note d'un autre espace, nommé par son nom ou son identifiant (par exemple `[[perso:Courses]]`). L'autocomplétion propose aussi ces notes, et elles apparaissent dans les rétroliens de la note visée. Limite : renommer une note ne corrige pas les liens écrits dans un autre espace.
-- Taper `[[` propose les notes de l'espace ; Entrée complète le lien.
-- Un clic suit le lien (Cmd+clic sur la ligne en cours d'édition). Si la note n'existe pas, le lien est en pointillés et le clic la crée à côté de la note courante.
-- **Rétroliens** : le bas de la fenêtre indique combien de notes citent la note ouverte. Un clic sur ce compteur (ou Cmd+Maj+B) ouvre la liste, avec la ligne de chaque citation.
-- Renommer ou déplacer une note met à jour les liens qui la désignent. Ce n'est pas le cas quand on renomme un dossier : seuls les liens écrits avec ce dossier (`[[Dossier/Titre]]`) sont alors à reprendre.
-
-Ces liens restent du texte ordinaire ailleurs : GitHub les affiche tels quels, entre crochets.
-
-### Tags
-
-Un tag s'écrit `#projet` dans le texte (ou `#projet/alpha` pour un sous-tag), ou dans l'en-tête de la note : `tags: [projet, prod]`. Taper `#` suivi d'une lettre propose les tags déjà employés.
-
-La vue « Tags » (barre latérale, ou Cmd+Maj+T) liste les tags de tous les espaces ou d'un seul, avec le nombre de notes ; un tag choisi montre ses notes, sous-tags compris. Un clic sur un tag dans une note ouvre cette vue.
-
-### Modèles
-
-Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaque espace. Quatre sont fournis : note simple, réunion, incident, journal.
-
-- **Créer depuis un modèle** : « Nouvelle note depuis un modèle... » dans le menu Fichier ou dans la palette.
-- **Modèle par défaut d'un dossier** : clic droit sur le dossier, « Modèle par défaut... ». Toute note créée dans ce dossier ou ses sous-dossiers le reçoit (par exemple le modèle d'incident pour `Incidents/`). La palette propose aussi « Modèle par défaut de l'espace... ». Ces choix sont notés dans `.carnet/reglages.json`, donc synchronisés avec l'espace.
-- **Modifier ou créer un modèle** : « Modifier un modèle... » dans la palette. Un modèle fourni est d'abord copié dans l'espace ; taper un nouveau nom crée un modèle.
-- **Variables** : `{{titre}}`, `{{date}}`, `{{heure}}`, et pour les notes de réunion `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.
-
-### Historique d'une note
-
-Fichier > « Historique de la note... » (Cmd+Maj+H, ou la palette) liste les versions enregistrées de la note ouverte, de la plus récente à la plus ancienne. Une version locale est enregistrée après une minute sans modification, sans rien envoyer, et à chaque synchronisation de l'espace.
-
-- Un clic sur une version, ou les flèches haut et bas, la compare à la note actuelle : les deux textes sont côte à côte, les lignes qui diffèrent sont surlignées.
-- « Restaurer cette version » remplace le texte de la note. Le texte actuel est d'abord enregistré dans l'historique : il reste récupérable de la même façon.
-- L'historique suit la note quand elle a été renommée ou déplacée.
-- Dans un espace chiffré, les versions sont déchiffrées à la lecture. Les versions d'avant l'activation du chiffrement restent consultables sur le Mac où il a été activé.
-
-### Export HTML, PDF et Markdown
-
-Fichier > « Exporter en HTML... », « Exporter en PDF... » et « Exporter en Markdown... » (aussi dans la palette) exportent la note ouverte à l'emplacement de votre choix.
-
-- **HTML** : un seul fichier autonome. Les styles, les images de l'espace et les diagrammes Mermaid (en SVG) y sont inclus ; il s'ouvre dans n'importe quel navigateur, sans Carnet et sans réseau.
-- **PDF** : le même rendu, mis en pages A4 par le système d'impression de macOS.
-- **Markdown** : un seul fichier `.md` lisible hors de Carnet. Les liens `[[...]]` deviennent leur texte et les images de l'espace sont incluses dans le fichier ; l'en-tête YAML, le code et les diagrammes Mermaid restent tels quels.
-- En HTML et en PDF, l'en-tête YAML n'est pas exporté. Les liens internes apparaissent par leur libellé. Les images distantes restent des liens vers leur adresse.
-- Le HTML écrit dans une note est exporté comme du texte, jamais interprété : une note ne peut pas glisser de script dans le fichier produit.
-- Les diagrammes sont rendus en thème clair, quel que soit le thème de l'application.
-
-### Raccourcis
-
-| Raccourci | Action |
-|---|---|
-| Cmd+K | Palette de commandes |
-| Cmd+Maj+F | Rechercher dans les notes |
-| Cmd+J | Journal du jour |
-| Cmd+N | Nouvelle note |
-| Cmd+Maj+N | Nouveau dossier |
-| Cmd+S | Enregistrer tout de suite |
-| Cmd+W | Fermer l'onglet |
-| Cmd+Maj+S | Synchroniser l'espace maintenant |
-| Cmd+Maj+M | Note de réunion (raccourci global, réglable) |
-| Cmd+Maj+A | Actions ouvertes |
-| Cmd+Maj+T | Tags |
-| Cmd+Maj+B | Rétroliens de la note ouverte |
-| Cmd+Maj+H | Historique de la note ouverte |
-| Cmd+Option+Gauche / Droite | Note précédente / suivante du parcours |
-| Cmd+Option+T | Insérer un tableau |
-| Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
-| Cmd+, | Réglages |
-| Cmd+F / Cmd+G | Rechercher dans la note / occurrence suivante |
-| Cmd+Maj+O | Plan de la note |
-| Cmd+B / Cmd+I / Cmd+E / Cmd+Maj+X | Gras / italique / code / barré |
-| Cmd+Entrée | Cocher, décocher ou créer une case |
-| Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |
-| Cmd+1 à Cmd+9 | Aller à un onglet (Cmd+9 : le dernier) |
-| Cmd+Option+S | Afficher ou masquer la barre latérale |
-| Cmd+Plus / Cmd+Moins / Cmd+0 | Agrandir, réduire, taille normale |
-| F2 | Renommer l'élément sélectionné dans l'arborescence, ou la note ouverte depuis l'éditeur |
-| Entrée / Échap | Valider ou annuler un renommage |
-
-Le menu Aide > « Raccourcis clavier » affiche cette liste dans l'application.
-
-## Données
-
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
-- Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
-
-Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.
-
-## Structure du projet
-
-- `src/` : interface (Svelte 5, TypeScript, CodeMirror 6)
-- `src-tauri/` : backend Rust (Tauri 2)
+[MIT](LICENSE).

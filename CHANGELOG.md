@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Non publié
+
+- README réécrit pour présenter l'application ; le mode d'emploi détaillé passe dans `docs/guide.md`.
+- Licence MIT.
+
 ## 0.1.0 - 2026-12-09
 
 ### Export en Markdown et corrections
