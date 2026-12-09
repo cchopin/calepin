@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 0.1.0 - 2026-12-09
 
 ### Export en Markdown et corrections
 
