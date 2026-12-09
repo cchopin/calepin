@@ -2,6 +2,15 @@
 
 ## Non publié
 
+### Jalon 2 : éditeur en live preview
+
+- Rendu en place des titres, du gras, de l'italique, du barré, du code en ligne, des listes, des citations, des filets et des liens ; la syntaxe réapparaît sur la ligne active.
+- Cases à cocher cliquables.
+- Liens cliquables vers le navigateur ou vers une autre note de l'espace.
+- Blocs de code colorés (SQL, PowerShell, Bash, Python, JSON, YAML, TOML, Dockerfile, diff) avec bouton de copie.
+- Images affichées dans la note ; une capture collée est enregistrée dans `assets/` avec un nom horodaté.
+- Front matter YAML reconnu.
+
 ### Jalon 1 : squelette, espaces et arborescence
 
 - Application Tauri 2 avec interface Svelte 5 et éditeur CodeMirror 6 (Markdown brut pour l'instant).

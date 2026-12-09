@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 1 sur 10 (espaces, arborescence, onglets, sauvegarde automatique). Voir `CHANGELOG.md`.
+État actuel : jalon 2 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -45,6 +45,18 @@ Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier l
 - Les notes sont enregistrées automatiquement après une courte pause de frappe, au changement d'onglet et à la fermeture.
 - Une note modifiée depuis un autre éditeur est rechargée automatiquement tant qu'elle n'a pas de modification en attente dans Carnet.
 
+### Éditeur
+
+Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, listes, citations, filets, liens et images. La syntaxe d'un élément réapparaît dès que le curseur arrive sur sa ligne. Le fichier reste du Markdown standard, rien n'est ajouté.
+
+- **Cases à cocher** : `- [ ] tâche` affiche une case cliquable.
+- **Liens** : un clic ouvre le lien (navigateur pour `http`, `https` et `mailto`, nouvel onglet pour une note `.md` de l'espace). Sur la ligne en cours d'édition, le clic place le curseur et Cmd+clic ouvre le lien.
+- **Blocs de code** : coloration pour SQL (T-SQL par défaut, `postgres`, `mysql`, `plsql`), PowerShell, Bash, Python, JSON, YAML, TOML, Dockerfile et diff. Le bouton « Copier » apparaît au survol de la première ligne du bloc.
+- **Images** : coller une capture d'écran l'enregistre dans le dossier `assets/` voisin de la note, sous un nom horodaté (`capture-AAAAMMJJ-HHMMSS.png`), et insère le lien. Seules les images locales de l'espace sont affichées ; une image distante reste sous forme de lien.
+- **Front matter** : l'en-tête YAML entre `---` est reconnu et affiché en retrait.
+
+Limite connue : déplacer une note ne déplace pas encore ses images.
+
 Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés et les dossiers `assets` sont masqués.
 
 ### Raccourcis
@@ -55,6 +67,7 @@ Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés 
 | Cmd+Maj+N | Nouveau dossier |
 | Cmd+S | Enregistrer tout de suite |
 | Cmd+W | Fermer l'onglet |
+| Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | F2 | Renommer l'élément sélectionné dans l'arborescence |
 | Entrée / Échap | Valider ou annuler un renommage |
 
@@ -63,7 +76,7 @@ Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés 
 - Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, et un `.gitignore` qui exclut les fichiers système macOS.
 
-Aucune télémétrie, aucun accès réseau.
+Aucune télémétrie, aucun accès réseau : les images distantes ne sont pas chargées.
 
 ## Structure du projet
 

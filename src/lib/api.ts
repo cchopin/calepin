@@ -42,3 +42,13 @@ export const renommer = (espace: string, chemin: string, nom: string) =>
 export const deplacer = (espace: string, chemin: string, destination: string) =>
   invoke<string>("deplacer", { espace, chemin, destination });
 export const supprimer = (espace: string, chemin: string) => invoke<void>("supprimer", { espace, chemin });
+
+/** Enregistre une image dans `assets/` à côté de la note. Renvoie le chemin relatif à la note. */
+export const enregistrerImage = (espace: string, dossier: string, nom: string, octets: Uint8Array) =>
+  invoke<string>("enregistrer_image", octets, {
+    headers: {
+      "x-espace": encodeURIComponent(espace),
+      "x-dossier": encodeURIComponent(dossier),
+      "x-nom": encodeURIComponent(nom),
+    },
+  });

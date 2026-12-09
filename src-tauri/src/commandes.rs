@@ -3,10 +3,12 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use tauri::{AppHandle, State};
+use percent_encoding::percent_decode_str;
+use tauri::ipc::{InvokeBody, Request};
+use tauri::{AppHandle, Manager, State};
 
 use crate::config::{self, Config};
-use crate::erreur::Resultat;
+use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
 use crate::fichiers::{self, Noeud};
 use crate::surveillance::{self, Surveillance};
@@ -33,8 +35,15 @@ impl Etat {
         Ok(copie)
     }
 
-    pub fn relancer_surveillance(&self, app: &AppHandle) {
+    /// À appeler au démarrage et après tout changement de la liste des espaces :
+    /// autorise l'affichage des images des espaces et relance leur surveillance.
+    pub fn appliquer_espaces(&self, app: &AppHandle) {
         let espaces = self.config.lock().unwrap().espaces.clone();
+        for espace in &espaces {
+            if let Err(e) = app.asset_protocol_scope().allow_directory(&espace.chemin, true) {
+                eprintln!("images de l'espace {} inaccessibles : {e}", espace.nom);
+            }
+        }
         let mut garde = self.surveillance.lock().unwrap();
         *garde = None;
         match surveillance::demarrer(app.clone(), &espaces) {
@@ -57,7 +66,7 @@ pub fn ajouter_espace(app: AppHandle, etat: State<'_, Etat>, nom: String, chemin
         c.espace_actif = Some(espace.id);
         Ok(())
     })?;
-    etat.relancer_surveillance(&app);
+    etat.appliquer_espaces(&app);
     Ok(config)
 }
 
@@ -74,14 +83,14 @@ pub fn creer_espaces_par_defaut(app: AppHandle, etat: State<'_, Etat>) -> Result
         }
         Ok(())
     })?;
-    etat.relancer_surveillance(&app);
+    etat.appliquer_espaces(&app);
     Ok(config)
 }
 
 #[tauri::command]
 pub fn retirer_espace(app: AppHandle, etat: State<'_, Etat>, id: String) -> Resultat<Config> {
     let config = etat.modifier(|c| espaces::retirer(c, &id))?;
-    etat.relancer_surveillance(&app);
+    etat.appliquer_espaces(&app);
     Ok(config)
 }
 
@@ -133,4 +142,27 @@ pub fn deplacer(etat: State<'_, Etat>, espace: String, chemin: String, destinati
 #[tauri::command]
 pub fn supprimer(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<()> {
     fichiers::supprimer(&etat.racine(&espace)?, &chemin)
+}
+
+fn entete(requete: &Request<'_>, nom: &str) -> Resultat<String> {
+    let brut = requete
+        .headers()
+        .get(nom)
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| Erreur::message(format!("en-tête manquant : {nom}")))?;
+    percent_decode_str(brut)
+        .decode_utf8()
+        .map(|s| s.into_owned())
+        .map_err(|_| Erreur::message(format!("en-tête invalide : {nom}")))
+}
+
+/// Reçoit les octets de l'image en corps brut ; l'espace, le dossier de la note
+/// et le nom du fichier passent par des en-têtes encodés.
+#[tauri::command]
+pub fn enregistrer_image(etat: State<'_, Etat>, requete: Request<'_>) -> Resultat<String> {
+    let InvokeBody::Raw(octets) = requete.body() else {
+        return Err(Erreur::message("image attendue en données brutes"));
+    };
+    let racine = etat.racine(&entete(&requete, "x-espace")?)?;
+    fichiers::enregistrer_image(&racine, &entete(&requete, "x-dossier")?, &entete(&requete, "x-nom")?, octets)
 }

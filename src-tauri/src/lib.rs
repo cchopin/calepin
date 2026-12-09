@@ -15,11 +15,12 @@ use commandes::Etat;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let dossier_config = config::dossier_config()?;
             let config = config::charger(&dossier_config)?;
             app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None) });
-            app.state::<Etat>().relancer_surveillance(app.handle());
+            app.state::<Etat>().appliquer_espaces(app.handle());
 
             app.set_menu(menu::construire(app.handle())?)?;
             app.on_menu_event(|app, evenement| menu::relayer(app, evenement.id().as_ref()));
@@ -39,6 +40,7 @@ pub fn run() {
             commandes::renommer,
             commandes::deplacer,
             commandes::supprimer,
+            commandes::enregistrer_image,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Carnet");

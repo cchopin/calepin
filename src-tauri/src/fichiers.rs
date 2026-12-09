@@ -217,6 +217,38 @@ pub fn supprimer(racine: &Path, chemin: &str) -> Resultat<()> {
     trash::delete(&source).map_err(|e| Erreur::message(format!("mise à la corbeille impossible : {e}")))
 }
 
+const EXTENSIONS_IMAGE: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
+const TAILLE_MAX_IMAGE: usize = 50 * 1024 * 1024;
+
+/// Enregistre une image dans le dossier `assets/` voisin de la note, sans jamais écraser
+/// un fichier existant. Renvoie le chemin relatif au dossier de la note (`assets/nom.png`).
+pub fn enregistrer_image(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]) -> Resultat<String> {
+    let parent = dossier_existant(racine, dossier)?;
+    let nom = valider_nom(nom)?;
+    let (base, extension) = nom.rsplit_once('.').ok_or_else(|| Erreur::message("image sans extension"))?;
+    let extension = extension.to_lowercase();
+    if base.is_empty() || !EXTENSIONS_IMAGE.contains(&extension.as_str()) {
+        return Err(Erreur::message(format!("format d'image non pris en charge : {nom}")));
+    }
+    if donnees.is_empty() || donnees.len() > TAILLE_MAX_IMAGE {
+        return Err(Erreur::message("image vide ou trop volumineuse"));
+    }
+    let assets = parent.join("assets");
+    fs::create_dir_all(&assets)?;
+    let mut n = 1;
+    loop {
+        let fichier = if n == 1 { format!("{base}.{extension}") } else { format!("{base}-{n}.{extension}") };
+        match fs::OpenOptions::new().write(true).create_new(true).open(assets.join(&fichier)) {
+            Ok(mut f) => {
+                f.write_all(donnees)?;
+                return Ok(format!("assets/{fichier}"));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
+            Err(e) => return Err(e.into()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -322,5 +354,26 @@ mod tests {
         fs::write(d.path().join("beta.md"), "racine").unwrap();
         assert!(deplacer(d.path(), "beta.md", "Projets").is_err());
         assert_eq!(lire(d.path(), "Projets/beta.md").unwrap(), "b");
+    }
+
+    #[test]
+    fn enregistrer_image_dans_assets_sans_ecraser() {
+        let d = espace();
+        assert_eq!(enregistrer_image(d.path(), "Projets", "capture.png", b"un").unwrap(), "assets/capture.png");
+        assert_eq!(enregistrer_image(d.path(), "Projets", "capture.png", b"deux").unwrap(), "assets/capture-2.png");
+        assert_eq!(fs::read(d.path().join("Projets/assets/capture.png")).unwrap(), b"un");
+        assert_eq!(fs::read(d.path().join("Projets/assets/capture-2.png")).unwrap(), b"deux");
+        assert_eq!(enregistrer_image(d.path(), "", "a.PNG", b"x").unwrap(), "assets/a.png");
+        assert!(d.path().join("assets/a.png").is_file());
+    }
+
+    #[test]
+    fn enregistrer_image_refuse_les_entrees_douteuses() {
+        let d = espace();
+        assert!(enregistrer_image(d.path(), "", "script.sh", b"x").is_err());
+        assert!(enregistrer_image(d.path(), "", "sans-extension", b"x").is_err());
+        assert!(enregistrer_image(d.path(), "", "../dehors.png", b"x").is_err());
+        assert!(enregistrer_image(d.path(), "..", "a.png", b"x").is_err());
+        assert!(enregistrer_image(d.path(), "", "vide.png", b"").is_err());
     }
 }
