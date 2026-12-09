@@ -4,6 +4,7 @@
 
 - README réécrit pour présenter l'application ; le mode d'emploi détaillé passe dans `docs/guide.md`.
 - Licence MIT.
+- Guide pas à pas pour synchroniser sur plusieurs Mac (`docs/synchronisation.md`).
 
 ## 0.1.0 - 2026-12-09
 

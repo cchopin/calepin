@@ -75,6 +75,7 @@ npm run tauri build    # produire Carnet.app
 
 ## Aller plus loin
 
+- [Synchroniser sur plusieurs Mac](docs/synchronisation.md) : la mise en place pas à pas, du premier Mac au second.
 - [Guide complet](docs/guide.md) : mode d'emploi de chaque fonction, raccourcis, emplacement des données, tests.
 - [Journal des modifications](CHANGELOG.md).
 
