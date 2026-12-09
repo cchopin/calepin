@@ -2,6 +2,7 @@
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
   import { yamlFrontmatter } from "@codemirror/lang-yaml";
+  import { syntaxTree } from "@codemirror/language";
   import { Annotation, EditorState, Facet } from "@codemirror/state";
   import { drawSelection, EditorView, keymap } from "@codemirror/view";
   import { convertFileSrc } from "@tauri-apps/api/core";
@@ -13,8 +14,11 @@
   import { imageCollee, nomCapture, preparerImage } from "../editeur/images";
   import { langageDuBloc } from "../editeur/langages";
   import { cheminImage, classerLien, encoderCible } from "../editeur/liens";
+  import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
   import { theme } from "../editeur/theme";
-  import { etat, marquerModifie, ouvrirNote, pont, signaler } from "../etat.svelte";
+  import { etat, marquerModifie, ouvrirMenu, ouvrirNote, pont, signaler } from "../etat.svelte";
+  import { tableauColle } from "../tableaux/coller";
+  import { formater } from "../tableaux/modele";
 
   let hote: HTMLDivElement;
   let vue: EditorView | undefined;
@@ -60,16 +64,36 @@
     }
   }
 
+  function dansDuCode(etatEditeur: EditorState): boolean {
+    let noeud = syntaxTree(etatEditeur).resolveInner(etatEditeur.selection.main.from, -1);
+    for (;;) {
+      if (/^(FencedCode|CodeBlock|InlineCode|Frontmatter)$/.test(noeud.name)) return true;
+      if (!noeud.parent) return false;
+      noeud = noeud.parent;
+    }
+  }
+
   const extensions = [
     history(),
     drawSelection(),
     EditorView.lineWrapping,
     yamlFrontmatter({ content: markdown({ base: markdownLanguage, codeLanguages: langageDuBloc }) }),
     theme,
-    apercu({ urlImage, ouvrirLien }),
+    apercu({ urlImage, ouvrirLien, menu: ouvrirMenu }),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     EditorView.domEventHandlers({
-      paste(e) {
+      paste(e, vueCourante) {
+        // Dans du code, le texte est collé tel quel. Ailleurs, un contenu tabulaire devient un tableau.
+        const tableau = dansDuCode(vueCourante.state) ? null : tableauColle(e.clipboardData);
+        if (tableau) {
+          e.preventDefault();
+          vueCourante.dispatch({
+            ...insertionBloc(vueCourante.state, formater(tableau)),
+            scrollIntoView: true,
+            userEvent: "input.paste",
+          });
+          return true;
+        }
         const image = imageCollee(e.clipboardData);
         if (!image || courant === null) return false;
         e.preventDefault();
@@ -103,6 +127,21 @@
       } else {
         etats.set(id, creerEtat(texte, id));
       }
+    };
+    pont.normaliser = (id) => {
+      if (id === courant && vue) {
+        const changes = reformaterTableaux(vue.state);
+        if (changes.length > 0) vue.dispatch({ changes, annotations: externe.of(true) });
+      } else {
+        const enAttente = etats.get(id);
+        const changes = enAttente ? reformaterTableaux(enAttente) : [];
+        if (enAttente && changes.length > 0) etats.set(id, enAttente.update({ changes }).state);
+      }
+    };
+    pont.insererBloc = (bloc) => {
+      if (!vue || courant === null) return;
+      vue.dispatch({ ...insertionBloc(vue.state, bloc), scrollIntoView: true, userEvent: "input" });
+      vue.focus();
     };
     pont.oublier = (id) => {
       etats.delete(id);

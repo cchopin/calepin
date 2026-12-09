@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 2 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview). Voir `CHANGELOG.md`.
+État actuel : jalon 3 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -55,6 +55,19 @@ Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, 
 - **Images** : coller une capture d'écran l'enregistre dans le dossier `assets/` voisin de la note, sous un nom horodaté (`capture-AAAAMMJJ-HHMMSS.png`), et insère le lien. Seules les images locales de l'espace sont affichées ; une image distante reste sous forme de lien.
 - **Front matter** : l'en-tête YAML entre `---` est reconnu et affiché en retrait.
 
+### Tableaux
+
+Un tableau Markdown s'affiche comme une grille éditable. Chaque modification réécrit le source, colonnes alignées.
+
+- **Saisie** : clic dans une cellule, Tab et Maj+Tab pour passer d'une cellule à l'autre. Tab dans la dernière cellule ajoute une ligne. Entrée en fin de ligne insère une ligne en dessous ; ailleurs, Entrée descend d'une ligne. Les flèches haut et bas changent de ligne, Échap sort du tableau.
+- **Clic droit** : insérer, déplacer ou supprimer une ligne ou une colonne, aligner la colonne à gauche, au centre ou à droite, supprimer le tableau.
+- **Tri** : la flèche qui apparaît au survol d'un en-tête trie la colonne, puis inverse le tri. Les nombres sont triés comme des nombres, les cellules vides restent en bas.
+- **Coller** : un tableau copié depuis Excel, Outlook, Teams ou une page web devient un tableau Markdown. La première ligne sert d'en-tête. Dans un bloc de code, le texte est collé tel quel.
+- **Insérer** : menu Insertion > Tableau (Cmd+Option+T), avec le nombre de lignes et de colonnes.
+- Un tableau écrit à la main ou venu d'un autre éditeur est réaligné à l'enregistrement.
+
+Limites connues : le contenu des cellules est affiché en texte brut (pas de gras ni de liens rendus), et un tableau imbriqué dans une liste reste en Markdown brut.
+
 Limite connue : déplacer une note ne déplace pas encore ses images.
 
 Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés et les dossiers `assets` sont masqués.
@@ -67,6 +80,7 @@ Seuls les dossiers et les fichiers `.md` sont affichés. Les éléments cachés 
 | Cmd+Maj+N | Nouveau dossier |
 | Cmd+S | Enregistrer tout de suite |
 | Cmd+W | Fermer l'onglet |
+| Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | F2 | Renommer l'élément sélectionné dans l'arborescence |
 | Entrée / Échap | Valider ou annuler un renommage |

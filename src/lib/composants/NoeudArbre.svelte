@@ -7,6 +7,7 @@
     deplacer,
     etat,
     glisser,
+    menuArbre,
     ongletActif,
     ouvrirNote,
     renommer,
@@ -70,7 +71,7 @@
   oncontextmenu={(e) => {
     e.preventDefault();
     e.stopPropagation();
-    etat.menu = { x: e.clientX, y: e.clientY, noeud };
+    menuArbre(e.clientX, e.clientY, noeud);
   }}
   ondragstart={(e) => {
     glisser.chemin = noeud.chemin;

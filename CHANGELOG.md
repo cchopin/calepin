@@ -2,6 +2,15 @@
 
 ## Non publié
 
+### Jalon 3 : tableaux
+
+- Édition visuelle des tableaux Markdown : navigation au clavier, ajout de lignes avec Tab ou Entrée.
+- Menu contextuel : insérer, déplacer, supprimer lignes et colonnes, alignement des colonnes.
+- Tri par colonne depuis l'en-tête.
+- Coller intelligent depuis Excel, Outlook, Teams ou le web (HTML ou texte tabulé).
+- Commande « Insérer un tableau » avec choix des dimensions.
+- Source Markdown réaligné à chaque modification et à l'enregistrement.
+
 ### Jalon 2 : éditeur en live preview
 
 - Rendu en place des titres, du gras, de l'italique, du barré, du code en ligne, des listes, des citations, des filets et des liens ; la syntaxe réapparaît sur la ligne active.

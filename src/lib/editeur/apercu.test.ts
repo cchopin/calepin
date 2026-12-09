@@ -10,6 +10,7 @@ import { langageDuBloc } from "./langages";
 const options = {
   urlImage: (_: EditorState, src: string) => (src.startsWith("http") ? null : `asset://${src}`),
   ouvrirLien: () => {},
+  menu: () => {},
 };
 
 function preparer(doc: string, curseur: number) {

@@ -39,12 +39,20 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
         .build()?;
 
+    let insertion = SubmenuBuilder::new(app, "Insertion")
+        .item(
+            &MenuItemBuilder::with_id("inserer-tableau", "Tableau...")
+                .accelerator("CmdOrCtrl+Alt+T")
+                .build(app)?,
+        )
+        .build()?;
+
     let fenetre = SubmenuBuilder::new(app, "Fenêtre")
         .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
         .item(&PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?)
         .build()?;
 
-    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &fenetre]).build()
+    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &insertion, &fenetre]).build()
 }
 
 pub fn relayer(app: &AppHandle, identifiant: &str) {

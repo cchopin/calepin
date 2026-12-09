@@ -5,12 +5,16 @@ import { syntaxTree } from "@codemirror/language";
 import { type EditorState, type Extension, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { analyser } from "../tableaux/modele";
+import { type OuvrirMenu, stylesTableau, TableauWidget } from "./tableau";
 
 export interface OptionsApercu {
   /** Adresse affichable d'une image locale, ou `null` si elle ne doit pas être rendue. */
   urlImage: (etat: EditorState, src: string) => string | null;
   /** Ouvre la cible d'un lien cliqué. */
   ouvrirLien: (etat: EditorState, url: string) => void;
+  /** Affiche un menu contextuel (tableaux). */
+  menu: OuvrirMenu;
 }
 
 // --- Widgets ---
@@ -257,6 +261,19 @@ export function construire(etat: EditorState, arbre: Tree, options: OptionsAperc
           return false;
         }
 
+        case "Table": {
+          // Seuls les tableaux qui occupent des lignes entières deviennent une grille éditable.
+          if (from === doc.lineAt(from).from && to === doc.lineAt(to).to) {
+            const source = doc.sliceString(from, to);
+            if (analyser(source)) {
+              decos.push(
+                Decoration.replace({ widget: new TableauWidget(source, options.menu), block: true }).range(from, to),
+              );
+            }
+          }
+          return false;
+        }
+
         case "Blockquote":
           surChaqueLigne(from, to, () => "cm-citation");
           return;
@@ -441,5 +458,5 @@ export function apercu(options: OptionsApercu): Extension {
     },
   });
 
-  return [champ, clics, styles];
+  return [champ, clics, styles, stylesTableau];
 }

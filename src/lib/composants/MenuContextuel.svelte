@@ -1,35 +1,5 @@
 <script lang="ts">
-  import { etat, nouveauDossier, nouvelleNote, ouvrirNote, supprimer } from "../etat.svelte";
-
-  interface Entree {
-    libelle: string;
-    action: () => void;
-  }
-
-  const entrees = $derived.by((): Entree[] => {
-    const noeud = etat.menu?.noeud ?? null;
-    if (!noeud) {
-      return [
-        { libelle: "Nouvelle note", action: () => void nouvelleNote("") },
-        { libelle: "Nouveau dossier", action: () => void nouveauDossier("") },
-      ];
-    }
-    const communes: Entree[] = [
-      { libelle: "Renommer", action: () => (etat.edition = noeud.chemin) },
-      { libelle: "Mettre à la corbeille", action: () => void supprimer(noeud) },
-    ];
-    if (noeud.dossier) {
-      return [
-        { libelle: "Nouvelle note ici", action: () => void nouvelleNote(noeud.chemin) },
-        { libelle: "Nouveau dossier ici", action: () => void nouveauDossier(noeud.chemin) },
-        ...communes,
-      ];
-    }
-    return [
-      { libelle: "Ouvrir", action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) },
-      ...communes,
-    ];
-  });
+  import { etat } from "../etat.svelte";
 
   const fermer = () => (etat.menu = null);
 
@@ -39,22 +9,31 @@
     const y = Math.min(etat.menu?.y ?? 0, window.innerHeight - height - 4);
     element.style.left = `${Math.max(4, x)}px`;
     element.style.top = `${Math.max(4, y)}px`;
-    element.querySelector("button")?.focus();
+  }
+
+  function surTouche(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      fermer();
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const boutons = [...document.querySelectorAll<HTMLElement>(".menu-contextuel button")];
+    const courant = boutons.indexOf(document.activeElement as HTMLElement);
+    const suivant = e.key === "ArrowDown" ? courant + 1 : courant <= 0 ? boutons.length - 1 : courant - 1;
+    boutons[suivant % boutons.length]?.focus();
   }
 </script>
 
-<svelte:window
-  onclick={fermer}
-  onblur={fermer}
-  onkeydown={(e) => {
-    if (e.key === "Escape") fermer();
-  }}
-/>
+<svelte:window onclick={fermer} onblur={fermer} onkeydown={surTouche} />
 
-<div class="menu" role="menu" use:placer>
-  {#each entrees as entree (entree.libelle)}
+<!-- Le clic droit qui ouvre le menu ne doit pas le refermer aussitôt. -->
+<div class="menu-contextuel" role="menu" tabindex="-1" use:placer oncontextmenu={(e) => e.preventDefault()}>
+  {#each etat.menu?.entrees ?? [] as entree (entree.libelle)}
+    {#if entree.separateur}<hr />{/if}
     <button
       role="menuitem"
+      onmousedown={(e) => e.preventDefault()}
       onclick={(e) => {
         e.stopPropagation();
         fermer();
@@ -67,7 +46,7 @@
 </div>
 
 <style>
-  .menu {
+  .menu-contextuel {
     position: fixed;
     z-index: 20;
     min-width: 180px;
@@ -78,6 +57,12 @@
     border: 1px solid var(--bord);
     border-radius: 8px;
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+  }
+  hr {
+    width: 100%;
+    margin: 4px 0;
+    border: none;
+    border-top: 1px solid var(--bord);
   }
   button {
     text-align: left;

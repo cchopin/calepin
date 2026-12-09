@@ -39,7 +39,7 @@ function monter(curseur = DOC.length) {
       extensions: [
         yamlFrontmatter({ content: markdown({ base: markdownLanguage, codeLanguages: langageDuBloc }) }),
         theme,
-        apercu({ urlImage: (_, src) => `asset://localhost/${src}`, ouvrirLien: (_, url) => ouvrirLien(url) }),
+        apercu({ urlImage: (_, src) => `asset://localhost/${src}`, ouvrirLien: (_, url) => ouvrirLien(url), menu: () => {} }),
       ],
     }),
   });

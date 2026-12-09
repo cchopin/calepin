@@ -1,0 +1,255 @@
+// @vitest-environment jsdom
+import { history } from "@codemirror/commands";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { yamlFrontmatter } from "@codemirror/lang-yaml";
+import { EditorState, type TransactionSpec } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { afterEach, describe, expect, it } from "vitest";
+import { apercu } from "./apercu";
+import { type EntreeMenu, insertionBloc, reformaterTableaux } from "./tableau";
+
+const TABLEAU = ["| Base   | Taille |", "| ------ | -----: |", "| ventes |    120 |", "| rh     |      8 |"].join("\n");
+const DOC = `Avant\n\n${TABLEAU}\n\nAprès\n`;
+
+let vue: EditorView | undefined;
+let menu: EntreeMenu[] = [];
+
+const langage = () => yamlFrontmatter({ content: markdown({ base: markdownLanguage }) });
+
+function monter(doc = DOC) {
+  const parent = document.body.appendChild(document.createElement("div"));
+  vue = new EditorView({
+    parent,
+    state: EditorState.create({
+      doc,
+      extensions: [
+        history(),
+        langage(),
+        apercu({ urlImage: () => null, ouvrirLien: () => {}, menu: (_x, _y, entrees) => (menu = entrees) }),
+      ],
+    }),
+  });
+  return vue;
+}
+
+const cellules = (v: EditorView) => [...v.dom.querySelectorAll<HTMLElement>(".cm-cellule")];
+const textes = (v: EditorView) => cellules(v).map((c) => c.textContent);
+const tableauDe = (v: EditorView) => v.state.doc.toString().split("\n\n")[1];
+
+function saisir(cellule: HTMLElement, texte: string) {
+  cellule.focus();
+  cellule.textContent = texte;
+  cellule.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function touche(cellule: HTMLElement, key: string, options: KeyboardEventInit = {}) {
+  cellule.focus();
+  cellule.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options }));
+}
+
+function choisir(v: EditorView, index: number, libelle: string) {
+  cellules(v)[index].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  const entree = menu.find((e) => e.libelle === libelle);
+  if (!entree) throw new Error(`entrée absente : ${libelle} (${menu.map((e) => e.libelle).join(", ")})`);
+  entree.action();
+}
+
+afterEach(() => {
+  vue?.destroy();
+  document.body.innerHTML = "";
+  menu = [];
+});
+
+describe("grille de tableau", () => {
+  it("affiche le tableau à la place du source", () => {
+    const v = monter();
+    expect(textes(v)).toEqual(["Base", "Taille", "ventes", "120", "rh", "8"]);
+    expect(v.dom.querySelectorAll("th")).toHaveLength(2);
+    expect(cellules(v)[3].style.textAlign).toBe("right");
+    expect(v.contentDOM.textContent).not.toContain("------");
+  });
+
+  it("réécrit le source aligné à chaque saisie, sans reconstruire la grille", () => {
+    const v = monter();
+    const grille = v.dom.querySelector(".cm-tableau")!;
+    const cellule = cellules(v)[2];
+    saisir(cellule, "ventes_archive ");
+    expect(tableauDe(v)).toBe(
+      [
+        "| Base           | Taille |",
+        "| -------------- | -----: |",
+        "| ventes_archive |    120 |",
+        "| rh             |      8 |",
+      ].join("\n"),
+    );
+    expect(v.dom.querySelector(".cm-tableau")).toBe(grille);
+    expect(cellules(v)[2]).toBe(cellule);
+    expect(document.activeElement).toBe(cellule);
+    // L'espace en cours de frappe n'est pas retiré sous le curseur.
+    expect(cellule.textContent).toBe("ventes_archive ");
+  });
+
+  it("échappe les barres verticales saisies", () => {
+    const v = monter();
+    saisir(cellules(v)[4], "a | b");
+    expect(tableauDe(v)).toContain("| a \\| b ");
+    expect(textes(v)[4]).toBe("a | b");
+  });
+
+  it("navigue avec Tab et Maj+Tab", () => {
+    const v = monter();
+    touche(cellules(v)[0], "Tab");
+    expect(document.activeElement).toBe(cellules(v)[1]);
+    touche(cellules(v)[1], "Tab");
+    expect(document.activeElement).toBe(cellules(v)[2]);
+    touche(cellules(v)[2], "Tab", { shiftKey: true });
+    expect(document.activeElement).toBe(cellules(v)[1]);
+  });
+
+  it("ajoute une ligne avec Tab dans la dernière cellule", () => {
+    const v = monter();
+    touche(cellules(v)[5], "Tab");
+    expect(textes(v)).toEqual(["Base", "Taille", "ventes", "120", "rh", "8", "", ""]);
+    expect(document.activeElement).toBe(cellules(v)[6]);
+    expect(tableauDe(v).split("\n")).toHaveLength(5);
+  });
+
+  it("insère une ligne avec Entrée en fin de ligne", () => {
+    const v = monter();
+    touche(cellules(v)[3], "Enter");
+    expect(textes(v)).toEqual(["Base", "Taille", "ventes", "120", "", "", "rh", "8"]);
+    expect(document.activeElement).toBe(cellules(v)[4]);
+  });
+
+  it("descend avec Entrée ailleurs dans la ligne", () => {
+    const v = monter();
+    touche(cellules(v)[2], "Enter");
+    expect(document.activeElement).toBe(cellules(v)[4]);
+    expect(v.state.doc.toString()).toBe(DOC);
+  });
+
+  it("sort du tableau avec les flèches et Échap", () => {
+    const v = monter();
+    touche(cellules(v)[4], "ArrowDown");
+    expect(v.state.selection.main.head).toBe(DOC.indexOf("Après") - 1);
+    touche(cellules(v)[0], "ArrowUp");
+    expect(v.state.selection.main.head).toBe(DOC.indexOf(TABLEAU) - 1);
+    touche(cellules(v)[2], "ArrowDown");
+    expect(document.activeElement).toBe(cellules(v)[4]);
+  });
+
+  it("trie au clic sur l'en-tête, puis inverse", () => {
+    const v = monter();
+    const tri = () => v.dom.querySelectorAll<HTMLElement>(".cm-tri")[1];
+    tri().click();
+    expect(textes(v)).toEqual(["Base", "Taille", "rh", "8", "ventes", "120"]);
+    expect(tri().textContent).toBe("↑");
+    tri().click();
+    expect(textes(v)).toEqual(["Base", "Taille", "ventes", "120", "rh", "8"]);
+    expect(tri().textContent).toBe("↓");
+    expect(tableauDe(v)).toBe(TABLEAU);
+  });
+
+  it("insère, déplace et supprime par le menu contextuel", () => {
+    const v = monter();
+    choisir(v, 2, "Insérer une colonne à droite");
+    expect(textes(v)).toEqual(["Base", "", "Taille", "ventes", "", "120", "rh", "", "8"]);
+    expect(document.activeElement).toBe(cellules(v)[4]);
+
+    choisir(v, 4, "Supprimer la colonne");
+    expect(tableauDe(v)).toBe(TABLEAU);
+
+    choisir(v, 4, "Déplacer la ligne vers le haut");
+    expect(textes(v)).toEqual(["Base", "Taille", "rh", "8", "ventes", "120"]);
+
+    choisir(v, 0, "Déplacer la colonne vers la droite");
+    expect(textes(v)).toEqual(["Taille", "Base", "8", "rh", "120", "ventes"]);
+    expect(tableauDe(v).split("\n")[1]).toBe("| -----: | ------ |");
+
+    choisir(v, 2, "Insérer une ligne au-dessus");
+    expect(textes(v).slice(2, 4)).toEqual(["", ""]);
+    choisir(v, 2, "Supprimer la ligne");
+    expect(textes(v)).toEqual(["Taille", "Base", "8", "rh", "120", "ventes"]);
+  });
+
+  it("propose un menu adapté à l'en-tête", () => {
+    const v = monter();
+    cellules(v)[0].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const libelles = menu.map((e) => e.libelle);
+    expect(libelles).not.toContain("Insérer une ligne au-dessus");
+    expect(libelles).not.toContain("Supprimer la ligne");
+    expect(libelles).not.toContain("Déplacer la colonne vers la gauche");
+    expect(libelles).toContain("Déplacer la colonne vers la droite");
+  });
+
+  it("change l'alignement", () => {
+    const v = monter();
+    choisir(v, 0, "Centrer");
+    expect(tableauDe(v).split("\n")[1]).toBe("| :----: | -----: |");
+    expect(cellules(v)[2].style.textAlign).toBe("center");
+  });
+
+  it("supprime le tableau entier", () => {
+    const v = monter();
+    choisir(v, 0, "Supprimer le tableau");
+    expect(v.state.doc.toString()).toBe("Avant\n\n\n\nAprès\n");
+    expect(v.dom.querySelector(".cm-tableau")).toBeNull();
+  });
+
+  it("annule par l'historique de l'éditeur", () => {
+    const v = monter();
+    saisir(cellules(v)[2], "modifié");
+    const annulation = new InputEvent("beforeinput", { inputType: "historyUndo", bubbles: true, cancelable: true });
+    cellules(v)[2].dispatchEvent(annulation);
+    expect(annulation.defaultPrevented).toBe(true);
+    expect(v.state.doc.toString()).toBe(DOC);
+    expect(textes(v)[2]).toBe("ventes");
+  });
+
+  it("suit les modifications faites ailleurs dans le document", () => {
+    const v = monter();
+    v.dispatch({ changes: { from: 0, to: 5, insert: "Un titre plus long" } });
+    saisir(cellules(v)[5], "9");
+    expect(v.state.doc.toString()).toContain("| rh     |      9 |");
+    expect(v.state.doc.toString().startsWith("Un titre plus long\n\n| Base")).toBe(true);
+  });
+});
+
+describe("réalignement et insertion", () => {
+  const etatDe = (doc: string, curseur = 0) =>
+    EditorState.create({ doc, selection: { anchor: curseur }, extensions: [langage()] });
+  const appliquer = (etat: EditorState, spec: TransactionSpec) => etat.update(spec).state.doc.toString();
+
+  it("réaligne les tableaux mal formés et laisse le reste intact", () => {
+    const doc = "# Titre\n\n|a|b|\n|-|:-:|\n|une valeur|2|\n\n```\n|x|y|\n|-|-|\n```\n";
+    const etat = etatDe(doc);
+    expect(appliquer(etat, { changes: reformaterTableaux(etat) })).toBe(
+      "# Titre\n\n| a          |  b  |\n| ---------- | :-: |\n| une valeur |  2  |\n\n```\n|x|y|\n|-|-|\n```\n",
+    );
+  });
+
+  it("ne propose rien quand tout est déjà aligné", () => {
+    expect(reformaterTableaux(etatDe(DOC))).toEqual([]);
+  });
+
+  it("isole le bloc inséré par des lignes vides", () => {
+    const cas: [string, number, string][] = [
+      ["", 0, "BLOC\n"],
+      ["texte", 5, "texte\n\nBLOC\n"],
+      ["texte\n", 6, "texte\n\nBLOC\n"],
+      ["texte\n\nsuite", 6, "texte\n\nBLOC\n\nsuite"],
+      ["de|but", 2, "de\n\nBLOC\n\n|but"],
+      ["a\n\n\nb", 3, "a\n\nBLOC\n\nb"],
+    ];
+    for (const [doc, curseur, attendu] of cas) {
+      const etat = etatDe(doc, curseur);
+      expect(appliquer(etat, insertionBloc(etat, "BLOC")), JSON.stringify(doc)).toBe(attendu);
+    }
+  });
+
+  it("place le curseur après le bloc", () => {
+    const etat = etatDe("a\n\n\nb", 3);
+    const suivant = etat.update(insertionBloc(etat, "BLOC")).state;
+    expect(suivant.selection.main.head).toBe("a\n\nBLOC\n".length);
+  });
+});

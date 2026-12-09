@@ -4,6 +4,7 @@
     deplacer,
     etat,
     glisser,
+    menuArbre,
     nouveauDossier,
     nouvelleNote,
     retirerEspaceActif,
@@ -58,7 +59,7 @@
     onkeydown={() => {}}
     oncontextmenu={(e) => {
       e.preventDefault();
-      etat.menu = { x: e.clientX, y: e.clientY, noeud: null };
+      menuArbre(e.clientX, e.clientY, null);
     }}
     ondragover={(e) => {
       if (glisser.chemin === null) return;

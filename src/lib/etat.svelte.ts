@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import * as api from "./api";
 import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
+import type { EntreeMenu } from "./editeur/tableau";
 
 export interface Onglet {
   id: number;
@@ -16,7 +17,7 @@ export interface Onglet {
 interface Menu {
   x: number;
   y: number;
-  noeud: api.Noeud | null;
+  entrees: EntreeMenu[];
 }
 
 const DELAI_SAUVEGARDE = 800;
@@ -36,6 +37,7 @@ export const etat = $state({
   edition: null as string | null,
   menu: null as Menu | null,
   dialogueEspace: false,
+  dialogueTableau: false,
   erreur: null as string | null,
   sauvegardeEnErreur: false,
 });
@@ -43,6 +45,10 @@ export const etat = $state({
 /** Accès au texte des onglets, fourni par le composant éditeur. */
 export const pont = {
   texte: (_id: number): string | null => null,
+  /** Réaligne le source des tableaux de l'onglet avant l'enregistrement. */
+  normaliser: (_id: number): void => {},
+  /** Insère un bloc Markdown à l'emplacement du curseur de l'onglet actif. */
+  insererBloc: (_bloc: string): void => {},
   remplacer: (_id: number, _texte: string): void => {},
   oublier: (_id: number): void => {},
 };
@@ -187,6 +193,7 @@ export function enregistrer(id: number): Promise<void> {
 async function ecrire(id: number) {
   const onglet = etat.onglets.find((o) => o.id === id);
   if (!onglet) return;
+  pont.normaliser(id);
   const texte = pont.texte(id);
   if (texte === null || texte === onglet.contenu) {
     onglet.modifie = false;
@@ -205,6 +212,34 @@ async function ecrire(id: number) {
 
 export async function enregistrerTout() {
   await Promise.all(etat.onglets.map((o) => enregistrer(o.id)));
+}
+
+// --- Menus contextuels ---
+
+export function ouvrirMenu(x: number, y: number, entrees: EntreeMenu[]) {
+  etat.menu = entrees.length > 0 ? { x, y, entrees } : null;
+}
+
+/** Menu de l'arborescence : `null` pour le fond de la barre latérale. */
+export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
+  if (!noeud) {
+    ouvrirMenu(x, y, [
+      { libelle: "Nouvelle note", action: () => void nouvelleNote("") },
+      { libelle: "Nouveau dossier", action: () => void nouveauDossier("") },
+    ]);
+    return;
+  }
+  const communes: EntreeMenu[] = [
+    { libelle: "Renommer", action: () => (etat.edition = noeud.chemin), separateur: true },
+    { libelle: "Mettre à la corbeille", action: () => void supprimer(noeud) },
+  ];
+  const propres: EntreeMenu[] = noeud.dossier
+    ? [
+        { libelle: "Nouvelle note ici", action: () => void nouvelleNote(noeud.chemin) },
+        { libelle: "Nouveau dossier ici", action: () => void nouveauDossier(noeud.chemin) },
+      ]
+    : [{ libelle: "Ouvrir", action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) }];
+  ouvrirMenu(x, y, [...propres, ...communes]);
 }
 
 // --- Arborescence ---
@@ -344,6 +379,9 @@ function surMenu(identifiant: string) {
       break;
     case "enregistrer":
       void enregistrerTout();
+      break;
+    case "inserer-tableau":
+      if (etat.actif !== null) etat.dialogueTableau = true;
       break;
     case "fermer-onglet":
       if (etat.actif !== null) void fermerOnglet(etat.actif);

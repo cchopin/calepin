@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import BarreLaterale from "./lib/composants/BarreLaterale.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
+  import DialogueTableau from "./lib/composants/DialogueTableau.svelte";
   import Editeur from "./lib/composants/Editeur.svelte";
   import MenuContextuel from "./lib/composants/MenuContextuel.svelte";
   import Onglets from "./lib/composants/Onglets.svelte";
@@ -34,6 +35,7 @@
 
 {#if etat.menu}<MenuContextuel />{/if}
 {#if etat.dialogueEspace}<DialogueEspace />{/if}
+{#if etat.dialogueTableau}<DialogueTableau />{/if}
 
 {#if etat.erreur}
   <div class="bandeau-erreur" role="alert">
