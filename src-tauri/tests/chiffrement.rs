@@ -145,6 +145,59 @@ fn un_second_poste_qui_a_la_cle_lit_et_modifie() {
 }
 
 #[test]
+fn un_gitignore_dans_un_sous_dossier_ne_bloque_pas_l_envoi() {
+    let (banc, _) = banc_chiffre();
+    // Cas de plusieurs espaces dans un même dépôt : chacun a son `.gitignore`, laissé en clair.
+    fs::create_dir_all(banc.a.join("pro")).unwrap();
+    fs::write(banc.a.join("pro/.gitignore"), ".DS_Store\n").unwrap();
+    fs::write(banc.a.join("pro/note.md"), "secret de pro\n").unwrap();
+    assert_eq!(git::synchroniser(&banc.a, "notes: A").unwrap().issue, Issue::AJour);
+    assert_eq!(lisibles(&banc.distant), vec!["pro/.gitignore".to_string()]);
+}
+
+/// Lance `carnet deverrouiller <dossier>` avec ce texte sur l'entrée standard.
+fn deverrouiller_en_ligne(dossier: &Path, entree: &str) -> (bool, String) {
+    use std::io::Write;
+    let mut enfant = Command::new(env!("CARGO_BIN_EXE_carnet"))
+        .arg("deverrouiller")
+        .arg(dossier)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    enfant.stdin.take().unwrap().write_all(entree.as_bytes()).unwrap();
+    let sortie = enfant.wait_with_output().unwrap();
+    (sortie.status.success(), String::from_utf8_lossy(&sortie.stderr).into_owned())
+}
+
+#[test]
+fn un_script_d_installation_deverrouille_un_clone_fait_par_git() {
+    let (banc, destinataire) = banc_chiffre();
+    let secret = chiffrement::trousseau::lire(&destinataire).unwrap().unwrap();
+    chiffrement::trousseau::supprimer(&destinataire).unwrap();
+    // Le clone d'un script : Git seul, sans Carnet.
+    brut(banc.b.parent().unwrap(), &["clone", "-q", banc.url(), &banc.b.to_string_lossy()]);
+    assert_eq!(chiffrement::etat(&banc.b), Etat::Verrouille);
+
+    let (autre, _) = chiffrement::generer();
+    let (ok, erreur) = deverrouiller_en_ligne(&banc.b, &autre);
+    assert!(!ok && erreur.contains("pas celle de cet espace"), "{erreur}");
+    let (ok, erreur) = deverrouiller_en_ligne(&banc.b, "rien\n");
+    assert!(!ok && erreur.contains("aucune clé"), "{erreur}");
+    assert_eq!(chiffrement::etat(&banc.b), Etat::Verrouille);
+
+    let (ok, erreur) = deverrouiller_en_ligne(&banc.b, &format!("{secret}\n"));
+    assert!(ok, "{erreur}");
+    assert_eq!(chiffrement::etat(&banc.b), Etat::Actif);
+    assert_eq!(lire(&banc.b, "note.md"), "# Mot de passe du coffre\n\nligne 2\n");
+    // L'espace se synchronise ensuite normalement, sans rien renvoyer en clair.
+    fs::write(banc.b.join("ajout.md"), "depuis le nouveau Mac\n").unwrap();
+    assert_eq!(git::synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
+    assert_eq!(lisibles(&banc.distant), Vec::<String>::new());
+}
+
+#[test]
 fn sans_la_cle_l_espace_est_verrouille_puis_se_deverrouille() {
     let (banc, destinataire) = banc_chiffre();
     let secret = chiffrement::trousseau::lire(&destinataire).unwrap().unwrap();

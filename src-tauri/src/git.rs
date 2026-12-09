@@ -232,6 +232,71 @@ fn dans_un_autre_depot(racine: &Path) -> bool {
             .is_ok_and(|s| s.status.success() && String::from_utf8_lossy(&s.stdout).trim() == "true")
 }
 
+/// Où un espace vit dans Git : son dépôt, et son dossier dans ce dépôt.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Depot {
+    pub racine: PathBuf,
+    /// Dossier de l'espace dans le dépôt, sans barre finale ; vide si l'espace est le dépôt.
+    pub prefixe: String,
+}
+
+impl Depot {
+    fn profondeur(&self) -> usize {
+        self.prefixe.split('/').filter(|p| !p.is_empty()).count()
+    }
+
+    /// Chemin dans le dépôt d'un chemin donné par rapport à l'espace.
+    pub fn entrant(&self, chemin: &str) -> String {
+        if self.prefixe.is_empty() {
+            return chemin.to_string();
+        }
+        match chemin.strip_prefix(&"../".repeat(self.profondeur())) {
+            Some(reste) => reste.to_string(),
+            None => format!("{}/{chemin}", self.prefixe),
+        }
+    }
+
+    /// Chemin par rapport à l'espace d'un chemin du dépôt. Un fichier d'un espace voisin
+    /// commence par `../`.
+    pub fn sortant(&self, chemin: &str) -> String {
+        if self.prefixe.is_empty() {
+            return chemin.to_string();
+        }
+        match chemin.strip_prefix(&format!("{}/", self.prefixe)) {
+            Some(reste) => reste.to_string(),
+            None => format!("{}{chemin}", "../".repeat(self.profondeur())),
+        }
+    }
+}
+
+/// Dépôt qui porte un espace. Plusieurs espaces peuvent partager un dépôt : chacun est alors un
+/// dossier d'un dépôt Carnet, reconnu à son dossier `.carnet`. Le dépôt d'un autre projet n'est
+/// jamais adopté.
+pub fn depot_de(racine: &Path) -> Depot {
+    let seul = || Depot { racine: racine.to_path_buf(), prefixe: String::new() };
+    if est_depot(racine) {
+        return seul();
+    }
+    let Ok(sortie) =
+        Command::new("git").current_dir(racine).args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).output()
+    else {
+        return seul();
+    };
+    if !sortie.status.success() {
+        return seul();
+    }
+    let sommet = PathBuf::from(String::from_utf8_lossy(&sortie.stdout).trim_end_matches('\n'));
+    let (Ok(sommet), Ok(ici)) = (sommet.canonicalize(), racine.canonicalize()) else {
+        return seul();
+    };
+    match ici.strip_prefix(&sommet).ok().and_then(Path::to_str) {
+        Some(prefixe) if !prefixe.is_empty() && sommet.join(".carnet").is_dir() => {
+            Depot { racine: sommet, prefixe: prefixe.to_string() }
+        }
+        _ => seul(),
+    }
+}
+
 pub fn initialiser(racine: &Path) -> Resultat<()> {
     if est_depot(racine) {
         return Ok(());
@@ -604,7 +669,12 @@ fn objets_en_clair(racine: &Path, objets: &[(String, String)]) -> Resultat<Vec<S
 
 /// Vrai pour un fichier ordinaire que le filtre doit chiffrer.
 fn a_chiffrer(mode: &str, chemin: &str) -> bool {
-    mode.starts_with("100") && !chiffrement::EN_CLAIR.contains(&chemin)
+    // Comme dans `.gitattributes` : `.gitignore` et `.gitattributes` restent en clair dans tous
+    // les dossiers, le réglage du chiffrement seulement à la racine.
+    let nom = chemin.rsplit('/').next().unwrap_or(chemin);
+    mode.starts_with("100")
+        && !chiffrement::EN_CLAIR.contains(&chemin)
+        && !matches!(nom, ".gitignore" | ".gitattributes")
 }
 
 /// Fichiers d'un arbre Git dont le contenu n'est pas chiffré.
@@ -1088,6 +1158,47 @@ mod tests {
 
     fn lire(dossier: &Path, nom: &str) -> String {
         fs::read_to_string(dossier.join(nom)).unwrap()
+    }
+
+    #[test]
+    fn un_espace_peut_etre_un_dossier_d_un_depot_carnet() {
+        let banc = banc();
+        let pro = banc.a.join("pro");
+        fs::create_dir_all(pro.join("clients")).unwrap();
+        // Sans dossier `.carnet` au sommet, c'est le dépôt d'un autre projet : il n'est pas adopté.
+        assert_eq!(depot_de(&pro), Depot { racine: pro.clone(), prefixe: String::new() });
+        assert!(initialiser(&pro).is_err());
+
+        fs::create_dir(banc.a.join(".carnet")).unwrap();
+        let depot = depot_de(&pro);
+        assert_eq!(depot.racine, banc.a.canonicalize().unwrap());
+        assert_eq!(depot.prefixe, "pro");
+        assert_eq!(depot_de(&pro.join("clients")).prefixe, "pro/clients");
+        assert_eq!(depot_de(&banc.a).prefixe, "");
+
+        // Une note écrite dans l'espace part avec le dépôt partagé et arrive sur l'autre poste.
+        fs::write(pro.join("note.md"), "dans pro\n").unwrap();
+        assert_eq!(etat(&depot.racine).unwrap().modifications, 1);
+        assert_eq!(synchroniser(&depot.racine, "notes: pro").unwrap().issue, Issue::AJour);
+        assert_eq!(synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
+        assert_eq!(lire(&banc.b, "pro/note.md"), "dans pro\n");
+        assert_eq!(historique(&depot.racine, &depot.entrant("note.md")).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn les_chemins_passent_de_l_espace_au_depot_et_retour() {
+        let seul = Depot { racine: PathBuf::from("/x"), prefixe: String::new() };
+        assert_eq!(seul.entrant("a/b.md"), "a/b.md");
+        assert_eq!(seul.sortant("a/b.md"), "a/b.md");
+        let pro = Depot { racine: PathBuf::from("/x"), prefixe: "pro".into() };
+        assert_eq!(pro.entrant("a/b.md"), "pro/a/b.md");
+        assert_eq!(pro.sortant("pro/a/b.md"), "a/b.md");
+        // Un fichier d'un espace voisin garde un chemin qui fait l'aller-retour.
+        assert_eq!(pro.sortant("perso/c.md"), "../perso/c.md");
+        assert_eq!(pro.entrant("../perso/c.md"), "perso/c.md");
+        assert_eq!(pro.sortant("profil.md"), "../profil.md");
+        let loin = Depot { racine: PathBuf::from("/x"), prefixe: "a/b".into() };
+        assert_eq!(loin.entrant(&loin.sortant("c.md")), "c.md");
     }
 
     fn journal(dossier: &Path) -> Vec<String> {

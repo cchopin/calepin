@@ -6,12 +6,13 @@ Comptez un dépôt distant par espace à synchroniser. Un espace sans dépôt di
 
 ## Un seul dépôt pour tout, ou un par espace ?
 
-Un espace correspond à un dépôt. Deux façons de s'organiser :
+Trois façons de s'organiser :
 
-- **Un seul espace, un seul dépôt** : le plus simple. Créez un espace unique (par exemple `carnet`, dans `~/Carnet`) et rangez-y vos domaines dans des dossiers : `pro/`, `perso/`, `autres/`. Une seule synchronisation, une seule clé, et la recherche couvre tout.
-- **Plusieurs espaces, un dépôt chacun** : utile si une partie seulement doit être chiffrée, ou partagée avec un autre compte, ou absente de certains Mac.
+- **Un seul espace, un seul dépôt** : le plus simple. Un espace unique (par exemple `carnet`, dans `~/Carnet`) où vos domaines sont des dossiers : `pro/`, `perso/`.
+- **Plusieurs espaces dans un même dépôt** : le dépôt est cloné dans `~/Carnet`, et chaque espace est un de ses dossiers (`~/Carnet/pro`, `~/Carnet/perso`). Vous gardez la bascule entre espaces, avec une seule synchronisation et une seule clé de chiffrement. Carnet reconnaît son dépôt au dossier `.carnet` placé à sa racine ; il ne touche jamais au dépôt d'un autre projet. Chaque synchronisation envoie les notes de tous les espaces du dépôt.
+- **Un dépôt par espace** : utile si une partie seulement doit être chiffrée, partagée avec un autre compte, ou absente de certains Mac.
 
-La suite vaut pour les deux : répétez simplement les étapes pour chaque espace si vous en avez plusieurs.
+Pour la deuxième façon : clonez le dépôt (`git clone git@github.com:vous/carnet.git ~/Carnet`), créez `~/Carnet/.carnet` s'il n'existe pas, puis ajoutez dans Carnet un espace par dossier, sans indiquer de dépôt distant.
 
 ## Ce qu'il faut
 

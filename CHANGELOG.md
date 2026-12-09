@@ -1,6 +1,10 @@
 # Journal des modifications
 
-## Non publié
+## 0.1.1 - 2026-12-09
+
+- Espace chiffré : un `.gitignore` placé dans un sous-dossier ne bloque plus l'envoi.
+- Plusieurs espaces dans un même dépôt : un espace peut être un dossier d'un dépôt Carnet (reconnu à son dossier `.carnet`). Il se synchronise avec ce dépôt, partage son chiffrement et sa clé, et garde son historique et ses conflits. Avant, la synchronisation échouait.
+- `carnet deverrouiller <dossier>` : un script d'installation peut remettre la clé d'un espace chiffré déjà cloné, lue sur l'entrée standard, sans ouvrir l'application.
 
 - README réécrit pour présenter l'application ; le mode d'emploi détaillé passe dans `docs/guide.md`.
 - Licence MIT.

@@ -5,5 +5,9 @@ fn main() {
     if let Some(code) = carnet_lib::chiffrement::filtre::lancer_si_demande() {
         std::process::exit(code);
     }
+    // `carnet deverrouiller <dossier>` : remet la clé d'un espace chiffré, sans ouvrir de fenêtre.
+    if let Some(code) = carnet_lib::deverrouiller_si_demande() {
+        std::process::exit(code);
+    }
     carnet_lib::run()
 }

@@ -133,6 +133,8 @@ Ce qui reste visible sur le dépôt distant : les noms des fichiers et des dossi
 
 **Sur un autre Mac.** Ajoutez l'espace à partir de son dépôt distant. Carnet le signale comme « Espace verrouillé » et demande la clé (collée, ou lue dans le fichier exporté). Tant qu'elle manque, les notes sont illisibles et rien n'est synchronisé.
 
+**Depuis un script.** Pour préparer un Mac sans ouvrir l'application, clonez le dépôt avec `git`, puis donnez la clé sur l'entrée standard : `/Applications/Carnet.app/Contents/MacOS/carnet deverrouiller ~/Carnet`. La clé est vérifiée, rangée dans le Trousseau, et les notes sont remises en clair. Elle n'est jamais passée en argument.
+
 **Sans Carnet.** Les fichiers du dépôt sont des fichiers age ordinaires. Avec l'outil `age` (version 1.3 ou plus récente, pour les clés post-quantiques) et le fichier de clé exporté : `age -d -i cle-carnet.txt note.md`.
 
 **Activation sur un espace déjà synchronisé.** Si rien n'a encore été envoyé, l'historique repart d'un commit chiffré ; les anciennes versions en clair restent sur ce Mac sous la référence `refs/carnet/avant-chiffrement`, qui n'est jamais envoyée. Si des notes ont déjà été envoyées en clair, Carnet prévient et demande confirmation : seules les versions à venir sont chiffrées, les anciennes restent lisibles dans l'historique du dépôt distant. Pour un historique entièrement chiffré, repartez d'un dépôt distant vide.

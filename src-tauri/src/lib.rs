@@ -155,3 +155,36 @@ pub fn run() {
             let _ = (app, evenement);
         });
 }
+
+/// `carnet deverrouiller <dossier>` : donne à ce Mac la clé d'un espace chiffré déjà cloné, pour
+/// un script d'installation. La clé est lue sur l'entrée standard, jamais dans les arguments, que
+/// les autres programmes peuvent voir. Elle est rangée dans le Trousseau et les notes sont remises
+/// en clair. Renvoie le code de sortie, ou `None` si ce n'est pas ce qui est demandé.
+pub fn deverrouiller_si_demande() -> Option<i32> {
+    let arguments: Vec<String> = std::env::args().collect();
+    if arguments.get(1).map(String::as_str) != Some("deverrouiller") {
+        return None;
+    }
+    let resultat = (|| -> erreur::Resultat<()> {
+        let dossier = arguments
+            .get(2)
+            .ok_or_else(|| erreur::Erreur::message("usage : carnet deverrouiller <dossier de l'espace>, la clé sur l'entrée standard"))?;
+        let racine = std::fs::canonicalize(dossier)
+            .map_err(|_| erreur::Erreur::message(format!("dossier introuvable : {dossier}")))?;
+        let mut texte = String::new();
+        std::io::Read::read_to_string(&mut std::io::Read::take(std::io::stdin().lock(), 64 * 1024), &mut texte)?;
+        let secret = chiffrement::extraire_cle(&texte)
+            .ok_or_else(|| erreur::Erreur::message("aucune clé trouvée : elle commence par AGE-SECRET-KEY-"))?;
+        git::deverrouiller(&racine, &secret)
+    })();
+    Some(match resultat {
+        Ok(()) => {
+            println!("espace déverrouillé");
+            0
+        }
+        Err(e) => {
+            eprintln!("carnet : {e}");
+            1
+        }
+    })
+}

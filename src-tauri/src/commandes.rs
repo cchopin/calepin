@@ -22,7 +22,7 @@ use crate::reunions::{self, Evenement};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
 use crate::fichiers::{self, Noeud};
-use crate::git::{self, Bilan, Choix, Conflit, EtatSynchro, Version};
+use crate::git::{self, Bilan, Choix, Conflit, Depot, EtatSynchro, Version};
 use crate::secrets;
 use crate::surveillance::{self, Surveillance};
 
@@ -30,7 +30,8 @@ pub struct Etat {
     pub dossier_config: PathBuf,
     pub config: Mutex<Config>,
     pub surveillance: Mutex<Option<Surveillance>>,
-    /// Un verrou par espace : deux opérations Git ne se croisent jamais dans un même dépôt.
+    /// Un verrou par dépôt : deux opérations Git ne s'y croisent jamais, même venues de deux
+    /// espaces qui le partagent.
     pub verrous: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     /// Index de recherche plein texte, partagé avec la surveillance des fichiers.
     pub index: Arc<RwLock<Index>>,
@@ -41,16 +42,21 @@ impl Etat {
         Ok(self.config.lock().unwrap().espace(espace)?.chemin.clone())
     }
 
-    fn verrou(&self, espace: &str) -> Arc<Mutex<()>> {
-        self.verrous.lock().unwrap().entry(espace.to_string()).or_default().clone()
+    /// Dépôt qui porte l'espace : son dossier, ou le dépôt Carnet dont il est un dossier.
+    fn depot(&self, espace: &str) -> Resultat<Depot> {
+        Ok(git::depot_de(&self.racine(espace)?))
     }
 
-    /// Exécute une opération Git sur un espace, seule dans son dépôt.
-    fn dans_depot<T>(&self, espace: &str, f: impl FnOnce(&Path) -> Resultat<T>) -> Resultat<T> {
-        let racine = self.racine(espace)?;
-        let verrou = self.verrou(espace);
+    fn verrou(&self, depot: &Path) -> Arc<Mutex<()>> {
+        self.verrous.lock().unwrap().entry(depot.to_string_lossy().into_owned()).or_default().clone()
+    }
+
+    /// Exécute une opération Git sur le dépôt d'un espace, seule dans ce dépôt.
+    fn dans_depot<T>(&self, espace: &str, f: impl FnOnce(&Depot) -> Resultat<T>) -> Resultat<T> {
+        let depot = self.depot(espace)?;
+        let verrou = self.verrou(&depot.racine);
         let _garde = verrou.lock().unwrap_or_else(|e| e.into_inner());
-        f(&racine)
+        f(&depot)
     }
 
     /// Applique une modification à la configuration et l'enregistre.
@@ -183,7 +189,7 @@ pub fn renommer_espace(etat: State<'_, Etat>, id: String, nom: String) -> Result
     for espace in &config.espaces {
         let notes = etat.index.read().map(|index| index.chemins(&espace.id)).unwrap_or_default();
         // Pas de synchronisation de cet espace pendant la réécriture de ses notes.
-        let verrou = etat.verrou(&espace.id);
+        let verrou = etat.verrou(&git::depot_de(&espace.chemin).racine);
         let _garde = verrou.lock();
         liens::corriger_espace(&espace.chemin, &notes, &id, &avant, &apres);
     }
@@ -419,43 +425,57 @@ pub fn exporter_pdf(app: AppHandle, fenetre: tauri::WebviewWindow, nom: String) 
 
 // --- Synchronisation Git ---
 
+/// Bilan d'une synchronisation, avec des chemins donnés par rapport à l'espace.
+fn bilan_de(depot: &Depot, mut bilan: Bilan) -> Bilan {
+    for secret in &mut bilan.secrets {
+        secret.chemin = depot.sortant(&secret.chemin);
+    }
+    bilan
+}
+
 fn maintenant(format: &str) -> String {
     chrono::Local::now().format(format).to_string()
 }
 
 #[tauri::command(async)]
 pub fn etat_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<EtatSynchro> {
-    git::etat(&etat.racine(&espace)?)
+    git::etat(&etat.depot(&espace)?.racine)
 }
 
 /// Commit des modifications, récupération du dépôt distant puis envoi.
 #[tauri::command(async)]
 pub fn synchroniser(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
     let message = format!("notes: mise à jour du {}", maintenant("%Y-%m-%d %H:%M"));
-    etat.dans_depot(&espace, |racine| git::synchroniser(racine, &message))
+    etat.dans_depot(&espace, |depot| git::synchroniser(&depot.racine, &message).map(|b| bilan_de(depot, b)))
 }
 
 #[tauri::command(async)]
 pub fn lister_conflits(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<Conflit>> {
-    etat.dans_depot(&espace, git::conflits)
+    etat.dans_depot(&espace, |depot| {
+        let mut conflits = git::conflits(&depot.racine)?;
+        for conflit in &mut conflits {
+            conflit.chemin = depot.sortant(&conflit.chemin);
+        }
+        Ok(conflits)
+    })
 }
 
 #[tauri::command(async)]
 pub fn resoudre_conflit(etat: State<'_, Etat>, espace: String, chemin: String, choix: Choix) -> Resultat<()> {
     let horodatage = maintenant("%Y-%m-%d %Hh%M");
-    etat.dans_depot(&espace, |racine| git::resoudre(racine, &chemin, choix, &horodatage))
+    etat.dans_depot(&espace, |depot| git::resoudre(&depot.racine, &depot.entrant(&chemin), choix, &horodatage))
 }
 
 #[tauri::command(async)]
 pub fn continuer_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
-    etat.dans_depot(&espace, git::continuer)
+    etat.dans_depot(&espace, |depot| git::continuer(&depot.racine).map(|b| bilan_de(depot, b)))
 }
 
 #[tauri::command(async)]
 pub fn abandonner_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<EtatSynchro> {
-    etat.dans_depot(&espace, |racine| {
-        git::abandonner(racine)?;
-        git::etat(racine)
+    etat.dans_depot(&espace, |depot| {
+        git::abandonner(&depot.racine)?;
+        git::etat(&depot.racine)
     })
 }
 
@@ -465,7 +485,7 @@ pub fn ignorer_secret(etat: State<'_, Etat>, espace: String, empreinte: String) 
     if empreinte.is_empty() || !empreinte.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(Erreur::message("empreinte invalide"));
     }
-    etat.dans_depot(&espace, |racine| secrets::ignorer(racine, &empreinte))
+    etat.dans_depot(&espace, |depot| secrets::ignorer(&depot.racine, &empreinte))
 }
 
 /// Secrets présents dans un texte en cours de frappe, pour les signaler avant la synchronisation.
@@ -476,8 +496,8 @@ pub fn analyser_secrets(
     chemin: String,
     texte: String,
 ) -> Resultat<Vec<secrets::Trouvaille>> {
-    let racine = etat.racine(&espace)?;
-    Ok(secrets::analyser(&chemin, &texte, &secrets::charger_ignores(&racine)))
+    let depot = etat.depot(&espace)?;
+    Ok(secrets::analyser(&chemin, &texte, &secrets::charger_ignores(&depot.racine)))
 }
 
 // --- Favoris ---
@@ -552,7 +572,7 @@ pub fn masquer_fenetre(fenetre: tauri::WebviewWindow) {
 
 #[tauri::command(async)]
 pub fn historique_note(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<Vec<Version>> {
-    etat.dans_depot(&espace, |racine| git::historique(racine, &chemin))
+    etat.dans_depot(&espace, |depot| git::historique(&depot.racine, &depot.entrant(&chemin)))
 }
 
 /// Enregistre l'état actuel de l'espace dans son historique local, sans rien envoyer.
@@ -560,7 +580,8 @@ pub fn historique_note(etat: State<'_, Etat>, espace: String, chemin: String) ->
 #[tauri::command(async)]
 pub fn enregistrer_version(etat: State<'_, Etat>, espace: String) -> Resultat<()> {
     let message = format!("notes: mise à jour du {}", maintenant("%Y-%m-%d %H:%M"));
-    etat.dans_depot(&espace, |racine| {
+    etat.dans_depot(&espace, |depot| {
+        let racine = &depot.racine;
         git::initialiser(racine)?;
         let actuel = git::etat(racine)?;
         // Conflit en cours ou espace verrouillé : l'historique n'est pas touché.
@@ -573,7 +594,7 @@ pub fn enregistrer_version(etat: State<'_, Etat>, espace: String) -> Resultat<()
 
 #[tauri::command(async)]
 pub fn version_note(etat: State<'_, Etat>, espace: String, commit: String, chemin: String) -> Resultat<String> {
-    etat.dans_depot(&espace, |racine| git::contenu_version(racine, &commit, &chemin))
+    etat.dans_depot(&espace, |depot| git::contenu_version(&depot.racine, &commit, &depot.entrant(&chemin)))
 }
 
 // --- Chiffrement ---
@@ -597,15 +618,15 @@ fn info_chiffrement(racine: &Path) -> InfoChiffrement {
 
 #[tauri::command(async)]
 pub fn etat_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<InfoChiffrement> {
-    Ok(info_chiffrement(&etat.racine(&espace)?))
+    Ok(info_chiffrement(&etat.depot(&espace)?.racine))
 }
 
 /// Active le chiffrement de l'espace. La clé est créée et rangée dans le Trousseau.
 #[tauri::command(async)]
 pub fn activer_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<InfoChiffrement> {
-    etat.dans_depot(&espace, |racine| {
-        git::activer_chiffrement(racine)?;
-        Ok(info_chiffrement(racine))
+    etat.dans_depot(&espace, |depot| {
+        git::activer_chiffrement(&depot.racine)?;
+        Ok(info_chiffrement(&depot.racine))
     })
 }
 
@@ -620,7 +641,7 @@ fn cle_de(racine: &Path) -> Resultat<(String, String)> {
 /// Clé secrète de l'espace, pour l'afficher ou la copier à la demande de l'utilisateur.
 #[tauri::command(async)]
 pub fn cle_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<String> {
-    Ok(cle_de(&etat.racine(&espace)?)?.1)
+    Ok(cle_de(&etat.depot(&espace)?.racine)?.1)
 }
 
 /// Enregistre la clé de l'espace dans un fichier choisi par l'utilisateur, lisible par lui seul.
@@ -629,7 +650,7 @@ pub fn exporter_cle(etat: State<'_, Etat>, espace: String, chemin: String) -> Re
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
     let nom = etat.config.lock().unwrap().espace(&espace)?.nom.clone();
-    let (destinataire, secret) = cle_de(&etat.racine(&espace)?)?;
+    let (destinataire, secret) = cle_de(&etat.depot(&espace)?.racine)?;
     let mut fichier = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&chemin)?;
     fichier.write_all(chiffrement::fichier_export(&nom, &destinataire, &secret).as_bytes())?;
     Ok(())
@@ -656,9 +677,9 @@ pub fn deverrouiller_espace(
     };
     let secret = chiffrement::extraire_cle(&texte)
         .ok_or_else(|| Erreur::message("aucune clé trouvée : elle commence par AGE-SECRET-KEY-"))?;
-    etat.dans_depot(&espace, |racine| {
-        git::deverrouiller(racine, &secret)?;
-        Ok(info_chiffrement(racine))
+    etat.dans_depot(&espace, |depot| {
+        git::deverrouiller(&depot.racine, &secret)?;
+        Ok(info_chiffrement(&depot.racine))
     })
 }
 
@@ -672,7 +693,8 @@ pub fn definir_distant(
     token: Option<String>,
 ) -> Resultat<Config> {
     let url = non_vide(url);
-    etat.dans_depot(&espace, |racine| {
+    etat.dans_depot(&espace, |depot| {
+        let racine = &depot.racine;
         git::definir_distant(racine, url.as_deref())?;
         if let (Some(url), Some(token)) = (&url, non_vide(token)) {
             git::enregistrer_token(racine, url, &token)?;
