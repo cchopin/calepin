@@ -2,7 +2,7 @@
 
 Application macOS de prise de notes. Les notes sont des fichiers Markdown standards, rangés dans des dossiers et (à terme) synchronisés avec GitHub par Git. Tout est intégré d'office : aucune extension à installer.
 
-État actuel : jalon 5 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets). Voir `CHANGELOG.md`.
+État actuel : jalon 6 sur 10 (espaces, arborescence, onglets, sauvegarde automatique, éditeur en live preview, tableaux visuels, diagrammes Mermaid, synchronisation Git, détection de secrets, notes de réunion, actions ouvertes). Voir `CHANGELOG.md`.
 
 ## Prérequis
 
@@ -111,6 +111,28 @@ Avant chaque commit, les fichiers ajoutés ou modifiés sont examinés : tokens 
 
 Un mot de passe n'est signalé que s'il en a l'allure (au moins 8 caractères, lettres mêlées de chiffres ou de symboles) : « mot de passe : inchangé » ne bloque rien.
 
+### Notes de réunion
+
+Cmd+Maj+M, même quand Carnet est en arrière-plan, ou menu Fichier > Note de réunion.
+
+- Carnet lit dans le Calendrier de macOS (où votre compte Exchange ou Outlook est configuré) la réunion en cours et celles qui commencent dans l'heure. Une seule : la note est créée aussitôt. Plusieurs : vous choisissez. Aucune : la note est vierge.
+- La note est créée dans `Réunions/AAAA-MM-JJ - <titre>.md`, avec la date, l'heure et les participants dans l'en-tête, le lien Teams de l'invitation, et les sections Ordre du jour, Notes, Décisions, Actions. Refaire le raccourci pour la même réunion rouvre la note existante.
+- Si une note du même titre existe à une date antérieure, un lien « Réunion précédente » y conduit.
+- **Espace** : l'espace nommé « pro », sinon l'espace affiché. Pour en imposer un autre, indiquez son identifiant dans `espace_reunions` de `config.json`.
+- **Raccourci** : `raccourci_reunion` dans `config.json` (par exemple `"CmdOrCtrl+Alt+R"`, ou `""` pour n'en avoir aucun), pris en compte au lancement suivant. Attention : Cmd+Maj+M est aussi le raccourci du micro dans Teams ; tant que Carnet est ouvert, c'est Carnet qui le reçoit.
+- **Modèle** : un fichier `.carnet/modeles/réunion.md` dans l'espace remplace le modèle fourni. Variables : `{{date}}`, `{{heure}}`, `{{titre}}`, `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.
+- **Accès au Calendrier** : macOS le demande au premier usage. En cas de refus, la note est vierge ; l'accès se rétablit dans Réglages Système > Confidentialité et sécurité > Calendriers. Carnet ne fait que lire, et seulement les événements du moment.
+
+### Actions ouvertes
+
+Une action s'écrit `- [ ] @personne tâche (AAAA-MM-JJ)` ; la personne et l'échéance sont facultatives.
+
+La vue « Actions ouvertes » (barre latérale, ou Cmd+Maj+A) rassemble les cases non cochées de tous les espaces, de l'échéance la plus proche à la plus lointaine, les retards en évidence. Elle se filtre par espace, par personne et par échéance. Un clic sur une action ouvre sa note à la bonne ligne. Les cases écrites dans un bloc de code ou dans l'en-tête ne comptent pas.
+
+### Compte rendu par mail
+
+Sur une note de réunion, le bouton « Compte rendu par mail » (ou menu Fichier > Compte rendu par mail, pour n'importe quelle note) prépare un brouillon : objet, décisions, actions avec leurs échéances. Le texte reste modifiable, puis s'ouvre dans la messagerie par défaut ou se copie dans le presse-papiers. Rien n'est envoyé par Carnet, et les destinataires restent à ajouter.
+
 ### Raccourcis
 
 | Raccourci | Action |
@@ -120,6 +142,8 @@ Un mot de passe n'est signalé que s'il en a l'allure (au moins 8 caractères, l
 | Cmd+S | Enregistrer tout de suite |
 | Cmd+W | Fermer l'onglet |
 | Cmd+Maj+S | Synchroniser l'espace maintenant |
+| Cmd+Maj+M | Note de réunion (raccourci global, réglable) |
+| Cmd+Maj+A | Actions ouvertes |
 | Cmd+Option+T | Insérer un tableau |
 | Cmd+clic | Ouvrir un lien sur la ligne en cours d'édition |
 | F2 | Renommer l'élément sélectionné dans l'arborescence |
@@ -127,7 +151,7 @@ Un mot de passe n'est signalé que s'il en a l'allure (au moins 8 caractères, l
 
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais.
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, et `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Le seul accès réseau est celui de Git vers le dépôt distant que vous avez indiqué ; les images distantes ne sont pas chargées.

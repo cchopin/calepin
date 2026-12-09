@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { ask } from "@tauri-apps/plugin-dialog";
+import { tick } from "svelte";
 import * as api from "./api";
 import { dossierParent, estDansDossier, remplacerPrefixe, titre } from "./chemins";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
@@ -40,6 +41,13 @@ export const etat = $state({
   menu: null as Menu | null,
   dialogueEspace: false,
   dialogueTableau: false,
+  /** Zone principale : les notes, ou la vue des actions ouvertes. */
+  vue: "notes" as "notes" | "actions",
+  /** Réunions parmi lesquelles choisir pour la note de réunion. */
+  dialogueReunion: null as api.Evenement[] | null,
+  dialogueCompteRendu: false,
+  /** Espace des notes de réunion, s'il est fixé dans la configuration. */
+  espaceReunions: null as string | null,
   erreur: null as string | null,
   sauvegardeEnErreur: false,
   /** Statistiques de la note active, tenues à jour par l'éditeur. */
@@ -98,6 +106,7 @@ export function ongletActif(): Onglet | undefined {
 function appliquerConfig(config: api.Config) {
   etat.espaces = config.espaces;
   etat.inactiviteMinutes = config.inactivite_minutes;
+  etat.espaceReunions = config.espace_reunions;
   const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
   etat.espaceActif = actif?.id ?? null;
   etat.dossierCourant = "";
@@ -164,6 +173,7 @@ export async function retirerEspaceActif() {
 // --- Onglets et sauvegarde ---
 
 export async function ouvrirNote(espace: string, chemin: string) {
+  etat.vue = "notes";
   const existant = etat.onglets.find((o) => o.espace === espace && o.chemin === chemin);
   if (existant) {
     etat.actif = existant.id;
@@ -233,6 +243,57 @@ async function ecrire(id: number) {
 
 export async function enregistrerTout() {
   await Promise.all(etat.onglets.map((o) => enregistrer(o.id)));
+}
+
+// --- Notes de réunion ---
+
+/** Espace qui reçoit les notes de réunion : celui de la configuration, sinon « pro », sinon l'espace affiché. */
+function espaceDesReunions(): string | null {
+  const choisi =
+    etat.espaces.find((e) => e.id === etat.espaceReunions) ?? etat.espaces.find((e) => e.nom.toLowerCase() === "pro");
+  return choisi?.id ?? etat.espaceActif;
+}
+
+let reunionDemandee = false;
+
+/** Note de réunion depuis le Calendrier : directe s'il n'y a qu'une réunion, au choix s'il y en a plusieurs. */
+export async function noteReunion() {
+  if (reunionDemandee || etat.dialogueReunion) return;
+  reunionDemandee = true;
+  try {
+    let evenements: api.Evenement[] = [];
+    try {
+      const reponse = await api.evenementsProches();
+      evenements = reponse.evenements;
+      if (!reponse.acces) {
+        etat.erreur =
+          "Carnet n'a pas accès au Calendrier : la note est vierge. L'accès se règle dans Réglages Système, Confidentialité et sécurité, Calendriers.";
+      }
+    } catch (e) {
+      signaler(e);
+    }
+    if (evenements.length > 1) etat.dialogueReunion = evenements;
+    else await creerNoteReunion(evenements[0] ?? null);
+  } finally {
+    reunionDemandee = false;
+  }
+}
+
+export async function creerNoteReunion(evenement: api.Evenement | null) {
+  etat.dialogueReunion = null;
+  const espace = espaceDesReunions();
+  if (!espace) return;
+  const chemin = await essayer(() => api.creerNoteReunion(espace, evenement));
+  if (chemin === undefined) return;
+  if (espace !== etat.espaceActif) await changerEspace(espace);
+  deplier(dossierParent(chemin));
+  await rafraichirArbre();
+  await ouvrirNote(espace, chemin);
+  await tick();
+  // Le curseur attend sous « Notes », prêt pour la prise de notes.
+  const lignes = (etat.actif !== null ? pont.texte(etat.actif) : null)?.split("\n") ?? [];
+  const notes = lignes.findIndex((l) => /^##\s+Notes\s*$/.test(l));
+  if (notes >= 0) pont.allerALigne(notes + 2);
 }
 
 // --- Menus contextuels ---
@@ -425,6 +486,15 @@ function surMenu(identifiant: string) {
       break;
     case "fermer-onglet":
       if (etat.actif !== null) void fermerOnglet(etat.actif);
+      break;
+    case "note-reunion":
+      void noteReunion();
+      break;
+    case "actions-ouvertes":
+      etat.vue = etat.vue === "actions" ? "notes" : "actions";
+      break;
+    case "compte-rendu":
+      if (etat.actif !== null) etat.dialogueCompteRendu = true;
       break;
     default:
       crochets.menu(identifiant);

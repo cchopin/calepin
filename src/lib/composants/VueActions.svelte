@@ -1,0 +1,207 @@
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import * as api from "../api";
+  import { aplatir, dateLisible, enRetard, filtrer, filtresVides, jour, personnes, type ActionSituee } from "../actions";
+  import { titre } from "../chemins";
+  import { couleurEspace } from "../espaces";
+  import { enregistrerTout, etat, ouvrirNote, pont, signaler } from "../etat.svelte";
+  import Icone from "./Icone.svelte";
+
+  let toutes = $state<ActionSituee[]>([]);
+  let charge = $state(false);
+  let filtres = $state(filtresVides());
+
+  const aujourdhui = jour(new Date());
+  const visibles = $derived(filtrer(toutes, filtres, aujourdhui));
+  const noms = $derived(personnes(toutes));
+  const nomEspace = (id: string) => etat.espaces.find((e) => e.id === id)?.nom ?? id;
+  const nomNote = (chemin: string) => titre(chemin.split("/").pop() ?? chemin);
+
+  async function charger() {
+    try {
+      // Les notes en cours de frappe sont écrites d'abord : le relevé lit les fichiers.
+      await enregistrerTout();
+      toutes = aplatir(await api.listerActions());
+    } catch (e) {
+      signaler(e);
+    } finally {
+      charge = true;
+    }
+  }
+
+  async function ouvrir(action: ActionSituee) {
+    await ouvrirNote(action.espace, action.chemin);
+    await tick();
+    pont.allerALigne(action.ligne);
+  }
+
+  onMount(charger);
+</script>
+
+<section class="vue" aria-labelledby="titre-actions">
+  <header>
+    <h1 id="titre-actions">Actions ouvertes</h1>
+    <span class="compte">{visibles.length}{visibles.length === toutes.length ? "" : ` sur ${toutes.length}`}</span>
+    <span class="pousse"></span>
+    <select aria-label="Espace" bind:value={filtres.espace}>
+      <option value={null}>Tous les espaces</option>
+      {#each etat.espaces as espace (espace.id)}
+        <option value={espace.id}>{espace.nom}</option>
+      {/each}
+    </select>
+    <select aria-label="Personne" bind:value={filtres.personne}>
+      <option value={null}>Tout le monde</option>
+      {#each noms as nom (nom)}
+        <option value={nom}>@{nom}</option>
+      {/each}
+    </select>
+    <select aria-label="Échéance" bind:value={filtres.echeance}>
+      <option value="toutes">Toutes les échéances</option>
+      <option value="retard">En retard</option>
+      <option value="aujourdhui">Aujourd'hui</option>
+      <option value="semaine">Dans les 7 jours</option>
+      <option value="sans">Sans échéance</option>
+    </select>
+    <button title="Relire les notes" onclick={() => void charger()}>Actualiser</button>
+  </header>
+
+  <div class="liste">
+    {#each visibles as action (action.espace + ":" + action.chemin + ":" + action.ligne)}
+      <button class="action" title="Ouvrir la note à cette ligne" onclick={() => void ouvrir(action)}>
+        <span class="case" aria-hidden="true"></span>
+        <span class="texte">{action.texte}</span>
+        {#if action.echeance}
+          <span class="echeance" class:retard={enRetard(action, aujourdhui)}>{dateLisible(action.echeance)}</span>
+        {/if}
+        <span class="source">
+          <span class="point" style:background={couleurEspace(action.espace)}></span>
+          {nomEspace(action.espace)}
+          <Icone nom="chevron-droit" taille={10} />
+          {nomNote(action.chemin)}
+        </span>
+      </button>
+    {:else}
+      {#if charge}
+        <div class="vide">
+          <Icone nom="coche" taille={28} />
+          <p>{toutes.length === 0 ? "Aucune action ouverte." : "Aucune action ne correspond à ces filtres."}</p>
+          <p class="aide">Une action s'écrit <code>- [ ] @personne tâche (AAAA-MM-JJ)</code> dans une note.</p>
+        </div>
+      {/if}
+    {/each}
+  </div>
+</section>
+
+<style>
+  .vue {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 20px 12px;
+    border-bottom: 1px solid var(--bord);
+  }
+  h1 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .compte {
+    padding: 1px 7px;
+    border-radius: 9px;
+    background: var(--fond-survol);
+    color: var(--texte-discret);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pousse {
+    flex: 1;
+  }
+  .liste {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 12px 20px;
+  }
+  .action {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    text-align: left;
+  }
+  .action:hover {
+    background: var(--fond-survol);
+  }
+  .case {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    border: 1.5px solid var(--texte-discret);
+    border-radius: 4px;
+  }
+  .texte {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .echeance {
+    flex-shrink: 0;
+    padding: 1px 7px;
+    border-radius: 9px;
+    background: var(--fond-survol);
+    color: var(--texte-discret);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .echeance.retard {
+    background: var(--erreur-fond);
+    color: var(--erreur-texte);
+  }
+  .source {
+    flex-shrink: 0;
+    max-width: 38%;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--texte-discret);
+    font-size: 11.5px;
+  }
+  .point {
+    width: 7px;
+    height: 7px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .vide {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-top: 14vh;
+    color: var(--texte-discret);
+  }
+  .vide p {
+    margin: 0;
+  }
+  .aide {
+    font-size: 12px;
+  }
+  code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--code-fond);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+</style>

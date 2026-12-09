@@ -11,6 +11,33 @@ export interface Config {
   espaces: Espace[];
   espace_actif: string | null;
   inactivite_minutes: number;
+  espace_reunions: string | null;
+}
+
+/** Réunion du Calendrier proposée pour une note. Les heures sont locales, `AAAA-MM-JJTHH:MM`. */
+export interface Evenement {
+  titre: string;
+  debut: string;
+  fin: string;
+  lieu: string | null;
+  participants: string[];
+  lien_teams: string | null;
+  en_cours: boolean;
+}
+
+export interface Action {
+  chemin: string;
+  /** Numéro de ligne dans la note, à partir de 1. */
+  ligne: number;
+  texte: string;
+  personnes: string[];
+  /** Échéance au format AAAA-MM-JJ. */
+  echeance: string | null;
+}
+
+export interface ActionsEspace {
+  espace: string;
+  actions: Action[];
 }
 
 export interface EtatSynchro {
@@ -74,6 +101,12 @@ export const ignorerSecret = (espace: string, empreinte: string) =>
 export const definirDistant = (espace: string, url: string | null, token: string | null) =>
   invoke<Config>("definir_distant", { espace, url, token });
 export const quitter = () => invoke<void>("quitter");
+
+/** `acces` est faux si Carnet n'est pas autorisé à lire le Calendrier. */
+export const evenementsProches = () => invoke<{ acces: boolean; evenements: Evenement[] }>("evenements_proches");
+export const creerNoteReunion = (espace: string, evenement: Evenement | null) =>
+  invoke<string>("creer_note_reunion", { espace, evenement });
+export const listerActions = () => invoke<ActionsEspace[]>("lister_actions");
 export const creerEspacesParDefaut = () => invoke<Config>("creer_espaces_par_defaut");
 export const retirerEspace = (id: string) => invoke<Config>("retirer_espace", { id });
 export const definirEspaceActif = (id: string) => invoke<void>("definir_espace_actif", { id });

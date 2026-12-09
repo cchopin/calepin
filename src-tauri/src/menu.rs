@@ -20,6 +20,8 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
     let fichier = SubmenuBuilder::new(app, "Fichier")
         .item(&MenuItemBuilder::with_id("nouvelle-note", "Nouvelle note").accelerator("CmdOrCtrl+N").build(app)?)
+        // Sans raccourci affiché : celui de la note de réunion est global et réglable.
+        .item(&MenuItemBuilder::with_id("note-reunion", "Note de réunion").build(app)?)
         .item(
             &MenuItemBuilder::with_id("nouveau-dossier", "Nouveau dossier")
                 .accelerator("CmdOrCtrl+Shift+N")
@@ -35,6 +37,8 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 .build(app)?,
         )
         .item(&MenuItemBuilder::with_id("depot-distant", "Dépôt distant...").build(app)?)
+        .separator()
+        .item(&MenuItemBuilder::with_id("compte-rendu", "Compte rendu par mail...").build(app)?)
         .build()?;
 
     let edition = SubmenuBuilder::new(app, "Édition")
@@ -65,12 +69,20 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&diagrammes)
         .build()?;
 
+    let affichage = SubmenuBuilder::new(app, "Affichage")
+        .item(
+            &MenuItemBuilder::with_id("actions-ouvertes", "Actions ouvertes")
+                .accelerator("CmdOrCtrl+Shift+A")
+                .build(app)?,
+        )
+        .build()?;
+
     let fenetre = SubmenuBuilder::new(app, "Fenêtre")
         .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
         .item(&PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?)
         .build()?;
 
-    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &insertion, &fenetre]).build()
+    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &insertion, &affichage, &fenetre]).build()
 }
 
 pub fn relayer(app: &AppHandle, identifiant: &str) {

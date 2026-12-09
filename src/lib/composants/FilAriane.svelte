@@ -7,6 +7,8 @@
   const onglet = $derived(ongletActif());
   const espace = $derived(etat.espaces.find((e) => e.id === onglet?.espace));
   const parties = $derived(onglet ? onglet.chemin.split("/") : []);
+  // Note de réunion : `type: réunion` dans l'en-tête YAML.
+  const reunion = $derived(/^---\r?\n(?:.*\r?\n)*?type:\s*["']?r[ée]union\b/.test(onglet?.contenu ?? ""));
 </script>
 
 {#if onglet}
@@ -17,6 +19,12 @@
       <Icone nom="chevron-droit" taille={11} />
       <span class:courant={i === parties.length - 1}>{i === parties.length - 1 ? titre(partie) : partie}</span>
     {/each}
+    {#if reunion}
+      <span class="pousse"></span>
+      <button title="Préparer un mail avec les décisions et les actions" onclick={() => (etat.dialogueCompteRendu = true)}>
+        Compte rendu par mail
+      </button>
+    {/if}
   </nav>
 {/if}
 
@@ -39,6 +47,14 @@
     border-radius: 3px;
   }
   .courant {
+    color: var(--texte);
+  }
+  .pousse {
+    flex: 1;
+  }
+  button {
+    padding: 2px 9px;
+    font-size: 11.5px;
     color: var(--texte);
   }
 </style>

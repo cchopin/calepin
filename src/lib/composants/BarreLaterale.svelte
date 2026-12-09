@@ -35,6 +35,16 @@
     </button>
   {/if}
 
+  <button
+    class="raccourci"
+    class:actif={etat.vue === "actions"}
+    title="Toutes les cases non cochées (Cmd+Maj+A)"
+    onclick={() => (etat.vue = etat.vue === "actions" ? "notes" : "actions")}
+  >
+    <Icone nom="coche" taille={15} />
+    Actions ouvertes
+  </button>
+
   <div class="section">
     <span class="libelle">Notes</span>
     <span class="compte">{total}</span>
@@ -107,6 +117,26 @@
   .espace:hover {
     background: var(--fond-survol);
     border-color: var(--bord);
+  }
+  .raccourci {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 6px 10px 0;
+    padding: 5px 12px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--texte-discret);
+    text-align: left;
+  }
+  .raccourci:hover {
+    background: var(--fond-survol);
+    color: var(--texte);
+  }
+  .raccourci.actif {
+    background: var(--fond-actif);
+    color: var(--texte);
   }
   .pastille {
     width: 24px;

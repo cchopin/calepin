@@ -2,9 +2,11 @@
   import { onMount } from "svelte";
   import BarreEtat from "./lib/composants/BarreEtat.svelte";
   import BarreLaterale from "./lib/composants/BarreLaterale.svelte";
+  import DialogueCompteRendu from "./lib/composants/DialogueCompteRendu.svelte";
   import DialogueConflits from "./lib/composants/DialogueConflits.svelte";
   import DialogueDistant from "./lib/composants/DialogueDistant.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
+  import DialogueReunion from "./lib/composants/DialogueReunion.svelte";
   import DialogueSecrets from "./lib/composants/DialogueSecrets.svelte";
   import DialogueTableau from "./lib/composants/DialogueTableau.svelte";
   import Editeur from "./lib/composants/Editeur.svelte";
@@ -12,6 +14,7 @@
   import Icone from "./lib/composants/Icone.svelte";
   import MenuContextuel from "./lib/composants/MenuContextuel.svelte";
   import Onglets from "./lib/composants/Onglets.svelte";
+  import VueActions from "./lib/composants/VueActions.svelte";
   import { creerEspacesParDefaut, etat, initialiser } from "./lib/etat.svelte";
   import { demarrer, synchro } from "./lib/synchro.svelte";
 
@@ -43,9 +46,13 @@
     <BarreLaterale />
     <main>
       <Onglets />
-      <FilAriane />
-      <Editeur />
-      <BarreEtat />
+      <!-- L'éditeur reste monté sous la vue des actions : il garde l'état des onglets. -->
+      <div class="notes" class:cache={etat.vue !== "notes"}>
+        <FilAriane />
+        <Editeur />
+        <BarreEtat />
+      </div>
+      {#if etat.vue === "actions"}<VueActions />{/if}
     </main>
   </div>
 {/if}
@@ -53,6 +60,8 @@
 {#if etat.menu}<MenuContextuel />{/if}
 {#if etat.dialogueEspace}<DialogueEspace />{/if}
 {#if etat.dialogueTableau}<DialogueTableau />{/if}
+{#if etat.dialogueReunion}<DialogueReunion />{/if}
+{#if etat.dialogueCompteRendu}<DialogueCompteRendu />{/if}
 {#if synchro.dialogueDistant}<DialogueDistant />{/if}
 {#if synchro.conflits}<DialogueConflits espace={synchro.conflits} />{/if}
 {#if synchro.secrets}<DialogueSecrets espace={synchro.secrets} />{/if}
@@ -83,6 +92,15 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
+  }
+  .notes {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .notes.cache {
+    display: none;
   }
   .accueil {
     height: 100vh;

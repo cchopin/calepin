@@ -2,6 +2,14 @@
 
 ## Non publié
 
+### Jalon 6 : notes de réunion et actions ouvertes
+
+- Note de réunion préremplie depuis le Calendrier de macOS, par un raccourci global (Cmd+Maj+M, réglable).
+- Modèle de note de réunion, lien Teams de l'invitation, lien vers la réunion précédente du même titre.
+- Vue « Actions ouvertes » sur tous les espaces, filtrable par espace, personne et échéance.
+- Compte rendu par mail : brouillon avec décisions et actions, ouvert dans la messagerie ou copié.
+- Correction : les liens web des notes ne s'ouvraient pas, faute d'autorisation dans la configuration.
+
 ### Jalon 5 : synchronisation Git et détection de secrets
 
 - Chaque espace est un dépôt Git : récupération au lancement, commit et envoi automatiques après 5 minutes d'inactivité et à la fermeture.

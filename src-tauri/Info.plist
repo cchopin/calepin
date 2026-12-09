@@ -9,6 +9,10 @@
   <array>
     <string>fr</string>
   </array>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Carnet lit vos réunions du moment pour préremplir les notes de réunion.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>Carnet lit vos réunions du moment pour préremplir les notes de réunion.</string>
   <key>CFBundleAllowMixedLocalizations</key>
   <true/>
 </dict>

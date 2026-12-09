@@ -6,10 +6,13 @@ use std::sync::{Arc, Mutex};
 
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::actions::Action;
+use crate::calendrier;
 use crate::config::{self, Config};
+use crate::reunions::{self, Evenement};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
 use crate::fichiers::{self, Noeud};
@@ -322,4 +325,48 @@ pub fn definir_distant(
 #[tauri::command]
 pub fn quitter(app: AppHandle) {
     app.exit(0);
+}
+
+// --- Notes de réunion et actions ---
+
+/// Appelé par le raccourci global : montre la fenêtre et demande une note de réunion à l'interface.
+pub fn note_reunion_demandee(app: &AppHandle) {
+    if let Some(fenetre) = app.get_webview_window("main") {
+        let _ = fenetre.unminimize();
+        let _ = fenetre.show();
+        let _ = fenetre.set_focus();
+    }
+    let _ = app.emit(crate::menu::EVENEMENT, "note-reunion");
+}
+
+/// Réunion en cours et réunions de l'heure qui vient, lues dans le Calendrier de macOS.
+#[tauri::command(async)]
+pub fn evenements_proches() -> Resultat<calendrier::Reponse> {
+    calendrier::evenements_proches()
+}
+
+/// Crée la note de réunion (vierge si `evenement` est absent) et renvoie son chemin dans l'espace.
+#[tauri::command(async)]
+pub fn creer_note_reunion(etat: State<'_, Etat>, espace: String, evenement: Option<Evenement>) -> Resultat<String> {
+    reunions::creer(&etat.racine(&espace)?, evenement.as_ref(), chrono::Local::now().naive_local())
+}
+
+#[derive(serde::Serialize)]
+pub struct ActionsEspace {
+    pub espace: String,
+    pub actions: Vec<Action>,
+}
+
+/// Cases non cochées de toutes les notes de tous les espaces.
+#[tauri::command(async)]
+pub fn lister_actions(etat: State<'_, Etat>) -> Vec<ActionsEspace> {
+    let espaces = etat.config.lock().unwrap().espaces.clone();
+    espaces
+        .into_iter()
+        .map(|e| ActionsEspace {
+            // Un espace illisible (disque absent) ne masque pas les autres.
+            actions: crate::actions::lister(&e.chemin).unwrap_or_default(),
+            espace: e.id,
+        })
+        .collect()
 }

@@ -26,6 +26,16 @@ pub struct Config {
     /// Minutes sans modification avant le commit et l'envoi automatiques.
     #[serde(default = "inactivite_par_defaut")]
     pub inactivite_minutes: u32,
+    /// Raccourci global qui crée une note de réunion. Vide : pas de raccourci.
+    #[serde(default = "raccourci_par_defaut")]
+    pub raccourci_reunion: String,
+    /// Espace qui reçoit les notes de réunion. Absent : l'espace « pro », sinon l'espace affiché.
+    #[serde(default)]
+    pub espace_reunions: Option<String>,
+}
+
+fn raccourci_par_defaut() -> String {
+    "CmdOrCtrl+Shift+M".to_string()
 }
 
 fn inactivite_par_defaut() -> u32 {
@@ -34,7 +44,13 @@ fn inactivite_par_defaut() -> u32 {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { espaces: Vec::new(), espace_actif: None, inactivite_minutes: inactivite_par_defaut() }
+        Config {
+            espaces: Vec::new(),
+            espace_actif: None,
+            inactivite_minutes: inactivite_par_defaut(),
+            raccourci_reunion: raccourci_par_defaut(),
+            espace_reunions: None,
+        }
     }
 }
 
@@ -100,6 +116,8 @@ mod tests {
             }],
             espace_actif: Some("pro".into()),
             inactivite_minutes: 10,
+            raccourci_reunion: "CmdOrCtrl+Alt+R".into(),
+            espace_reunions: Some("pro".into()),
         };
         enregistrer(d.path(), &config).unwrap();
         assert_eq!(charger(d.path()).unwrap(), config);
@@ -109,7 +127,9 @@ mod tests {
     fn une_config_ancienne_recoit_le_delai_par_defaut() {
         let d = tempfile::tempdir().unwrap();
         fs::write(d.path().join("config.json"), r#"{"espaces":[],"espace_actif":null}"#).unwrap();
-        assert_eq!(charger(d.path()).unwrap().inactivite_minutes, 5);
+        let config = charger(d.path()).unwrap();
+        assert_eq!(config.inactivite_minutes, 5);
+        assert_eq!(config.raccourci_reunion, "CmdOrCtrl+Shift+M");
     }
 
     #[test]

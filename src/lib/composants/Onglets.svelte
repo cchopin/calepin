@@ -3,6 +3,11 @@
   import { etat, fermerOnglet } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import IndicateurSynchro from "./IndicateurSynchro.svelte";
+
+  function activer(id: number) {
+    etat.actif = id;
+    etat.vue = "notes";
+  }
 </script>
 
 <div class="barre" data-tauri-drag-region>
@@ -10,14 +15,14 @@
     {#each etat.onglets as onglet (onglet.id)}
       <div
         class="onglet"
-        class:actif={onglet.id === etat.actif}
+        class:actif={onglet.id === etat.actif && etat.vue === "notes"}
         role="tab"
         tabindex="0"
         aria-selected={onglet.id === etat.actif}
         title="{etat.espaces.find((e) => e.id === onglet.espace)?.nom ?? onglet.espace} / {onglet.chemin}"
-        onclick={() => (etat.actif = onglet.id)}
+        onclick={() => activer(onglet.id)}
         onkeydown={(e) => {
-          if (e.key === "Enter") etat.actif = onglet.id;
+          if (e.key === "Enter") activer(onglet.id);
         }}
         onauxclick={(e) => {
           if (e.button === 1) void fermerOnglet(onglet.id);
