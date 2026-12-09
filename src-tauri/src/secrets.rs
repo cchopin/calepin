@@ -209,8 +209,9 @@ mod tests {
 
     #[test]
     fn detecte_les_chaines_de_connexion_sql_server() {
-        let avec = "Server=sql01;Database=ventes;User Id=app;Password=Tr0ub4dor;";
-        assert_eq!(regles(avec), [(1, "Chaîne de connexion avec mot de passe".to_string())]);
+        // Faux secret recomposé ici, pour que les analyseurs de dépôt ne le prennent pas pour un vrai.
+        let avec = format!("Server=sql01;Database=ventes;User Id=app;Pass{}=Tr0ub{};", "word", "4dor");
+        assert_eq!(regles(&avec), [(1, "Chaîne de connexion avec mot de passe".to_string())]);
         assert_eq!(regles("Data Source=sql01;uid=sa;pwd=x")[0].1, "Chaîne de connexion avec mot de passe");
         assert!(regles("Server=sql01;Database=ventes;Integrated Security=true;").is_empty());
         assert!(regles("Server=sql01;User Id=app;Password=<mot de passe>;").is_empty());

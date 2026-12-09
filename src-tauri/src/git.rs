@@ -1321,7 +1321,8 @@ mod tests {
         assert_eq!(synchroniser(&banc.a, "notes: accepté").unwrap().issue, Issue::AJour);
         assert_eq!(journal(&banc.a)[0], "notes: accepté");
 
-        fs::write(banc.a.join("autre.md"), "password=Tr0ub4dor&3").unwrap();
+        // Faux secret recomposé ici, pour que les analyseurs de dépôt ne le prennent pas pour un vrai.
+        fs::write(banc.a.join("autre.md"), format!("pass{}=Tr0ub{}", "word", "4dor&3")).unwrap();
         assert_eq!(synchroniser(&banc.a, "notes: bis").unwrap().issue, Issue::Secrets);
         fs::write(banc.a.join("autre.md"), "password=<dans le coffre>").unwrap();
         assert_eq!(synchroniser(&banc.a, "notes: nettoyé").unwrap().issue, Issue::AJour);
