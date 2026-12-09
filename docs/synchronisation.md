@@ -4,6 +4,15 @@ Chaque espace de Carnet est un dépôt Git. Pour retrouver vos notes sur un autr
 
 Comptez un dépôt distant par espace à synchroniser. Un espace sans dépôt distant reste sur son Mac.
 
+## Un seul dépôt pour tout, ou un par espace ?
+
+Un espace correspond à un dépôt. Deux façons de s'organiser :
+
+- **Un seul espace, un seul dépôt** : le plus simple. Créez un espace unique (par exemple `carnet`, dans `~/Carnet`) et rangez-y vos domaines dans des dossiers : `pro/`, `perso/`, `autres/`. Une seule synchronisation, une seule clé, et la recherche couvre tout.
+- **Plusieurs espaces, un dépôt chacun** : utile si une partie seulement doit être chiffrée, ou partagée avec un autre compte, ou absente de certains Mac.
+
+La suite vaut pour les deux : répétez simplement les étapes pour chaque espace si vous en avez plusieurs.
+
 ## Ce qu'il faut
 
 - Carnet installé sur chaque Mac (voir le [README](../README.md#installer)).
