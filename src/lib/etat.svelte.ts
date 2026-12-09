@@ -389,7 +389,8 @@ export function enregistrer(id: number): Promise<void> {
 async function ecrire(id: number) {
   const onglet = etat.onglets.find((o) => o.id === id);
   if (!onglet) return;
-  pont.normaliser(id);
+  // Une note seulement consultée n'est pas réécrite : ses tableaux restent tels quels.
+  if (onglet.modifie) pont.normaliser(id);
   const texte = pont.texte(id);
   if (texte === null || texte === onglet.contenu) {
     onglet.modifie = false;
@@ -926,7 +927,8 @@ function surMenu(identifiant: string) {
       break;
     case "exporter-html":
     case "exporter-pdf":
-      void import("./exports").then((m) => m.exporterNote(identifiant === "exporter-pdf" ? "pdf" : "html"));
+    case "exporter-md":
+      void import("./exports").then((m) => m.exporterNote(identifiant.slice("exporter-".length) as "html" | "pdf" | "md"));
       break;
     default:
       crochets.menu(identifiant);

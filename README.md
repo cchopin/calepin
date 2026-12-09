@@ -264,13 +264,14 @@ Fichier > « Historique de la note... » (Cmd+Maj+H, ou la palette) liste les ve
 - L'historique suit la note quand elle a été renommée ou déplacée.
 - Dans un espace chiffré, les versions sont déchiffrées à la lecture. Les versions d'avant l'activation du chiffrement restent consultables sur le Mac où il a été activé.
 
-### Export HTML et PDF
+### Export HTML, PDF et Markdown
 
-Fichier > « Exporter en HTML... » et « Exporter en PDF... » (aussi dans la palette) exportent la note ouverte à l'emplacement de votre choix.
+Fichier > « Exporter en HTML... », « Exporter en PDF... » et « Exporter en Markdown... » (aussi dans la palette) exportent la note ouverte à l'emplacement de votre choix.
 
 - **HTML** : un seul fichier autonome. Les styles, les images de l'espace et les diagrammes Mermaid (en SVG) y sont inclus ; il s'ouvre dans n'importe quel navigateur, sans Carnet et sans réseau.
 - **PDF** : le même rendu, mis en pages A4 par le système d'impression de macOS.
-- L'en-tête YAML n'est pas exporté. Les liens internes apparaissent par leur libellé. Les images distantes restent des liens vers leur adresse.
+- **Markdown** : un seul fichier `.md` lisible hors de Carnet. Les liens `[[...]]` deviennent leur texte et les images de l'espace sont incluses dans le fichier ; l'en-tête YAML, le code et les diagrammes Mermaid restent tels quels.
+- En HTML et en PDF, l'en-tête YAML n'est pas exporté. Les liens internes apparaissent par leur libellé. Les images distantes restent des liens vers leur adresse.
 - Le HTML écrit dans une note est exporté comme du texte, jamais interprété : une note ne peut pas glisser de script dans le fichier produit.
 - Les diagrammes sont rendus en thème clair, quel que soit le thème de l'application.
 

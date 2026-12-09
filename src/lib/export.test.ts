@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { markdownAutonome } from "./export";
 import { corpsHtml, enBase64, pageHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
 
 const ressources: Ressources = {
@@ -72,5 +73,28 @@ describe("images", () => {
     expect(typeImage("note.md")).toBeNull();
     expect(enBase64(new Uint8Array([72, 105, 33]))).toBe("SGkh");
     expect(enBase64(new Uint8Array(70000)).length).toBe(Math.ceil(70000 / 3) * 4);
+  });
+});
+
+describe("markdownAutonome", () => {
+  it("remplace les liens internes par leur texte", async () => {
+    const note = "Voir [[Plan]], [[Projets/Plan de reprise#étapes]], [[Plan|le plan]] et [[perso:Lectures]].\n";
+    expect(await markdownAutonome(note, ressources)).toBe("Voir Plan, Plan de reprise, le plan et Lectures.\n");
+  });
+
+  it("inclut les images locales et laisse les autres", async () => {
+    const note = '![a](assets/a.png) ![b](https://exemple.fr/b.png) ![c](<assets/c d.png> "titre")\n';
+    expect(await markdownAutonome(note, ressources)).toBe(
+      '![a](data:image/png;base64,AAAA#assets/a.png) ![b](https://exemple.fr/b.png) ![c](data:image/png;base64,AAAA#assets/c d.png "titre")\n',
+    );
+    const illisible = { image: async () => Promise.reject(new Error("absent")) };
+    expect(await markdownAutonome("![a](assets/a.png)", illisible)).toBe("![a](assets/a.png)");
+  });
+
+  it("ne touche ni au code ni à l'en-tête", async () => {
+    const note = "---\ntags: [a]\n---\n`[[Plan]]` et [[Plan]]\n\n```sql\nSELECT '[[x]]'; -- ![a](a.png)\n```\n~~~~\n[[y]]\n~~~\n[[z]]\n~~~~\n[[fin]]\n";
+    expect(await markdownAutonome(note, ressources)).toBe(
+      "---\ntags: [a]\n---\n`[[Plan]]` et Plan\n\n```sql\nSELECT '[[x]]'; -- ![a](a.png)\n```\n~~~~\n[[y]]\n~~~\n[[z]]\n~~~~\nfin\n",
+    );
   });
 });

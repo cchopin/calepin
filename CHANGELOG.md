@@ -2,6 +2,12 @@
 
 ## Non publié
 
+### Export en Markdown et corrections
+
+- Fichier > « Exporter en Markdown... » : un fichier `.md` autonome, liens internes remplacés par leur texte et images de l'espace incluses.
+- Une note s'ouvre en haut, et chaque onglet retrouve son défilement quand on y revient.
+- Une note seulement consultée n'est plus réécrite : ses tableaux ne sont réalignés que si elle a été modifiée.
+
 ### Renommer un espace
 
 - Menu des espaces > « Renommer cet espace... » : seul le nom affiché change, le dossier et le dépôt distant restent les mêmes. Les liens `[[ancien nom:Titre]]` sont corrigés dans tous les espaces, et les notes de réunion continuent d'aller dans l'espace qui s'appelait « pro ».

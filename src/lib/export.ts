@@ -139,3 +139,48 @@ export function enBase64(octets: Uint8Array): string {
   for (let i = 0; i < octets.length; i += 0x8000) binaire += String.fromCharCode(...octets.subarray(i, i + 0x8000));
   return btoa(binaire);
 }
+
+const LIEN_INTERNE = /\[\[([^\[\]\n]+?)\]\]/g;
+const IMAGE = /!\[([^\]\n]*)\]\((<[^>\n]+>|[^()\s]+)((?:\s+"[^"\n]*")?)\)/g;
+
+/** Texte lisible d'un lien `[[cible#ancre|libellé]]` hors de Carnet. */
+function texteDuLien(interieur: string): string {
+  const barre = interieur.indexOf("|");
+  if (barre >= 0 && interieur.slice(barre + 1).trim() !== "") return interieur.slice(barre + 1).trim();
+  const cible = (barre >= 0 ? interieur.slice(0, barre) : interieur).split("#")[0].trim();
+  const sansEspace = cible.includes(":") ? cible.slice(cible.indexOf(":") + 1) : cible;
+  return sansEspace.split("/").pop()!.trim() || interieur.trim();
+}
+
+/**
+ * Markdown lisible hors de Carnet, en un seul fichier : les liens `[[...]]` deviennent leur
+ * texte, les images locales sont incluses dans le fichier. Le code n'est pas touché.
+ */
+export async function markdownAutonome(markdown: string, ressources: Pick<Ressources, "image">): Promise<string> {
+  const lignes = markdown.split("\n");
+  let cloture: string | null = null;
+  for (let i = 0; i < lignes.length; i++) {
+    const barriere = /^\s{0,3}(`{3,}|~{3,})/.exec(lignes[i]);
+    if (cloture) {
+      if (barriere && barriere[1][0] === cloture[0] && barriere[1].length >= cloture.length) cloture = null;
+      continue;
+    }
+    if (barriere) {
+      cloture = barriere[1];
+      continue;
+    }
+    // Les passages entre accents graves sont du code : ils restent tels quels.
+    const morceaux = lignes[i].split(/(`+[^`]*`+)/);
+    for (let j = 0; j < morceaux.length; j += 2) {
+      let morceau = morceaux[j].replace(LIEN_INTERNE, (_, interieur: string) => texteDuLien(interieur));
+      for (const trouve of [...morceau.matchAll(IMAGE)]) {
+        const src = trouve[2].replace(/^<|>$/g, "");
+        const donnees = await ressources.image(src).catch(() => null);
+        if (donnees) morceau = morceau.replace(trouve[0], `![${trouve[1]}](${donnees}${trouve[3]})`);
+      }
+      morceaux[j] = morceau;
+    }
+    lignes[i] = morceaux.join("");
+  }
+  return lignes.join("\n");
+}

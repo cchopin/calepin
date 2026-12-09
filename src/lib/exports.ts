@@ -1,10 +1,11 @@
-// Export de la note ouverte en page HTML autonome ou en PDF.
+// Export de la note ouverte en page HTML autonome, en PDF ou en Markdown.
 
 import * as api from "./api";
 import { dossierParent, nomDeBase, titre } from "./chemins";
 import { cheminImage } from "./editeur/liens";
 import { rendre } from "./editeur/mermaid";
 import { enregistrer, informer, ongletActif, pont, signaler } from "./etat.svelte";
+import { markdownAutonome } from "./export";
 import { corpsHtml, enBase64, pageHtml, STYLES, titreDocument, typeImage, type Ressources } from "./export";
 
 let enCours = false;
@@ -43,7 +44,7 @@ async function enPdf(nom: string, corps: string): Promise<string | null> {
   }
 }
 
-export async function exporterNote(format: "html" | "pdf") {
+export async function exporterNote(format: "html" | "pdf" | "md") {
   const onglet = ongletActif();
   if (!onglet || enCours) return;
   enCours = true;
@@ -51,11 +52,17 @@ export async function exporterNote(format: "html" | "pdf") {
     await enregistrer(onglet.id);
     const texte = pont.texte(onglet.id) ?? onglet.contenu;
     const nom = titre(nomDeBase(onglet.chemin));
-    const corps = await corpsHtml(texte, ressources(onglet.espace, onglet.chemin));
-    const chemin =
-      format === "pdf"
-        ? await enPdf(nom, corps)
-        : await api.exporterFichier(`${nom}.html`, new TextEncoder().encode(pageHtml(titreDocument(texte, nom), corps)));
+    const sources = ressources(onglet.espace, onglet.chemin);
+    let chemin: string | null;
+    if (format === "md") {
+      chemin = await api.exporterFichier(`${nom}.md`, new TextEncoder().encode(await markdownAutonome(texte, sources)));
+    } else {
+      const corps = await corpsHtml(texte, sources);
+      chemin =
+        format === "pdf"
+          ? await enPdf(nom, corps)
+          : await api.exporterFichier(`${nom}.html`, new TextEncoder().encode(pageHtml(titreDocument(texte, nom), corps)));
+    }
     if (chemin) informer(`Note exportée : ${chemin}`);
   } catch (e) {
     signaler(e);

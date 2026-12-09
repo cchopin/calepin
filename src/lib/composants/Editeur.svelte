@@ -45,6 +45,8 @@
   let courant: number | null = null;
   /** État CodeMirror (texte, sélection, historique) des onglets en arrière-plan. */
   const etats = new Map<number, EditorState>();
+  /** Défilement de chaque onglet quitté, pour le retrouver au retour. */
+  const defilements = new Map<number, ReturnType<EditorView["scrollSnapshot"]>>();
 
   /** Textes de la recherche dans la note. */
   const PHRASES = {
@@ -346,6 +348,7 @@
     };
     pont.oublier = (id) => {
       etats.delete(id);
+      defilements.delete(id);
       if (courant === id) courant = null;
     };
 
@@ -366,12 +369,20 @@
   $effect(() => {
     const id = etat.actif;
     if (!vue || id === courant) return;
-    if (courant !== null) etats.set(courant, vue.state);
+    if (courant !== null) {
+      etats.set(courant, vue.state);
+      defilements.set(courant, vue.scrollSnapshot());
+    }
     courant = id;
     if (id === null) return;
     const contenu = untrack(() => etat.onglets.find((o) => o.id === id)?.contenu ?? "");
     vue.setState(etats.get(id) ?? creerEtat(contenu, id));
     etats.delete(id);
+    // Une note retrouve son défilement ; une note qu'on ouvre commence en haut.
+    const defilement = defilements.get(id);
+    defilements.delete(id);
+    // La marge garde l'espace du haut de la page au-dessus de la première ligne.
+    vue.dispatch({ effects: defilement ?? EditorView.scrollIntoView(0, { y: "start", yMargin: 200 }) });
     etat.stats = statistiques(vue.state.doc.toString());
     vue.focus();
   });
