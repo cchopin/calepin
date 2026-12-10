@@ -247,7 +247,7 @@
               {:else}
                 <button
                   class="raccourci"
-                  title="Voir le modèle"
+                  title="Ouvrir le modèle"
                   onclick={() => void voirModele(modele)}
                   oncontextmenu={(e) => {
                     e.preventDefault();

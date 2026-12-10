@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié
+
+- Modèles : un modèle fourni s'ouvre dans un onglet comme les autres, au lieu d'une fenêtre d'aperçu. Au premier clic, il est copié dans l'espace.
+
 ## 0.5.3 - 2026-12-10
 
 - Barre latérale : les notes et les dossiers se rangent à la main. Glisser un élément entre deux autres le place là ; l'ordre est gardé dans les réglages de l'espace et suit la synchronisation. « Ranger par ordre alphabétique », au clic droit sur un dossier ou sur le fond de la barre, rend l'ordre habituel.

@@ -1053,12 +1053,6 @@ pub fn associer_modele(etat: State<'_, Etat>, espace: String, dossier: String, m
 }
 
 /// Crée au besoin le fichier du modèle dans l'espace et renvoie son chemin, pour l'ouvrir.
-/// Texte d'un modèle, pour le montrer sans créer de note ni de fichier.
-#[tauri::command(async)]
-pub fn lire_modele(etat: State<'_, Etat>, espace: String, nom: String) -> Resultat<String> {
-    modeles::lire(&etat.racine(&espace)?, &nom).ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))
-}
-
 #[tauri::command(async)]
 pub fn renommer_modele(etat: State<'_, Etat>, espace: String, nom: String, nouveau: String) -> Resultat<modeles::Emplacement> {
     modeles::renommer(&etat.racine(&espace)?, &nom, &nouveau)
