@@ -37,6 +37,22 @@ pub struct Partage {
     pub fichier: String,
     /// Dernière publication, `AAAA-MM-JJ HH:MM`.
     pub date: String,
+    /// Empreinte de ce qui a été publié : la mise à jour automatique ne renvoie rien d'identique.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empreinte: Option<String>,
+}
+
+/// Empreinte de ce que montre le lien : titre, nom du fichier et texte.
+fn empreinte(titre: &str, fichier: &str, contenu: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let condense = Sha256::new()
+        .chain_update(titre.as_bytes())
+        .chain_update([0])
+        .chain_update(fichier.as_bytes())
+        .chain_update([0])
+        .chain_update(contenu.as_bytes())
+        .finalize();
+    condense.iter().map(|o| format!("{o:02x}")).collect()
 }
 
 type Registre = BTreeMap<String, Partage>;
@@ -405,16 +421,8 @@ pub struct Publication {
     pub remplace: bool,
 }
 
-/// Publie la note, ou met à jour son lien. `ignores` : empreintes des secrets acceptés.
-pub fn publier(
-    client: &Client,
-    racine: &Path,
-    chemin: &str,
-    titre: &str,
-    contenu: &str,
-    ignores: &BTreeSet<String>,
-    date: &str,
-) -> Resultat<Publication> {
+/// Ce qu'une note doit respecter pour sortir du Mac. `ignores` : empreintes des secrets acceptés.
+fn verifier_note(racine: &Path, chemin: &str, contenu: &str, ignores: &BTreeSet<String>) -> Resultat<()> {
     if !chemin.to_lowercase().ends_with(".md") || !crate::fichiers::resoudre(racine, chemin)?.is_file() {
         return Err(Erreur::message("seule une note peut être partagée"));
     }
@@ -430,10 +438,90 @@ pub fn publier(
             secret.ligne, secret.regle
         )));
     }
+    Ok(())
+}
+
+fn description_de(titre: &str) -> String {
+    titre.chars().filter(|c| !c.is_control()).take(200).collect()
+}
+
+/// Issue de la mise à jour automatique d'un lien.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Actualisation {
+    /// La note n'a pas de lien : rien n'est jamais créé sans geste.
+    NonPartagee,
+    /// Le lien montre déjà ce texte.
+    Inchangee,
+    /// Aucun token dans le Trousseau de ce Mac.
+    SansToken,
+    Publiee,
+    /// Le gist a été supprimé sur GitHub : il n'est pas recréé sans geste.
+    Disparue,
+}
+
+/// Met à jour le lien d'une note déjà partagée, seulement si ce qu'il montre a changé.
+/// `client` n'est demandé (et le Trousseau lu) que s'il y a quelque chose à envoyer.
+pub fn actualiser(
+    client: impl FnOnce() -> Resultat<Option<Client>>,
+    racine: &Path,
+    chemin: &str,
+    titre: &str,
+    contenu: &str,
+    ignores: &BTreeSet<String>,
+    date: &str,
+) -> Resultat<Actualisation> {
+    let _garde = VERROU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut registre = charger(racine)?;
+    let Some(existant) = registre.get(chemin).filter(|p| identifiant_valide(&p.id)).cloned() else {
+        return Ok(Actualisation::NonPartagee);
+    };
+    let fichier = nom_de_fichier(chemin);
+    let description = description_de(titre);
+    let nouvelle = empreinte(&description, &fichier, contenu);
+    if existant.empreinte.as_deref() == Some(nouvelle.as_str()) {
+        return Ok(Actualisation::Inchangee);
+    }
+    verifier_note(racine, chemin, contenu, ignores)?;
+    let Some(client) = client()? else {
+        return Ok(Actualisation::SansToken);
+    };
+    let corps = json!({
+        "description": description,
+        "files": { existant.fichier.as_str(): { "filename": fichier, "content": contenu } },
+    });
+    let reponse = client.appeler("PATCH", &format!("/gists/{}", existant.id), Some(&corps))?;
+    match reponse.code {
+        200 => {
+            let (id, url) = Client::lu(&reponse)?;
+            registre.insert(
+                chemin.to_string(),
+                Partage { id, url, fichier, date: date.to_string(), empreinte: Some(nouvelle) },
+            );
+            enregistrer(racine, &registre)?;
+            Ok(Actualisation::Publiee)
+        }
+        404 => Ok(Actualisation::Disparue),
+        _ => Err(Client::refus(&reponse, "mettre à jour le lien")),
+    }
+}
+
+/// Publie la note, ou met à jour son lien. `ignores` : empreintes des secrets acceptés.
+pub fn publier(
+    client: &Client,
+    racine: &Path,
+    chemin: &str,
+    titre: &str,
+    contenu: &str,
+    ignores: &BTreeSet<String>,
+    date: &str,
+) -> Resultat<Publication> {
+    verifier_note(racine, chemin, contenu, ignores)?;
     let _garde = VERROU.lock().unwrap_or_else(|e| e.into_inner());
     let mut registre = charger(racine)?;
     let fichier = nom_de_fichier(chemin);
-    let description: String = titre.chars().filter(|c| !c.is_control()).take(200).collect();
+    let description = description_de(titre);
+    let empreinte = Some(empreinte(&description, &fichier, contenu));
 
     let mut remplace = false;
     if let Some(existant) = registre.get(chemin).filter(|p| identifiant_valide(&p.id)) {
@@ -446,7 +534,7 @@ pub fn publier(
         match reponse.code {
             200 => {
                 let (id, url) = Client::lu(&reponse)?;
-                let partage = Partage { id, url, fichier, date: date.to_string() };
+                let partage = Partage { id, url, fichier, date: date.to_string(), empreinte };
                 registre.insert(chemin.to_string(), partage.clone());
                 enregistrer(racine, &registre)?;
                 return Ok(Publication { partage, nouveau: false, remplace: false });
@@ -466,7 +554,7 @@ pub fn publier(
         return Err(Client::refus(&reponse, "créer le lien"));
     }
     let (id, url) = Client::lu(&reponse)?;
-    let partage = Partage { id, url, fichier, date: date.to_string() };
+    let partage = Partage { id, url, fichier, date: date.to_string(), empreinte };
     registre.insert(chemin.to_string(), partage.clone());
     if let Err(e) = enregistrer(racine, &registre) {
         // Un lien que Carnet ne connaîtrait pas ne pourrait plus être supprimé d'ici.
@@ -638,6 +726,105 @@ mod tests {
         assert_eq!(corps["files"]["Plan.md"]["content"], json!(contenu));
 
         assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), Some(publication.partage));
+    }
+
+    fn actualiser_simple(serveur: &Serveur, racine: &Path, contenu: &str) -> Resultat<Actualisation> {
+        let client = serveur.client();
+        actualiser(|| Ok(Some(client)), racine, "projets/Plan.md", "Plan", contenu, &BTreeSet::new(), "2026-12-11 10:00")
+    }
+
+    #[test]
+    fn la_mise_a_jour_automatique_n_envoie_que_ce_qui_a_change() {
+        let serveur = github();
+        let espace = espace();
+        publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+
+        // Même texte : rien ne part, et le Trousseau n'est même pas lu.
+        let issue = actualiser(
+            || panic!("le token ne doit pas être demandé"),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            "v1\n",
+            &BTreeSet::new(),
+            "2026-12-11 10:00",
+        )
+        .unwrap();
+        assert_eq!(issue, Actualisation::Inchangee);
+        assert_eq!(serveur.recues().len(), 1);
+
+        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Publiee);
+        let recues = serveur.recues();
+        assert_eq!((recues[1].methode.as_str(), recues[1].chemin.as_str()), ("PATCH", "/gists/abc1"));
+        let corps: Value = serde_json::from_str(&recues[1].corps).unwrap();
+        assert_eq!(corps["files"]["Plan.md"]["content"], json!("v2\n"));
+        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().date, "2026-12-11 10:00");
+
+        // Une fois publiée, la nouvelle version n'est pas renvoyée.
+        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Inchangee);
+        assert_eq!(serveur.recues().len(), 2);
+    }
+
+    #[test]
+    fn un_titre_change_suffit_a_mettre_le_lien_a_jour() {
+        let serveur = github();
+        let espace = espace();
+        publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+        let client = serveur.client();
+        let issue =
+            actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan B", "v1\n", &BTreeSet::new(), "d").unwrap();
+        assert_eq!(issue, Actualisation::Publiee);
+    }
+
+    #[test]
+    fn un_lien_cree_avant_les_empreintes_est_republie_une_fois() {
+        let serveur = github();
+        let espace = espace();
+        publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+        let mut registre = charger(espace.path()).unwrap();
+        registre.get_mut("projets/Plan.md").unwrap().empreinte = None;
+        enregistrer(espace.path(), &registre).unwrap();
+        assert!(!fs::read_to_string(espace.path().join(REGISTRE)).unwrap().contains("empreinte"));
+
+        assert_eq!(actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(), Actualisation::Publiee);
+        assert_eq!(actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(), Actualisation::Inchangee);
+    }
+
+    #[test]
+    fn la_mise_a_jour_automatique_ne_cree_jamais_de_lien() {
+        let serveur = github();
+        let espace = espace();
+        // Note jamais partagée.
+        assert_eq!(actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(), Actualisation::NonPartagee);
+        assert!(serveur.recues().is_empty());
+
+        // Gist supprimé sur GitHub : pas de nouveau lien, et le registre garde l'ancien.
+        let publie = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+        serveur.client().appeler("DELETE", "/gists/abc1", None).unwrap();
+        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Disparue);
+        assert!(serveur.recues().iter().all(|r| r.methode != "POST" || r.corps.contains("v1")));
+        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), Some(publie.partage));
+    }
+
+    #[test]
+    fn la_mise_a_jour_automatique_retient_un_secret_et_se_passe_de_token() {
+        let serveur = github();
+        let espace = espace();
+        publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+
+        let secret = format!("cle : ghp_{}\n", "a1B2c3D4e5".repeat(4));
+        let erreur = actualiser_simple(&serveur, espace.path(), &secret).unwrap_err();
+        assert!(erreur.to_string().contains("secret"), "{erreur}");
+
+        let issue =
+            actualiser(|| Ok(None), espace.path(), "projets/Plan.md", "Plan", "v2\n", &BTreeSet::new(), "d").unwrap();
+        assert_eq!(issue, Actualisation::SansToken);
+
+        // Refus de GitHub : l'erreur remonte, l'empreinte ne bouge pas, le prochain essai renvoie.
+        let refus = Serveur::lancer(|_| (500, "", String::new()));
+        assert!(actualiser_simple(&refus, espace.path(), "v2\n").is_err());
+        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Publiee);
+        assert_eq!(serveur.recues().len(), 2);
     }
 
     #[test]

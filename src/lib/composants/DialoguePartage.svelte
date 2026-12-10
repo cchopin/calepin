@@ -171,8 +171,9 @@
           <button type="button" onclick={() => arreter(note.chemin)} disabled={enCours}>Arrêter le partage</button>
         </div>
         <p>
-          Le lien ne suit pas vos modifications : il montre la note telle qu'elle était à la dernière publication.
-          Les versions publiées avant restent consultables dans l'historique du gist, jusqu'à l'arrêt du partage.
+          Le lien suit la note : il est mis à jour à chaque synchronisation de l'espace, ou tout de suite avec
+          « Mettre à jour ». Les versions publiées avant restent consultables dans l'historique du gist, jusqu'à
+          l'arrêt du partage.
         </p>
       {:else}
         <p>Carnet publie une copie de cette note dans un gist secret de votre compte GitHub et vous donne son adresse.</p>
@@ -180,7 +181,7 @@
           <li>Toute personne qui a le lien peut lire la note, sans compte GitHub.</li>
           <li>La copie est en clair sur GitHub, hors du chiffrement de l'espace.</li>
           <li>Les liens vers d'autres notes deviennent du texte, les images de l'espace ne sont pas jointes.</li>
-          <li>Le lien ne suit pas vos modifications : vous le mettez à jour ou l'arrêtez d'ici.</li>
+          <li>Le lien suit la note : vos modifications y arrivent à chaque synchronisation, jusqu'à l'arrêt du partage.</li>
         </ul>
       {/if}
     {:else if info && autres.length === 0}

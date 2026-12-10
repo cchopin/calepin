@@ -769,6 +769,21 @@ pub fn partager_note(
     partage::publier(&client, &racine, &chemin, &titre, &contenu, &ignores, &maintenant("%Y-%m-%d %H:%M"))
 }
 
+/// Met à jour le lien d'une note déjà partagée si son texte a changé. Ne crée jamais de lien.
+#[tauri::command(async)]
+pub fn actualiser_partage(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    titre: String,
+    contenu: String,
+) -> Resultat<partage::Actualisation> {
+    let racine = etat.racine(&espace)?;
+    let ignores = secrets::charger_ignores(&etat.depot(&espace)?.racine);
+    let client = || partage::token::lire()?.map(|t| partage::Client::avec(&t)).transpose();
+    partage::actualiser(client, &racine, &chemin, &titre, &contenu, &ignores, &maintenant("%Y-%m-%d %H:%M"))
+}
+
 /// Supprime le lien de partage d'une note : le gist disparaît de GitHub.
 #[tauri::command(async)]
 pub fn arreter_partage(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<()> {

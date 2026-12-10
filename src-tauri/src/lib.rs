@@ -97,6 +97,7 @@ pub fn run() {
             commandes::retirer_token_partage,
             commandes::partager_note,
             commandes::arreter_partage,
+            commandes::actualiser_partage,
             commandes::definir_espace_actif,
             commandes::lister_arborescence,
             commandes::lire_note,

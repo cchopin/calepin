@@ -1,7 +1,10 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { tick } from "svelte";
 import * as api from "./api";
-import { crochets, enregistrerTout, etat, ouvrirNote, pont } from "./etat.svelte";
+import { nomDeBase, titre } from "./chemins";
+import { crochets, enregistrerTout, etat, informer, ouvrirNote, pont } from "./etat.svelte";
+import { markdownPartage, titreDocument } from "./export";
+import { actualiserPartages } from "./partage-auto";
 import { aEnvoyer, suiviVide, type Suivi } from "./synchro";
 
 export const synchro = $state({
@@ -50,6 +53,25 @@ export function signalerErreur(espace: string, e: unknown) {
   suivi(espace).erreur = texteErreur(e);
 }
 
+const problemesDePartage = new Set<string>();
+
+/** Les liens des notes partagées suivent la note : ils sont republiés avant chaque synchronisation. */
+const mettreAJourLesLiens = (espace: string) =>
+  actualiserPartages(
+    espace,
+    {
+      lister: api.notesPartagees,
+      lire: api.lireNote,
+      preparer: async (brut, chemin) => ({
+        titre: titreDocument(brut, titre(nomDeBase(chemin))),
+        contenu: (await markdownPartage(brut)).texte,
+      }),
+      actualiser: api.actualiserPartage,
+      signaler: informer,
+    },
+    problemesDePartage,
+  );
+
 /** Commit, récupération et envoi d'un espace. `manuel` : demandé par l'utilisateur. */
 export async function synchroniser(espace: string, manuel = false): Promise<void> {
   const s = suivi(espace);
@@ -59,6 +81,8 @@ export async function synchroniser(espace: string, manuel = false): Promise<void
   s.enCours = true;
   try {
     await enregistrerTout();
+    // Avant le commit : la liste des partages, datée, part dans la même synchronisation.
+    await mettreAJourLesLiens(espace);
     appliquerBilan(espace, await api.synchroniser(espace), manuel);
   } catch (e) {
     s.erreur = texteErreur(e);

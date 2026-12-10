@@ -52,7 +52,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 ### Partager
 
 - Export d'une note en **HTML autonome**, en **PDF** ou en **Markdown** lisible hors de Carnet, images et diagrammes compris.
-- **Partage par un lien** : une note devient une page web à l'adresse non répertoriée (un gist secret de votre compte GitHub), que vous mettez à jour ou supprimez depuis Carnet.
+- **Partage par un lien** : une note devient une page web à l'adresse non répertoriée (un gist secret de votre compte GitHub), qui suit la note à chaque synchronisation et que vous arrêtez depuis Carnet.
 
 ## Installer
 

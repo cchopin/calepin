@@ -1,0 +1,58 @@
+/** Mise à jour automatique des liens de partage, à chaque synchronisation de l'espace. */
+
+export type Actualisation = "non_partagee" | "inchangee" | "sans_token" | "publiee" | "disparue";
+
+export interface Outils {
+  /** Chemins des notes partagées de l'espace. */
+  lister(espace: string): Promise<string[]>;
+  lire(espace: string, chemin: string): Promise<string>;
+  /** Ce que le lien doit montrer pour ce texte de note. */
+  preparer(brut: string, chemin: string): Promise<{ titre: string; contenu: string }>;
+  actualiser(espace: string, chemin: string, titre: string, contenu: string): Promise<Actualisation>;
+  signaler(message: string): void;
+}
+
+const texte = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+const nom = (chemin: string) => (chemin.split("/").pop() ?? chemin).replace(/\.md$/i, "");
+
+/**
+ * Republie les notes partagées dont le texte a changé. N'échoue jamais : une synchronisation
+ * ne doit pas dépendre d'un lien. `dejaDit` évite de répéter le même problème à chaque passage.
+ * Renvoie le nombre de liens mis à jour.
+ */
+export async function actualiserPartages(espace: string, outils: Outils, dejaDit: Set<string>): Promise<number> {
+  let chemins: string[];
+  try {
+    chemins = await outils.lister(espace);
+  } catch {
+    return 0;
+  }
+  let publiees = 0;
+  for (const chemin of chemins) {
+    let brut: string;
+    try {
+      brut = await outils.lire(espace, chemin);
+    } catch {
+      // Note supprimée : son lien reste listé dans le dialogue de partage.
+      continue;
+    }
+    const cle = `${espace}\n${chemin}\n`;
+    let probleme: string | null = null;
+    try {
+      const { titre, contenu } = await outils.preparer(brut, chemin);
+      const issue = await outils.actualiser(espace, chemin, titre, contenu);
+      if (issue === "publiee") publiees += 1;
+      if (issue === "disparue") {
+        probleme = `Le lien de « ${nom(chemin)} » n'existe plus sur GitHub : recréez-le ou arrêtez le partage depuis le bouton « Partagée ».`;
+      }
+    } catch (e) {
+      probleme = `Le lien de « ${nom(chemin)} » n'a pas été mis à jour : ${texte(e)}`;
+    }
+    for (const dit of [...dejaDit]) if (dit.startsWith(cle) && dit !== cle + probleme) dejaDit.delete(dit);
+    if (probleme && !dejaDit.has(cle + probleme)) {
+      dejaDit.add(cle + probleme);
+      outils.signaler(probleme);
+    }
+  }
+  return publiees;
+}

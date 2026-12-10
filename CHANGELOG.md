@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.3.0 - 2026-12-10
+
+- Le lien de partage suit la note : une note partagée est republiée à chaque synchronisation de l'espace, seulement si son texte a changé. Aucun lien n'est créé ni recréé sans geste, et la détection de secrets retient toujours l'envoi.
+
 ## 0.2.1 - 2026-12-10
 
 - Bouton de partage en haut de la note ouverte : « Partager » crée le lien, « Partagée » signale qu'un lien existe et ouvre de quoi le copier, le mettre à jour ou l'arrêter.
