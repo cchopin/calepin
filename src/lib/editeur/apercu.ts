@@ -8,7 +8,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { analyser } from "../tableaux/modele";
 import { liensDeLigne, tagsDeLigne } from "./liens-internes";
 import { DiagrammeWidget, type Exporter, stylesMermaid } from "./mermaid";
-import { type OuvrirMenu, stylesTableau, TableauWidget } from "./tableau";
+import { type OuvrirMenu, stylesTableau, TableauWidget, type LargeursTableau } from "./tableau";
 
 export interface OptionsApercu {
   /** Adresse affichable d'une image locale, ou `null` si elle ne doit pas être rendue. */
@@ -26,6 +26,8 @@ export interface OptionsApercu {
     existe: (etat: EditorState, cible: string) => boolean;
     ouvrir: (etat: EditorState, cible: string) => void;
   };
+  /** Largeurs de colonnes des tableaux, choisies à la main. */
+  largeurs?: LargeursTableau;
   /** Ouvre la vue d'un tag cliqué. */
   ouvrirTag?: (tag: string) => void;
 }
@@ -315,6 +317,7 @@ export function construire(etat: EditorState, arbre: Tree, options: OptionsAperc
                   options.lienInterne && source.includes("[[")
                     ? liensDeLigne(source.replace(/\n/g, " ")).map((l) => (options.lienInterne!.existe(etat, l.cible) ? "1" : "0")).join("")
                     : "",
+                  options.largeurs,
                 ), block: true }).range(from, to),
               );
             }

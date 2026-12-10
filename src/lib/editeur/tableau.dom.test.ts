@@ -16,6 +16,11 @@ let menu: EntreeMenu[] = [];
 
 const langage = () => yamlFrontmatter({ content: markdown({ base: markdownLanguage }) });
 
+let gardees = new Map<string, (number | null)[]>();
+const largeurs = {
+  lire: (_e: EditorState, entetes: string[]) => gardees.get(entetes.join("|")) ?? null,
+  ecrire: (_e: EditorState, entetes: string[], l: (number | null)[]) => void gardees.set(entetes.join("|"), l),
+};
 let ouverts: string[] = [];
 let absentes = ["Absente"];
 const lienInterne = { existe: (_e: EditorState, cible: string) => !absentes.includes(cible), ouvrir: (_e: EditorState, cible: string) => void ouverts.push(cible) };
@@ -29,7 +34,7 @@ function monter(doc = DOC) {
       extensions: [
         history(),
         langage(),
-        apercu({ urlImage: () => null, ouvrirLien: () => {}, menu: (_x, _y, entrees) => (menu = entrees), exporter: async () => {}, signaler: () => {}, lienInterne }),
+        apercu({ urlImage: () => null, ouvrirLien: () => {}, menu: (_x, _y, entrees) => (menu = entrees), exporter: async () => {}, signaler: () => {}, lienInterne, largeurs }),
       ],
     }),
   });
@@ -63,6 +68,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   menu = [];
   ouverts = [];
+  gardees = new Map();
   absentes = ["Absente"];
 });
 
@@ -218,6 +224,71 @@ describe("grille de tableau", () => {
     saisir(cellules(v)[5], "9");
     expect(v.state.doc.toString()).toContain("| rh     |      9 |");
     expect(v.state.doc.toString().startsWith("Un titre plus long\n\n| Base")).toBe(true);
+  });
+});
+
+describe("largeur des colonnes", () => {
+  const poignees = (v: EditorView) => [...v.dom.querySelectorAll<HTMLElement>(".cm-poignee")];
+  const largeursVues = (v: EditorView) => cellules(v).map((c) => c.style.width);
+  const souris = (cible: EventTarget, type: string, x: number) =>
+    cible.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x }));
+
+  it("chaque colonne a sa poignée, et les largeurs gardées sont appliquées à toute la colonne", () => {
+    gardees.set("Base|Taille", [180, null]);
+    const v = monter();
+    expect(poignees(v).length).toBe(2);
+    expect(largeursVues(v)).toEqual(["180px", "", "180px", "", "180px", ""]);
+  });
+
+  it("glisser une poignée règle la colonne et garde la largeur une fois le geste fini", () => {
+    const v = monter();
+    souris(poignees(v)[1], "pointerdown", 400);
+    souris(window, "pointermove", 520);
+    // Dans jsdom la cellule mesure 0 : la largeur vaut le déplacement.
+    expect(largeursVues(v)).toEqual(["", "120px", "", "120px", "", "120px"]);
+    expect(gardees.size).toBe(0);
+    souris(window, "pointermove", 560);
+    souris(window, "pointerup", 560);
+    expect(gardees.get("Base|Taille")).toEqual([null, 160]);
+    // Après le geste, la souris ne règle plus rien.
+    souris(window, "pointermove", 900);
+    expect(largeursVues(v)[1]).toBe("160px");
+    // Le source Markdown n'a pas bougé.
+    expect(v.state.doc.toString()).toBe(DOC);
+  });
+
+  it("borne la largeur, et un simple clic sur la poignée ne change rien", () => {
+    const v = monter();
+    souris(poignees(v)[0], "pointerdown", 400);
+    souris(window, "pointerup", 400);
+    expect(gardees.size).toBe(0);
+    souris(poignees(v)[0], "pointerdown", 400);
+    souris(window, "pointermove", -5000);
+    souris(window, "pointerup", -5000);
+    expect(gardees.get("Base|Taille")).toEqual([40, null]);
+    souris(poignees(v)[0], "pointerdown", 0);
+    souris(window, "pointermove", 99999);
+    souris(window, "pointerup", 99999);
+    expect(gardees.get("Base|Taille")).toEqual([900, null]);
+  });
+
+  it("un double-clic rend à la colonne sa largeur naturelle", () => {
+    gardees.set("Base|Taille", [180, 90]);
+    const v = monter();
+    poignees(v)[0].dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    expect(gardees.get("Base|Taille")).toEqual([null, 90]);
+    expect(largeursVues(v)).toEqual(["", "90px", "", "90px", "", "90px"]);
+  });
+
+  it("les largeurs suivent la saisie et les lignes ajoutées, pas un tableau aux autres en-têtes", () => {
+    gardees.set("Base|Taille", [180, null]);
+    const v = monter();
+    saisir(cellules(v)[2], "ventes 2026");
+    expect(largeursVues(v)[2]).toBe("180px");
+    v.dispatch({ changes: { from: v.state.doc.toString().indexOf("\n\nAprès"), insert: "\n| paie | 3 |" } });
+    expect(largeursVues(v)).toEqual(["180px", "", "180px", "", "180px", "", "180px", ""]);
+    saisir(cellules(v)[0], "Bases");
+    expect(largeursVues(v)[0]).toBe("");
   });
 });
 

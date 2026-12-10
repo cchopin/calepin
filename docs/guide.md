@@ -76,6 +76,7 @@ Un tableau Markdown s'affiche comme une grille éditable. Chaque modification r�
 - **Tri** : la flèche qui apparaît au survol d'un en-tête trie la colonne, puis inverse le tri. Les nombres sont triés comme des nombres, les cellules vides restent en bas.
 - **Coller** : un tableau copié depuis Excel, Outlook, Teams ou une page web devient un tableau Markdown. La première ligne sert d'en-tête. Dans un bloc de code, le texte est collé tel quel.
 - **Insérer** : menu Insertion > Tableau (Cmd+Option+T), avec le nombre de lignes et de colonnes.
+- **Largeur des colonnes** : glisser le bord droit d'un en-tête ; un double-clic sur ce bord rend à la colonne sa largeur naturelle. Les largeurs sont gardées sur ce Mac, par note et par tableau (reconnu à ses en-têtes) : elles ne sont pas écrites dans le Markdown et ne suivent donc pas la note sur un autre Mac.
 - Un tableau écrit à la main ou venu d'un autre éditeur est réaligné à l'enregistrement.
 
 Limites connues : le contenu des cellules est affiché en texte brut (pas de gras ni de liens rendus), et un tableau imbriqué dans une liste reste en Markdown brut.

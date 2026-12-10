@@ -19,6 +19,7 @@ import {
   type Tableau,
   trier,
 } from "../tableaux/modele";
+import { borner, type Largeurs } from "../tableaux/largeurs";
 import { liensDeLigne } from "./liens-internes";
 
 export interface EntreeMenu {
@@ -38,9 +39,16 @@ export interface LiensTableau {
   ouvrir: (etat: EditorState, cible: string) => void;
 }
 
+/** Largeurs de colonnes choisies à la main : où les relire et les garder. */
+export interface LargeursTableau {
+  lire: (etat: EditorState, entetes: string[]) => Largeurs | null;
+  ecrire: (etat: EditorState, entetes: string[], largeurs: Largeurs) => void;
+}
+
 interface Hote extends HTMLElement {
   vue?: EditorView;
   liens?: LiensTableau;
+  largeurs?: LargeursTableau;
   /** Source Markdown actuellement représenté par la grille. */
   source: string;
   alignements: Alignement[];
@@ -110,6 +118,71 @@ function decorer(hote: Hote, cellule: HTMLElement) {
   cellule.replaceChildren(...morceaux);
 }
 
+const entetesDe = (hote: Hote) => cellulesDe(hote).slice(0, hote.alignements.length).map(texteDe);
+
+/** Donne à chaque colonne sa largeur choisie ; `null` la laisse à sa largeur naturelle. */
+function appliquerLargeurs(hote: Hote, largeurs: Largeurs | null) {
+  const n = hote.alignements.length;
+  cellulesDe(hote).forEach((cellule, i) => {
+    const largeur = largeurs?.[i % n] ?? null;
+    cellule.style.width = largeur === null ? "" : `${largeur}px`;
+    cellule.style.minWidth = largeur === null ? "" : "0";
+    cellule.style.boxSizing = largeur === null ? "" : "border-box";
+  });
+}
+
+const largeursGardees = (hote: Hote) => (hote.vue && hote.largeurs?.lire(hote.vue.state, entetesDe(hote))) || null;
+
+/** Glisser la poignée d'une colonne change sa largeur ; un double-clic lui rend sa largeur naturelle. */
+function creerPoignee(hote: Hote, colonne: number): HTMLElement {
+  const poignee = document.createElement("div");
+  poignee.className = "cm-poignee";
+  poignee.title = "Glisser pour changer la largeur, double-clic pour la largeur naturelle";
+  const fixer = (largeur: number | null, garder: boolean) => {
+    const n = hote.alignements.length;
+    const largeurs: Largeurs = [...(largeursGardees(hote) ?? Array<number | null>(n).fill(null))];
+    largeurs[colonne] = largeur === null ? null : borner(largeur);
+    appliquerLargeurs(hote, largeurs);
+    if (garder && hote.vue) hote.largeurs?.ecrire(hote.vue.state, entetesDe(hote), largeurs);
+    return largeurs;
+  };
+  poignee.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cellule = cellulesDe(hote)[colonne];
+    const depart = cellule.getBoundingClientRect().width;
+    const x0 = e.clientX;
+    let derniere: number | null = null;
+    hote.classList.add("cm-redimensionne");
+    const bouger = (m: PointerEvent) => {
+      derniere = depart + (m.clientX - x0);
+      // Pendant le geste, rien n'est écrit : seule la largeur finale est gardée.
+      const n = hote.alignements.length;
+      cellulesDe(hote).forEach((c, i) => {
+        if (i % n !== colonne) return;
+        c.style.width = `${borner(derniere!)}px`;
+        c.style.minWidth = "0";
+        c.style.boxSizing = "border-box";
+      });
+    };
+    const lacher = () => {
+      hote.classList.remove("cm-redimensionne");
+      window.removeEventListener("pointermove", bouger);
+      window.removeEventListener("pointerup", lacher);
+      if (derniere !== null) fixer(derniere, true);
+    };
+    window.addEventListener("pointermove", bouger);
+    window.addEventListener("pointerup", lacher);
+  });
+  poignee.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fixer(null, true);
+  });
+  return poignee;
+}
+
 function indicateurTri(hote: Hote, colonne: number): string {
   if (hote.tri?.colonne !== colonne) return "↕";
   return hote.tri.sens === 1 ? "↑" : "↓";
@@ -134,7 +207,7 @@ function rendre(hote: Hote, tableau: Tableau, source: string) {
       tri.type = "button";
       tri.className = "cm-tri";
       tri.tabIndex = -1;
-      th.append(creerCellule(), tri);
+      th.append(creerCellule(), tri, creerPoignee(hote, c));
       tete.append(th);
     }
     const corps = table.createTBody();
@@ -156,6 +229,7 @@ function rendre(hote: Hote, tableau: Tableau, source: string) {
     const alignement = tableau.alignements[i % n];
     cellule.style.textAlign = alignement ? ALIGNEMENT_CSS[alignement] : "";
   });
+  appliquerLargeurs(hote, largeursGardees(hote));
   hote.querySelectorAll<HTMLButtonElement>(".cm-tri").forEach((bouton, c) => {
     bouton.textContent = indicateurTri(hote, c);
     bouton.title = "Trier selon cette colonne";
@@ -383,7 +457,7 @@ function installer(hote: Hote, vue: EditorView, menu: OuvrirMenu) {
 
   hote.addEventListener("mousedown", (e) => {
     // Un clic dans la marge d'une case place le curseur dans sa cellule.
-    if (e.target instanceof Element && e.target.closest(".cm-tri")) {
+    if (e.target instanceof Element && e.target.closest(".cm-tri, .cm-poignee")) {
       e.preventDefault();
       return;
     }
@@ -417,6 +491,7 @@ export class TableauWidget extends WidgetType {
     readonly liens?: LiensTableau,
     /** Lesquelles des notes liées existent : la grille est redessinée quand cela change. */
     readonly existences = "",
+    readonly largeurs?: LargeursTableau,
   ) {
     super();
   }
@@ -433,6 +508,7 @@ export class TableauWidget extends WidgetType {
     hote.alignements = [];
     hote.vue = vue;
     hote.liens = this.liens;
+    hote.largeurs = this.largeurs;
     installer(hote, vue, this.menu);
     rendre(hote, analyser(this.source)!, this.source);
     return hote;
@@ -442,6 +518,7 @@ export class TableauWidget extends WidgetType {
     const tableau = analyser(this.source);
     if (!tableau || !dom.classList.contains("cm-tableau")) return false;
     (dom as Hote).liens = this.liens;
+    (dom as Hote).largeurs = this.largeurs;
     rendre(dom as Hote, tableau, this.source);
     return true;
   }
@@ -531,7 +608,10 @@ export const stylesTableau = EditorView.baseTheme({
     padding: "4px 10px",
     outline: "none",
     whiteSpace: "pre-wrap",
-    wordBreak: "break-word",
+    // Un mot n'est coupé que s'il dépasse la colonne : une colonne libre garde ses mots entiers.
+    // (l'éditeur, lui, coupe partout : les deux propriétés sont redonnées ici.)
+    wordBreak: "normal",
+    overflowWrap: "break-word",
     userSelect: "text",
     "-webkit-user-select": "text",
   },
@@ -543,6 +623,19 @@ export const stylesTableau = EditorView.baseTheme({
   ".cm-tableau th:focus-within, .cm-tableau td:focus-within": {
     boxShadow: "inset 0 0 0 2px var(--accent)",
   },
+  ".cm-poignee": {
+    position: "absolute",
+    top: "0",
+    bottom: "0",
+    right: "-3px",
+    width: "7px",
+    zIndex: "2",
+    cursor: "col-resize",
+  },
+  ".cm-poignee:hover, .cm-redimensionne .cm-poignee:active": {
+    backgroundColor: "color-mix(in srgb, var(--accent) 45%, transparent)",
+  },
+  ".cm-tableau.cm-redimensionne": { userSelect: "none", cursor: "col-resize" },
   ".cm-tri": {
     position: "absolute",
     top: "3px",

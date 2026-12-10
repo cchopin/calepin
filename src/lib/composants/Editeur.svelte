@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ecrireLargeurs, lireLargeurs } from "../tableaux/largeurs";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
   import { yamlFrontmatter } from "@codemirror/lang-yaml";
@@ -173,6 +174,16 @@
         },
       },
       ouvrirTag,
+      largeurs: {
+        lire(etatEditeur, entetes) {
+          const onglet = ongletDe(etatEditeur);
+          return onglet ? lireLargeurs(localStorage, `${onglet.espace}:${onglet.chemin}`, entetes) : null;
+        },
+        ecrire(etatEditeur, entetes, largeurs) {
+          const onglet = ongletDe(etatEditeur);
+          if (onglet) ecrireLargeurs(localStorage, `${onglet.espace}:${onglet.chemin}`, entetes, largeurs);
+        },
+      },
     }),
     completion({
       notes(etatEditeur) {

@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.5.2 - 2026-12-10
+
+- Tableaux : la largeur des colonnes se règle en glissant le bord droit d'un en-tête ; un double-clic rend à la colonne sa largeur naturelle. Les largeurs sont gardées sur ce Mac, sans toucher au Markdown.
+- Tableaux : un mot n'est plus coupé en deux dans une colonne étroite tant qu'il tient dans la colonne.
+- Diagrammes Mermaid : un libellé long sans espace (nom de table, de vue) n'est plus coupé au milieu.
+- Notes récentes : leur mise à jour ne se relance plus en boucle à chaque changement d'onglet.
+
 ## 0.5.1 - 2026-12-10
 
 - Modèles : un clic sur un modèle l'ouvre sans créer de note (aperçu pour un modèle fourni). Au survol : créer une note, renommer, mettre à la corbeille.

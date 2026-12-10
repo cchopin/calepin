@@ -18,6 +18,9 @@ let compteur = 0;
 const cache = new Map<string, Resultat>();
 const TAILLE_CACHE = 60;
 
+/** Largeur à partir de laquelle un libellé de diagramme passe à la ligne. */
+export const LARGEUR_LIBELLE = 420;
+
 async function moteur(enSombre: boolean) {
   const mermaid = (await import("mermaid")).default;
   const theme = enSombre ? "dark" : "default";
@@ -29,6 +32,9 @@ async function moteur(enSombre: boolean) {
       theme,
       // Libellés en texte SVG : indispensable pour l'export PNG et pour ouvrir le SVG ailleurs.
       htmlLabels: false,
+      // Un libellé n'est renvoyé à la ligne que s'il est vraiment long : un nom de table ou de vue
+      // sans espace ne doit pas être coupé au milieu.
+      flowchart: { wrappingWidth: LARGEUR_LIBELLE },
       suppressErrorRendering: true,
       fontFamily: '-apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif',
     });
