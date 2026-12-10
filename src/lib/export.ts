@@ -165,19 +165,37 @@ export function markdownAutonome(markdown: string, ressources: Pick<Ressources, 
 
 const DISTANTE = /^(https?:)?\/\//i;
 
+export interface NotePartagee {
+  texte: string;
+  /** Images de l'espace à joindre : l'image numéro N est citée par l'adresse `carnet-image://N/`. */
+  images: string[];
+  /** Images qui ne peuvent pas suivre la note. */
+  imagesOmises: number;
+}
+
 /**
- * Markdown à publier sur une page web : les liens `[[...]]` deviennent leur texte. Les images
- * de l'espace ne peuvent pas suivre la note : une mention les remplace. Renvoie aussi leur nombre.
+ * Markdown à publier sur une page web : les liens `[[...]]` deviennent leur texte. Une image de
+ * l'espace est jointe si `jointe` donne son chemin dans l'espace ; sinon une mention la remplace.
  */
-export async function markdownPartage(markdown: string): Promise<{ texte: string; imagesOmises: number }> {
+export async function markdownPartage(
+  markdown: string,
+  jointe: (src: string) => Promise<string | null> = async () => null,
+): Promise<NotePartagee> {
   let imagesOmises = 0;
+  const images: string[] = [];
   const texte = await horsDeCarnet(markdown, async (image) => {
     if (DISTANTE.test(image.src)) return null;
+    const chemin = await jointe(image.src).catch(() => null);
+    if (chemin !== null) {
+      let n = images.indexOf(chemin);
+      if (n < 0) n = images.push(chemin) - 1;
+      return `![${image.texte}](carnet-image://${n}/${image.titre})`;
+    }
     imagesOmises++;
     const nom = image.texte.trim() || decodeURIComponentSur(image.src).split("/").pop() || "image";
     return `*(image non partagée : ${nom.replace(/[*_`\[\]]/g, "")})*`;
   });
-  return { texte, imagesOmises };
+  return { texte, images, imagesOmises };
 }
 
 function decodeURIComponentSur(texte: string): string {

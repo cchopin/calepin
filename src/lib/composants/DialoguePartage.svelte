@@ -4,7 +4,8 @@
   import * as api from "../api";
   import { estLienDePartage, nomDeBase, titre } from "../chemins";
   import { enregistrer, etat, ongletActif, pont } from "../etat.svelte";
-  import { markdownPartage, titreDocument } from "../export";
+  import { titreDocument } from "../export";
+  import { preparerPartage } from "../partage-note";
 
   // La note est celle qui était ouverte à l'ouverture du dialogue, même si l'onglet change ensuite.
   const onglet = ongletActif();
@@ -72,8 +73,8 @@
       await enregistrer(note.id);
       const brut = pont.texte(note.id) ?? etat.onglets.find((o) => o.id === note.id)?.contenu;
       if (brut === undefined) throw new Error("la note a été fermée : rouvrez-la pour la partager");
-      const { texte: contenu, imagesOmises } = await markdownPartage(brut);
-      const publication = await api.partagerNote(note.espace, note.chemin, titreDocument(brut, nomNote), contenu);
+      const { texte: contenu, images, imagesOmises } = await preparerPartage(note.espace, note.chemin, brut);
+      const publication = await api.partagerNote(note.espace, note.chemin, titreDocument(brut, nomNote), contenu, images);
       await charger();
       const copie = publication.nouveau && (await copierTexte(publication.partage.url));
       const phrases = [
@@ -84,8 +85,11 @@
             : "Lien mis à jour : il affiche la note telle qu'elle est maintenant.",
       ];
       if (copie) phrases.push("Il est copié dans le presse-papiers.");
-      if (imagesOmises === 1) phrases.push("Une image de l'espace n'a pas été partagée.");
-      else if (imagesOmises > 1) phrases.push(`${imagesOmises} images de l'espace n'ont pas été partagées.`);
+      if (images.length === 1) phrases.push("Son image est jointe.");
+      else if (images.length > 1) phrases.push(`Ses ${images.length} images sont jointes.`);
+      if (imagesOmises === 1) phrases.push("Une image n'a pas pu être jointe (introuvable, trop lourde ou d'un format non pris en charge).");
+      else if (imagesOmises > 1)
+        phrases.push(`${imagesOmises} images n'ont pas pu être jointes (introuvables, trop lourdes ou d'un format non pris en charge).`);
       message = phrases.join(" ");
     });
 
@@ -180,7 +184,7 @@
         <ul>
           <li>Toute personne qui a le lien peut lire la note, sans compte GitHub.</li>
           <li>La copie est en clair sur GitHub, hors du chiffrement de l'espace.</li>
-          <li>Les liens vers d'autres notes deviennent du texte, les images de l'espace ne sont pas jointes.</li>
+          <li>Les images de la note partent avec elle, en clair aussi. Les liens vers d'autres notes deviennent du texte.</li>
           <li>Le lien suit la note : vos modifications y arrivent à chaque synchronisation, jusqu'à l'arrêt du partage.</li>
         </ul>
       {/if}

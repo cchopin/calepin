@@ -10,9 +10,9 @@ function monde(notes: Record<string, string>, issue: (chemin: string, contenu: s
       if (notes[chemin] === "<absente>") throw new Error("introuvable");
       return notes[chemin];
     },
-    preparer: async (brut, chemin) => ({ titre: chemin, contenu: brut.toUpperCase() }),
-    actualiser: async (_e, chemin, _t, contenu) => {
-      envois.push(`${chemin}=${contenu}`);
+    preparer: async (_e, brut, chemin) => ({ titre: chemin, contenu: brut.toUpperCase(), images: [`${brut}.png`] }),
+    actualiser: async (_e, chemin, _t, contenu, images) => {
+      envois.push(`${chemin}=${contenu}+${images.join()}`);
       const r = issue(chemin, contenu);
       if (r instanceof Error) throw r;
       return r;
@@ -26,14 +26,14 @@ describe("mise à jour automatique des liens de partage", () => {
   it("envoie le texte préparé de chaque note partagée et compte les liens mis à jour", async () => {
     const m = monde({ "A.md": "a", "Projets/B.md": "b" }, (chemin) => (chemin === "A.md" ? "publiee" : "inchangee"));
     expect(await actualiserPartages("pro", m.outils, new Set())).toBe(1);
-    expect(m.envois).toEqual(["A.md=A", "Projets/B.md=B"]);
+    expect(m.envois).toEqual(["A.md=A+a.png", "Projets/B.md=B+b.png"]);
     expect(m.messages).toEqual([]);
   });
 
   it("passe une note supprimée et continue avec les autres", async () => {
     const m = monde({ "A.md": "<absente>", "B.md": "b" }, () => "publiee");
     expect(await actualiserPartages("pro", m.outils, new Set())).toBe(1);
-    expect(m.envois).toEqual(["B.md=B"]);
+    expect(m.envois).toEqual(["B.md=B+b.png"]);
     expect(m.messages).toEqual([]);
   });
 

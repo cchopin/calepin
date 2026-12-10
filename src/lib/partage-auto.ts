@@ -7,8 +7,8 @@ export interface Outils {
   lister(espace: string): Promise<string[]>;
   lire(espace: string, chemin: string): Promise<string>;
   /** Ce que le lien doit montrer pour ce texte de note. */
-  preparer(brut: string, chemin: string): Promise<{ titre: string; contenu: string }>;
-  actualiser(espace: string, chemin: string, titre: string, contenu: string): Promise<Actualisation>;
+  preparer(espace: string, brut: string, chemin: string): Promise<{ titre: string; contenu: string; images: string[] }>;
+  actualiser(espace: string, chemin: string, titre: string, contenu: string, images: string[]): Promise<Actualisation>;
   signaler(message: string): void;
 }
 
@@ -39,8 +39,8 @@ export async function actualiserPartages(espace: string, outils: Outils, dejaDit
     const cle = `${espace}\n${chemin}\n`;
     let probleme: string | null = null;
     try {
-      const { titre, contenu } = await outils.preparer(brut, chemin);
-      const issue = await outils.actualiser(espace, chemin, titre, contenu);
+      const { titre, contenu, images } = await outils.preparer(espace, brut, chemin);
+      const issue = await outils.actualiser(espace, chemin, titre, contenu, images);
       if (issue === "publiee") publiees += 1;
       if (issue === "disparue") {
         probleme = `Le lien de « ${nom(chemin)} » n'existe plus sur GitHub : recréez-le ou arrêtez le partage depuis le bouton « Partagée ».`;

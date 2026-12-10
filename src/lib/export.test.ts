@@ -105,13 +105,14 @@ describe("markdownPartage", () => {
     expect(await markdownPartage(note)).toEqual({
       texte:
         "Voir le plan.\n\n*(image non partagée : Schéma réseau)* *(image non partagée : mon image.png)* *(image non partagée : a b.png)*\n",
+      images: [],
       imagesOmises: 3,
     });
   });
 
   it("garde les images du web et le code", async () => {
     const note = "![logo](https://exemple.fr/l.png) ![x](//cdn.exemple.fr/x.png)\n\n```\n![a](a.png) [[b]]\n```\n`![c](c.png)`\n";
-    expect(await markdownPartage(note)).toEqual({ texte: note, imagesOmises: 0 });
+    expect(await markdownPartage(note)).toEqual({ texte: note, images: [], imagesOmises: 0 });
   });
 
   it("ne laisse passer ni adresse data ni chemin local", async () => {
@@ -119,6 +120,35 @@ describe("markdownPartage", () => {
     const { texte, imagesOmises } = await markdownPartage(note);
     expect(imagesOmises).toBe(4);
     expect(texte).not.toMatch(/data:|file:|absolu/);
+  });
+
+  it("joint les images de l'espace et les cite par leur numéro", async () => {
+    const note =
+      "![Schéma $&](assets/s.png \"titre\") ![](<assets/mon image.png>) ![encore](assets/s.png) ![x](absente.png) ![w](https://exemple.fr/w.png)\n\n`![c](assets/s.png)`\n";
+    const demandes: string[] = [];
+    const jointe = async (src: string) => {
+      demandes.push(src);
+      if (src === "absente.png") return null;
+      return `Projets/${src}`;
+    };
+    expect(await markdownPartage(note, jointe)).toEqual({
+      texte:
+        "![Schéma $&](carnet-image://0/ \"titre\") ![](carnet-image://1/) ![encore](carnet-image://0/) *(image non partagée : x)* ![w](https://exemple.fr/w.png)\n\n`![c](assets/s.png)`\n",
+      images: ["Projets/assets/s.png", "Projets/assets/mon image.png"],
+      imagesOmises: 1,
+    });
+    // Ni les images du web ni le code ne sont proposés à la jonction.
+    expect(demandes).toEqual(["assets/s.png", "assets/mon image.png", "assets/s.png", "absente.png"]);
+  });
+
+  it("mentionne l'image si la vérification échoue, et n'accepte pas une marque écrite à la main", async () => {
+    const refus = async () => {
+      throw new Error("espace illisible");
+    };
+    expect((await markdownPartage("![a](a.png)\n", refus)).texte).toBe("*(image non partagée : a)*\n");
+    const { texte, images } = await markdownPartage("![a](carnet-image://0/)\n");
+    expect(images).toEqual([]);
+    expect(texte).not.toContain("carnet-image");
   });
 
   it("traite deux fois la même image et les textes avec un dollar", async () => {

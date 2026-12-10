@@ -138,14 +138,17 @@ export const etatPartage = (espace: string, chemin: string | null) =>
 export const notesPartagees = (espace: string) => invoke<string[]>("notes_partagees", { espace });
 export const definirTokenPartage = (token: string) => invoke<string>("definir_token_partage", { token });
 export const retirerTokenPartage = () => invoke<void>("retirer_token_partage");
-export const partagerNote = (espace: string, chemin: string, titre: string, contenu: string) =>
-  invoke<Publication>("partager_note", { espace, chemin, titre, contenu });
-export const actualiserPartage = (espace: string, chemin: string, titre: string, contenu: string) =>
+export const partagerNote = (espace: string, chemin: string, titre: string, contenu: string, images: string[]) =>
+  invoke<Publication>("partager_note", { espace, chemin, titre, contenu, images });
+export const imagePartageable = (espace: string, chemin: string) =>
+  invoke<boolean>("image_partageable", { espace, chemin });
+export const actualiserPartage = (espace: string, chemin: string, titre: string, contenu: string, images: string[]) =>
   invoke<"non_partagee" | "inchangee" | "sans_token" | "publiee" | "disparue">("actualiser_partage", {
     espace,
     chemin,
     titre,
     contenu,
+    images,
   });
 export const arreterPartage = (espace: string, chemin: string) => invoke<void>("arreter_partage", { espace, chemin });
 export const synchroniser = (espace: string) => invoke<Bilan>("synchroniser", { espace });

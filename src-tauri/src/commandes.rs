@@ -762,11 +762,19 @@ pub fn partager_note(
     chemin: String,
     titre: String,
     contenu: String,
+    images: Vec<String>,
 ) -> Resultat<Publication> {
     let racine = etat.racine(&espace)?;
     let ignores = secrets::charger_ignores(&etat.depot(&espace)?.racine);
+    let images = partage::lire_images(&racine, &images)?;
     let client = partage::Client::reel()?;
-    partage::publier(&client, &racine, &chemin, &titre, &contenu, &ignores, &maintenant("%Y-%m-%d %H:%M"))
+    partage::publier(&client, &racine, &chemin, &titre, &contenu, &images, &ignores, &maintenant("%Y-%m-%d %H:%M"))
+}
+
+/// Vrai si cette image de l'espace peut accompagner une note partagée.
+#[tauri::command(async)]
+pub fn image_partageable(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<bool> {
+    Ok(partage::image_partageable(&etat.racine(&espace)?, &chemin))
 }
 
 /// Met à jour le lien d'une note déjà partagée si son texte a changé. Ne crée jamais de lien.
@@ -777,11 +785,13 @@ pub fn actualiser_partage(
     chemin: String,
     titre: String,
     contenu: String,
+    images: Vec<String>,
 ) -> Resultat<partage::Actualisation> {
     let racine = etat.racine(&espace)?;
     let ignores = secrets::charger_ignores(&etat.depot(&espace)?.racine);
+    let images = partage::lire_images(&racine, &images)?;
     let client = || partage::token::lire()?.map(|t| partage::Client::avec(&t)).transpose();
-    partage::actualiser(client, &racine, &chemin, &titre, &contenu, &ignores, &maintenant("%Y-%m-%d %H:%M"))
+    partage::actualiser(client, &racine, &chemin, &titre, &contenu, &images, &ignores, &maintenant("%Y-%m-%d %H:%M"))
 }
 
 /// Supprime le lien de partage d'une note : le gist disparaît de GitHub.

@@ -3,7 +3,8 @@ import { tick } from "svelte";
 import * as api from "./api";
 import { nomDeBase, titre } from "./chemins";
 import { crochets, enregistrerTout, etat, informer, ouvrirNote, pont } from "./etat.svelte";
-import { markdownPartage, titreDocument } from "./export";
+import { titreDocument } from "./export";
+import { preparerPartage } from "./partage-note";
 import { actualiserPartages } from "./partage-auto";
 import { aEnvoyer, suiviVide, type Suivi } from "./synchro";
 
@@ -62,10 +63,10 @@ const mettreAJourLesLiens = (espace: string) =>
     {
       lister: api.notesPartagees,
       lire: api.lireNote,
-      preparer: async (brut, chemin) => ({
-        titre: titreDocument(brut, titre(nomDeBase(chemin))),
-        contenu: (await markdownPartage(brut)).texte,
-      }),
+      preparer: async (espaceNote, brut, chemin) => {
+        const note = await preparerPartage(espaceNote, chemin, brut);
+        return { titre: titreDocument(brut, titre(nomDeBase(chemin))), contenu: note.texte, images: note.images };
+      },
       actualiser: api.actualiserPartage,
       signaler: informer,
     },
