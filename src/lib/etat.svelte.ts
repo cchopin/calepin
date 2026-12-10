@@ -861,6 +861,7 @@ export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
       { libelle: "Nouvelle note", action: () => void nouvelleNote("") },
       { libelle: "Nouvelle note depuis un modèle...", action: () => setTimeout(() => menuNouvelleNote(x, y, "")) },
       { libelle: "Nouveau dossier", action: () => void nouveauDossier("") },
+      { libelle: "Ranger par ordre alphabétique", action: () => void ordreAlphabetique(""), separateur: true },
     ]);
     return;
   }
@@ -877,6 +878,7 @@ export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
           libelle: "Modèle par défaut...",
           action: () => ouvrirPalette({ genre: "modele-dossier", dossier: noeud.chemin }),
         },
+        { libelle: "Ranger par ordre alphabétique", action: () => void ordreAlphabetique(noeud.chemin) },
       ]
     : [
         { libelle: "Ouvrir", action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) },
@@ -983,6 +985,25 @@ export async function deplacer(chemin: string, destination: string) {
   if (nouveau === undefined) return;
   suivreDeplacement(espace, chemin, nouveau);
   deplier(destination);
+  await rafraichirArbre();
+}
+
+/** Place `chemin` juste avant ou juste après `cible`, dans le dossier de `cible`. */
+export async function ranger(chemin: string, cible: string, apres: boolean) {
+  const espace = etat.espaceActif;
+  if (!espace || chemin === cible || estDansDossier(cible, chemin)) return;
+  if (dossierParent(chemin) !== dossierParent(cible)) await enregistrerTout();
+  const nouveau = await essayer(() => api.ranger(espace, chemin, cible, apres));
+  if (nouveau === undefined) return;
+  if (nouveau !== chemin) suivreDeplacement(espace, chemin, nouveau);
+  await rafraichirArbre();
+}
+
+/** Rend au dossier (vide pour la racine) son ordre habituel. */
+export async function ordreAlphabetique(dossier: string) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  if ((await essayer(() => api.ordreAlphabetique(espace, dossier))) === undefined) return;
   await rafraichirArbre();
 }
 

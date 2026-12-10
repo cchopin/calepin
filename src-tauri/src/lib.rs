@@ -7,6 +7,7 @@ pub mod config;
 pub mod erreur;
 pub mod espaces;
 pub mod favoris;
+pub mod ordre;
 pub mod fichiers;
 pub mod git;
 pub mod journal;
@@ -109,6 +110,8 @@ pub fn run() {
             commandes::creer_dossier,
             commandes::renommer,
             commandes::deplacer,
+            commandes::ranger,
+            commandes::ordre_alphabetique,
             commandes::supprimer,
             commandes::enregistrer_image,
             commandes::exporter_fichier,

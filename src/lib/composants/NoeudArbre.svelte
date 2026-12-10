@@ -10,9 +10,11 @@
     menuArbre,
     ongletActif,
     ouvrirNote,
+    ranger,
     renommer,
     supprimer,
   } from "../etat.svelte";
+  import { zoneDepot, type Depot } from "../depot";
   import Icone from "./Icone.svelte";
   import Self from "./NoeudArbre.svelte";
 
@@ -24,7 +26,7 @@
     return !noeud.dossier && onglet?.espace === etat.espaceActif && onglet?.chemin === noeud.chemin;
   });
   const enEdition = $derived(etat.edition === noeud.chemin);
-  let survol = $state(false);
+  let depot = $state<Depot | null>(null);
   let annule = false;
 
   function activer() {
@@ -37,11 +39,12 @@
     }
   }
 
-  function depotPossible(): boolean {
+  /** Ce que ferait un dépôt à cette hauteur de la ligne, ou `null` s'il n'est pas permis. */
+  function depotVise(e: DragEvent): Depot | null {
     const source = glisser.chemin;
-    return (
-      noeud.dossier && source !== null && source !== noeud.chemin && !estDansDossier(noeud.chemin, source)
-    );
+    if (source === null || source === noeud.chemin || estDansDossier(noeud.chemin, source)) return null;
+    const cadre = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return zoneDepot((e.clientY - cadre.top) / cadre.height, noeud.dossier, deplie);
   }
 
   function preparerSaisie(champ: HTMLInputElement) {
@@ -54,7 +57,9 @@
 <div
   class="ligne"
   class:actif
-  class:survol
+  class:survol={depot === "dans"}
+  class:avant={depot === "avant"}
+  class:apres={depot === "apres"}
   style:padding-left="{8 + niveau * 16}px"
   role="treeitem"
   tabindex="0"
@@ -85,20 +90,21 @@
   }}
   ondragend={() => (glisser.chemin = null)}
   ondragover={(e) => {
-    if (!noeud.dossier) return;
     e.stopPropagation();
-    if (!depotPossible()) return;
-    e.preventDefault();
-    survol = true;
+    depot = depotVise(e);
+    if (depot) e.preventDefault();
   }}
-  ondragleave={() => (survol = false)}
+  ondragleave={() => (depot = null)}
   ondrop={(e) => {
-    if (!noeud.dossier) return;
     e.preventDefault();
     e.stopPropagation();
-    survol = false;
-    if (depotPossible()) void deplacer(glisser.chemin!, noeud.chemin);
+    const vise = depotVise(e);
+    const source = glisser.chemin;
+    depot = null;
     glisser.chemin = null;
+    if (!vise || source === null) return;
+    if (vise === "dans") void deplacer(source, noeud.chemin);
+    else void ranger(source, noeud.chemin, vise === "apres");
   }}
 >
   <span class="chevron">
@@ -183,6 +189,12 @@
   }
   .ligne.survol {
     box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .ligne.avant {
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  .ligne.apres {
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
   .chevron {
     width: 12px;

@@ -44,6 +44,7 @@ Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier l
 - Le fil d'Ariane au-dessus de la note rappelle son emplacement ; la barre du bas indique le nombre de mots et l'état de l'enregistrement.
 - Clic sur une note pour l'ouvrir dans un onglet, clic sur un dossier pour le déplier. Au survol d'une ligne, un crayon la renomme et une corbeille la supprime (avec confirmation).
 - L'arborescence montre les dossiers, puis les notes par ordre alphabétique. Une note nommée « Accueil » passe avant les autres notes de son dossier.
+- Pour ranger à votre façon, glissez une note ou un dossier entre deux autres : un trait montre où l'élément se posera. Déposé au milieu d'un dossier, il y entre. L'ordre choisi est écrit dans `.carnet/reglages.json` : il suit l'espace sur vos autres Mac. Une note créée ensuite se place après les éléments rangés. Clic droit sur un dossier, ou sur le fond de la barre pour la racine, puis « Ranger par ordre alphabétique » rend l'ordre habituel.
 - Clic droit dans l'arborescence : nouvelle note, nouveau dossier, renommer, mettre à la corbeille.
 - Glisser-déposer une note ou un dossier pour le déplacer, y compris vers la racine.
 - Les notes sont enregistrées automatiquement après une courte pause de frappe, au changement d'onglet et à la fermeture.

@@ -13,6 +13,7 @@ use crate::actions::Action;
 use crate::calendrier;
 use crate::chiffrement;
 use crate::favoris;
+use crate::ordre;
 use crate::config::{self, Config};
 use crate::journal;
 use crate::liens;
@@ -263,7 +264,10 @@ pub fn definir_espace_actif(etat: State<'_, Etat>, id: String) -> Resultat<()> {
 
 #[tauri::command]
 pub fn lister_arborescence(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<Noeud>> {
-    fichiers::lister(&etat.racine(&espace)?)
+    let racine = etat.racine(&espace)?;
+    let mut arbre = fichiers::lister(&racine)?;
+    ordre::appliquer(&racine, &mut arbre);
+    Ok(arbre)
 }
 
 #[tauri::command]
@@ -348,6 +352,7 @@ fn deplacer_en_suivant(
         None => {}
     }
     let _ = favoris::suivre(&racine, chemin, &nouveau);
+    let _ = ordre::suivre(&racine, chemin, &nouveau);
     let _ = partage::suivre(&racine, chemin, &nouveau);
     Ok(nouveau)
 }
@@ -365,6 +370,26 @@ pub fn renommer(etat: State<'_, Etat>, espace: String, chemin: String, nom: Stri
 #[tauri::command]
 pub fn deplacer(etat: State<'_, Etat>, espace: String, chemin: String, destination: String) -> Resultat<String> {
     deplacer_en_suivant(&etat, &espace, &chemin, |racine| fichiers::deplacer(racine, &chemin, &destination))
+}
+
+/// Place `chemin` juste avant ou juste après `cible`, en le déplaçant d'abord dans le dossier
+/// de `cible` s'il n'y est pas. Renvoie son chemin après l'opération.
+#[tauri::command]
+pub fn ranger(etat: State<'_, Etat>, espace: String, chemin: String, cible: String, apres: bool) -> Resultat<String> {
+    let dossier = |c: &str| c.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
+    let destination = dossier(&cible);
+    let place = if dossier(&chemin) == destination {
+        chemin
+    } else {
+        deplacer_en_suivant(&etat, &espace, &chemin, |racine| fichiers::deplacer(racine, &chemin, &destination))?
+    };
+    ordre::placer(&etat.racine(&espace)?, &place, &cible, apres)?;
+    Ok(place)
+}
+
+#[tauri::command]
+pub fn ordre_alphabetique(etat: State<'_, Etat>, espace: String, dossier: String) -> Resultat<()> {
+    ordre::oublier(&etat.racine(&espace)?, &dossier)
 }
 
 #[tauri::command]

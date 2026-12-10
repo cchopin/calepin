@@ -2,6 +2,7 @@
 
 ## 0.5.3 - 2026-12-10
 
+- Barre latérale : les notes et les dossiers se rangent à la main. Glisser un élément entre deux autres le place là ; l'ordre est gardé dans les réglages de l'espace et suit la synchronisation. « Ranger par ordre alphabétique », au clic droit sur un dossier ou sur le fond de la barre, rend l'ordre habituel.
 - Barre latérale : la note « Accueil » d'un dossier s'affiche avant les autres notes, au lieu de se ranger à la lettre A.
 
 ## 0.5.2 - 2026-12-10

@@ -270,6 +270,10 @@ export const renommer = (espace: string, chemin: string, nom: string) =>
   invoke<string>("renommer", { espace, chemin, nom });
 export const deplacer = (espace: string, chemin: string, destination: string) =>
   invoke<string>("deplacer", { espace, chemin, destination });
+export const ranger = (espace: string, chemin: string, cible: string, apres: boolean) =>
+  invoke<string>("ranger", { espace, chemin, cible, apres });
+export const ordreAlphabetique = (espace: string, dossier: string) =>
+  invoke<void>("ordre_alphabetique", { espace, dossier });
 export const supprimer = (espace: string, chemin: string) => invoke<void>("supprimer", { espace, chemin });
 
 /**
