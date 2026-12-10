@@ -1,3 +1,4 @@
+import { touchePrincipale } from "../plateforme";
 // Live preview : le Markdown est rendu en place, et la syntaxe d'un élément
 // réapparaît quand le curseur ou la sélection touche sa ligne.
 
@@ -571,7 +572,7 @@ export function apercu(options: OptionsApercu): Extension {
       // Sur la ligne en cours d'édition, un simple clic place le curseur ; Cmd+clic ouvre le lien.
       const position = vue.posAtDOM(lien);
       const enEdition = lignesActives(vue.state).some((p) => p.from <= position && position <= p.to);
-      if (enEdition && !e.metaKey) return false;
+      if (enEdition && !touchePrincipale(e)) return false;
       e.preventDefault();
       if (url) options.ouvrirLien(vue.state, url);
       else if (interne) options.lienInterne?.ouvrir(vue.state, interne);

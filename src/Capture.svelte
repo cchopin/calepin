@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "./lib/plateforme";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
@@ -83,7 +84,7 @@
         </select>
       </label>
     {/if}
-    <span class="aide">Cmd Entrée</span>
+    <span class="aide">{s("Cmd")} Entrée</span>
     <button class="principal" disabled={envoi || texte.trim() === "" || espace === ""} onclick={() => void ajouter()}>Ajouter</button>
   </div>
 </div>

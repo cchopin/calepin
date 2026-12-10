@@ -86,7 +86,41 @@ fn appliquer_dans(dossier: &Path, programme: &Path, actif: bool) -> Resultat<()>
 /// Installe ou retire l'agent, pour le programme en cours d'exécution.
 pub fn appliquer(actif: bool) -> Resultat<()> {
     let programme = std::env::current_exe().map_err(|e| Erreur::message(format!("programme introuvable : {e}")))?;
+    if cfg!(windows) && std::env::var_os(VARIABLE_ESSAI).is_none_or(|v| v.is_empty()) {
+        return inscrire_au_registre(&programme, actif);
+    }
     appliquer_dans(&dossier()?, &programme, actif)
+}
+
+/// Clé du registre de Windows où la session lit les programmes à lancer à son ouverture.
+const CLE_REGISTRE: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+
+/// Ligne de commande inscrite au registre : le programme entre guillemets, puis l'argument discret.
+pub fn ligne_registre(programme: &Path) -> String {
+    let chemin = programme.to_string_lossy();
+    format!("\"{}\" {ARGUMENT_DISCRET}", chemin.strip_prefix(r"\\?\").unwrap_or(&chemin))
+}
+
+/// Sous Windows, pas d'agent : une valeur « Carnet » dans le registre de l'utilisateur.
+fn inscrire_au_registre(programme: &Path, actif: bool) -> Resultat<()> {
+    let mut commande = crate::systeme::commande("reg");
+    if actif {
+        commande.args(["add", CLE_REGISTRE, "/v", "Carnet", "/t", "REG_SZ", "/d", &ligne_registre(programme), "/f"]);
+    } else {
+        commande.args(["delete", CLE_REGISTRE, "/v", "Carnet", "/f"]);
+    }
+    let sortie = commande
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| Erreur::message(format!("registre inaccessible : {e}")))?;
+    // Retirer une valeur absente n'est pas une erreur.
+    if actif && !sortie.status.success() {
+        return Err(Erreur::message(format!(
+            "inscription au registre refusée : {}",
+            String::from_utf8_lossy(&sortie.stderr).trim()
+        )));
+    }
+    Ok(())
 }
 
 /// Vrai si Carnet a été lancé par l'agent, à l'ouverture de session.
@@ -118,5 +152,14 @@ mod tests {
         assert!(!fichier.exists());
         // Retirer un agent absent n'est pas une erreur.
         appliquer_dans(&dossier, Path::new("/x"), false).unwrap();
+    }
+
+    #[test]
+    fn ligne_du_registre_entre_guillemets() {
+        assert_eq!(
+            ligne_registre(Path::new(r"C:\Program Files\Carnet\carnet.exe")),
+            r#""C:\Program Files\Carnet\carnet.exe" --discret"#
+        );
+        assert_eq!(ligne_registre(Path::new(r"\\?\C:\Carnet\carnet.exe")), r#""C:\Carnet\carnet.exe" --discret"#);
     }
 }

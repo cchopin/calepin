@@ -1,3 +1,4 @@
+import { touchePrincipale } from "./plateforme";
 // Garde du clavier pour les dialogues : tant qu'un dialogue est ouvert, la frappe ne doit pas
 // continuer dans la note restée derrière lui.
 
@@ -58,7 +59,7 @@ export function garderLeClavier(racine: HTMLElement = document.body): () => void
       return;
     }
     verifier();
-    if (e.key !== "Escape" && !e.metaKey) {
+    if (e.key !== "Escape" && !touchePrincipale(e)) {
       e.preventDefault();
       e.stopPropagation();
     }

@@ -715,7 +715,7 @@ fn cle_de(racine: &Path) -> Resultat<(String, String)> {
     let destinataire =
         chiffrement::destinataire(racine).ok_or_else(|| Erreur::message("cet espace n'est pas chiffré"))?;
     let secret = chiffrement::trousseau::lire(&destinataire)?
-        .ok_or_else(|| Erreur::message("la clé de cet espace n'est pas dans le Trousseau de ce Mac"))?;
+        .ok_or_else(|| Erreur::message(format!("la clé de cet espace n'est pas dans le {} de {}", crate::systeme::coffre::NOM, crate::systeme::CET_ORDINATEUR)))?;
     Ok((destinataire, secret))
 }
 
@@ -729,10 +729,9 @@ pub fn cle_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<String
 #[tauri::command(async)]
 pub fn exporter_cle(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<()> {
     use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
     let nom = etat.config.lock().unwrap().espace(&espace)?.nom.clone();
     let (destinataire, secret) = cle_de(&etat.depot(&espace)?.racine)?;
-    let mut fichier = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&chemin)?;
+    let mut fichier = crate::systeme::reserver(std::fs::OpenOptions::new().write(true).create(true).truncate(true)).open(&chemin)?;
     fichier.write_all(chiffrement::fichier_export(&nom, &destinataire, &secret).as_bytes())?;
     Ok(())
 }

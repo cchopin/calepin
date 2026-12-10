@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -148,10 +148,9 @@ struct DossierTemporaire(PathBuf);
 
 impl DossierTemporaire {
     fn creer() -> Resultat<Self> {
-        use std::os::unix::fs::DirBuilderExt;
         let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let dossier = std::env::temp_dir().join(format!("carnet-gist-{}-{unique}", std::process::id()));
-        fs::DirBuilder::new().mode(0o700).create(&dossier)?;
+        crate::systeme::creer_dossier_prive(&dossier)?;
         Ok(DossierTemporaire(dossier))
     }
 }
@@ -183,7 +182,7 @@ impl Client {
     /// et ni la configuration Git de l'utilisateur ni son Trousseau ne sont consultés.
     fn git(&self, dossier: &Path, args: &[&str]) -> Resultat<String> {
         let autorisation = format!("Authorization: Basic {}", base64(format!("x-access-token:{}", self.token).as_bytes()));
-        let sortie = Command::new("git")
+        let sortie = crate::systeme::commande("git")
             .current_dir(dossier)
             .args(["-c", "user.name=Carnet", "-c", "user.email=carnet@localhost", "-c", "core.quotepath=false"])
             .args(args)
@@ -351,21 +350,7 @@ pub mod token {
         if let Some(dossier) = essai {
             return Ok(fs::read_to_string(fichier(dossier)).ok().map(|s| s.trim().to_string()));
         }
-        let sortie = Command::new("/usr/bin/security")
-            .args(["find-generic-password", "-s", SERVICE, "-a", COMPTE, "-w"])
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|e| Erreur::message(format!("Trousseau inaccessible : {e}")))?;
-        if sortie.status.success() {
-            Ok(Some(String::from_utf8_lossy(&sortie.stdout).trim().to_string()))
-        } else if sortie.status.code() == Some(44) {
-            Ok(None) // élément absent
-        } else {
-            Err(Erreur::message(format!(
-                "lecture du Trousseau refusée : {}",
-                String::from_utf8_lossy(&sortie.stderr).trim()
-            )))
-        }
+        crate::systeme::coffre::lire(SERVICE, COMPTE)
     }
 
     pub(super) fn ecrire_dans(essai: Option<&Path>, token: &str) -> Resultat<()> {
@@ -374,21 +359,10 @@ pub mod token {
             fs::create_dir_all(dossier)?;
             fs::write(fichier(dossier), token)?;
         } else {
-            // Le token est donné sur l'entrée standard : il n'apparaît pas dans la liste des processus.
-            let mut enfant = Command::new("/usr/bin/security")
-                .arg("-i")
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|e| Erreur::message(format!("Trousseau inaccessible : {e}")))?;
-            if let Some(mut entree) = enfant.stdin.take() {
-                writeln!(entree, "add-generic-password -U -s {SERVICE} -a {COMPTE} -w {token}")?;
-            }
-            enfant.wait()?;
+            crate::systeme::coffre::ecrire(SERVICE, COMPTE, token)?;
         }
         if lire_dans(essai)?.as_deref() != Some(token) {
-            return Err(Erreur::message("le token n'a pas pu être enregistré dans le Trousseau"));
+            return Err(Erreur::message(format!("le token n'a pas pu être enregistré dans le {}", crate::systeme::coffre::NOM)));
         }
         Ok(())
     }
@@ -397,10 +371,7 @@ pub mod token {
         if let Some(dossier) = essai {
             let _ = fs::remove_file(fichier(dossier));
         } else {
-            let _ = Command::new("/usr/bin/security")
-                .args(["delete-generic-password", "-s", SERVICE, "-a", COMPTE])
-                .stdin(Stdio::null())
-                .output();
+            crate::systeme::coffre::supprimer(SERVICE, COMPTE);
         }
         Ok(())
     }
@@ -427,10 +398,9 @@ struct Temporaire(PathBuf);
 
 impl Temporaire {
     fn creer(contenu: &[u8]) -> Resultat<Self> {
-        use std::os::unix::fs::OpenOptionsExt;
         let instant = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let chemin = std::env::temp_dir().join(format!("carnet-partage-{}-{instant}.json", std::process::id()));
-        let mut fichier = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&chemin)?;
+        let mut fichier = crate::systeme::reserver(fs::OpenOptions::new().write(true).create_new(true)).open(&chemin)?;
         let garde = Temporaire(chemin);
         fichier.write_all(contenu)?;
         Ok(garde)
@@ -514,7 +484,7 @@ impl Client {
             temporaire = Some(fichier);
         }
         // `-q` : le fichier de configuration personnel de curl n'est pas lu.
-        let mut enfant = Command::new("/usr/bin/curl")
+        let mut enfant = crate::systeme::commande(crate::systeme::curl())
             .args(["-q", "-sS", "-K", "-"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -916,6 +886,7 @@ pub fn arreter(client: &Client, racine: &Path, chemin: &str) -> Resultat<()> {
 mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Read};
+    use std::process::Command;
     use std::net::TcpListener;
     use std::sync::Arc;
 
@@ -1649,6 +1620,7 @@ mod tests {
         assert!(serveur.recues().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn si_le_registre_ne_peut_pas_etre_ecrit_le_gist_cree_est_supprime() {
         let serveur = github();
@@ -1735,10 +1707,13 @@ mod tests {
 
     #[test]
     fn le_fichier_temporaire_est_prive_et_disparait() {
-        use std::os::unix::fs::PermissionsExt;
         let chemin = {
             let fichier = Temporaire::creer(b"corps").unwrap();
-            assert_eq!(fs::metadata(&fichier.0).unwrap().permissions().mode() & 0o777, 0o600);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(fs::metadata(&fichier.0).unwrap().permissions().mode() & 0o777, 0o600);
+            }
             fichier.0.clone()
         };
         assert!(!chemin.exists());

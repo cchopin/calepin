@@ -1,3 +1,4 @@
+import { s } from "./plateforme";
 import type { EtatSynchro, Trouvaille } from "./api";
 
 /** Ce que Carnet sait de la synchronisation d'un espace. */
@@ -38,7 +39,7 @@ export function indicateur(suivi: Suivi | undefined): Indicateur {
     return {
       voyant: "verrouille",
       libelle: "Espace verrouillé",
-      detail: "Cet espace est chiffré et sa clé manque sur ce Mac. Cliquez pour l'importer.",
+      detail: s("Cet espace est chiffré et sa clé manque sur ce Mac. Cliquez pour l'importer."),
     };
   }
   if (etat?.conflit) {
@@ -69,8 +70,8 @@ export function indicateur(suivi: Suivi | undefined): Indicateur {
   if (!etat.distant) {
     return {
       voyant: "local",
-      libelle: "Enregistré sur ce Mac",
-      detail: "Aucun dépôt distant : les versions sont conservées sur ce Mac uniquement.",
+      libelle: s("Enregistré sur ce Mac"),
+      detail: s("Aucun dépôt distant : les versions sont conservées sur ce Mac uniquement."),
     };
   }
   const detail = etat.chiffrement === "actif" ? `${etat.distant}\nContenu chiffré sur le dépôt distant.` : etat.distant;

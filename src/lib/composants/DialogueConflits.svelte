@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { comparer } from "../diff";
@@ -120,11 +121,11 @@
 
     {#if courant}
       <p>
-        <strong>{courant.chemin}</strong> (espace {nomEspace}) a été modifié sur ce Mac et dans le dépôt distant.
+        <strong>{courant.chemin}</strong> (espace {nomEspace}) a été modifié sur {s("ce Mac")} et dans le dépôt distant.
         Rien n'est écrasé tant que vous n'avez pas choisi.
       </p>
       <div class="versions" bind:this={versions}>
-        {#each [{ titre: "Sur ce Mac", contenu: courant.locale, lignes: comparaison?.gauche, choix: "locale" }, { titre: "Dans le dépôt distant", contenu: courant.distante, lignes: comparaison?.droite, choix: "distante" }] as cote (cote.choix)}
+        {#each [{ titre: s("Sur ce Mac"), contenu: courant.locale, lignes: comparaison?.gauche, choix: "locale" }, { titre: "Dans le dépôt distant", contenu: courant.distante, lignes: comparaison?.droite, choix: "distante" }] as cote (cote.choix)}
           <section>
             <h3>{cote.titre}</h3>
             {#if courant.binaire}
@@ -164,7 +165,7 @@
         <button
           class="principal"
           disabled={occupe}
-          title="La version du dépôt distant garde le nom de la note ; celle de ce Mac est conservée dans une copie à côté."
+          title={s("La version du dépôt distant garde le nom de la note ; celle de ce Mac est conservée dans une copie à côté.")}
           onclick={() => void choisir("deux")}
         >
           Garder les deux

@@ -74,9 +74,9 @@ pub fn imprimer(fenetre: &WebviewWindow, chemin: &Path) -> Resultat<()> {
             .map_err(|e| Erreur::message(format!("impression impossible : {e}")))?;
     }
     #[cfg(not(target_os = "macos"))]
-    {
+    if true {
         let _ = fenetre;
-        return Err(Erreur::message("l'export PDF n'est disponible que sur macOS"));
+        return Err(Erreur::message("l'export PDF n'est pas encore disponible sur ce système"));
     }
 
     // L'impression se termine en arrière-plan : le fichier est prêt quand sa taille ne bouge plus.

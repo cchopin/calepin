@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { basculerRetroliens, etat, ongletActif } from "../etat.svelte";
 
   const onglet = $derived(ongletActif());
@@ -19,7 +20,7 @@
     <button
       class="retroliens"
       class:actif={etat.panneauRetroliens}
-      title="Notes qui citent celle-ci (Cmd+Maj+B)"
+      title={s("Notes qui citent celle-ci (Cmd+Maj+B)")}
       onclick={basculerRetroliens}
     >
       {pluriel(etat.retroliens.length, "rétrolien")}{#if etat.mentions.length > 0}, {pluriel(etat.mentions.length, "citation")} sans lien{/if}

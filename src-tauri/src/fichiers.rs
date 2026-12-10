@@ -68,11 +68,33 @@ pub fn valider_nom(nom: &str) -> Resultat<&str> {
     if nom.contains(['/', ':', '\0']) {
         return Err(Erreur::message("le nom ne peut pas contenir « / » ni « : »"));
     }
+    if cfg!(windows) {
+        nom_valide_sous_windows(nom)?;
+    }
     // macOS limite un nom à 255 octets ; il faut garder la place de l'extension et d'un numéro.
     if nom.len() > 240 {
         return Err(Erreur::message("le nom est trop long"));
     }
     Ok(nom)
+}
+
+/// Windows refuse d'autres caractères, les noms finissant par un point et quelques noms réservés.
+pub fn nom_valide_sous_windows(nom: &str) -> Resultat<()> {
+    if nom.contains(['\\', '<', '>', '"', '|', '?', '*']) || nom.chars().any(|c| c.is_control()) {
+        return Err(Erreur::message("le nom ne peut pas contenir \\ < > \" | ? ni *"));
+    }
+    if nom.ends_with('.') {
+        return Err(Erreur::message("le nom ne peut pas finir par un point"));
+    }
+    let base = nom.split('.').next().unwrap_or(nom).trim().to_uppercase();
+    let reserve = matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (base.len() == 4
+            && (base.starts_with("COM") || base.starts_with("LPT"))
+            && base.ends_with(|c: char| c.is_ascii_digit() && c != '0'));
+    if reserve {
+        return Err(Erreur::message("ce nom est réservé par Windows"));
+    }
+    Ok(())
 }
 
 fn est_note(nom: &str) -> bool {
@@ -296,13 +318,19 @@ const EXTENSIONS_EXECUTABLES: [&str; 16] = [
     "pkg", "mpkg", "jar", "dmg",
 ];
 
+/// Leurs équivalents sous Windows.
+const EXTENSIONS_EXECUTABLES_WINDOWS: [&str; 22] = [
+    "exe", "com", "bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "lnk",
+    "pif", "hta", "cpl", "reg", "url", "appref-ms",
+];
+
 /// Vrai si ouvrir ce fichier reviendrait à l'exécuter.
 pub fn est_executable(fichier: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
     let extension = fichier.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     EXTENSIONS_EXECUTABLES.contains(&extension.as_str())
+        || EXTENSIONS_EXECUTABLES_WINDOWS.contains(&extension.as_str())
         || fichier.is_dir()
-        || fs::metadata(fichier).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+        || crate::systeme::droit_d_execution(fichier)
 }
 
 #[cfg(test)]
@@ -323,7 +351,6 @@ mod tests {
 
     #[test]
     fn reconnait_ce_qui_s_executerait() {
-        use std::os::unix::fs::PermissionsExt;
         let d = tempfile::tempdir().unwrap();
         let sql = d.path().join("a.sql");
         fs::write(&sql, "x").unwrap();
@@ -331,10 +358,15 @@ mod tests {
         let script = d.path().join("lancer.command");
         fs::write(&script, "x").unwrap();
         assert!(est_executable(&script));
-        let binaire = d.path().join("outil");
-        fs::write(&binaire, "x").unwrap();
-        fs::set_permissions(&binaire, fs::Permissions::from_mode(0o755)).unwrap();
-        assert!(est_executable(&binaire));
+        assert!(est_executable(&d.path().join("installe.EXE")));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let binaire = d.path().join("outil");
+            fs::write(&binaire, "x").unwrap();
+            fs::set_permissions(&binaire, fs::Permissions::from_mode(0o755)).unwrap();
+            assert!(est_executable(&binaire));
+        }
         assert!(est_executable(d.path()));
     }
 
@@ -362,12 +394,23 @@ mod tests {
         assert_eq!(resoudre(d.path(), "").unwrap(), d.path());
     }
 
+    #[cfg(unix)]
     #[test]
     fn resoudre_refuse_les_liens_vers_l_exterieur() {
         let d = espace();
         let dehors = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(dehors.path(), d.path().join("lien")).unwrap();
         assert!(resoudre(d.path(), "lien/secret.md").is_err());
+    }
+
+    #[test]
+    fn noms_refuses_par_windows() {
+        for nom in ["a?b", "a*b", "a|b", "a<b", "a\\b", "fin.", "CON", "nul.md", "com1", "LPT9.txt"] {
+            assert!(nom_valide_sous_windows(nom).is_err(), "{nom}");
+        }
+        for nom in ["Note", "Console", "com0", "comté", "a.b", "Plan (v2)"] {
+            assert!(nom_valide_sous_windows(nom).is_ok(), "{nom}");
+        }
     }
 
     #[test]

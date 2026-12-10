@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { open } from "@tauri-apps/plugin-dialog";
   import * as api from "../api";
   import { ajouterEspace, etat, signaler } from "../etat.svelte";
@@ -86,12 +87,12 @@
     {#if dansLeDepot}
       <p>
         Cet espace est rangé dans le dépôt de vos notes{#if base.distant}{" "}(<span class="adresse">{base.distant}</span>){/if} :
-        il est synchronisé avec les autres espaces et apparaîtra sur vos autres Mac. Aucune adresse à donner.
+        il est synchronisé avec les autres espaces et apparaîtra sur {s("vos autres Mac")}. Aucune adresse à donner.
       </p>
     {:else}
       {#if base.partage && chemin.trim() !== ""}
         <p class="alerte">
-          Ce dossier est hors du dépôt de vos notes ({base.dossier}) : l'espace restera sur ce Mac, sauf si vous lui
+          Ce dossier est hors du dépôt de vos notes ({base.dossier}) : l'espace restera sur {s("ce Mac")}, sauf si vous lui
           donnez son propre dépôt distant.
         </p>
       {/if}
@@ -110,11 +111,11 @@
           Token GitHub (facultatif)
           <input type="password" bind:value={token} autocomplete="off" spellcheck="false" />
         </label>
-        <p>Le token est rangé dans le Trousseau de macOS. Carnet ne l'écrit dans aucun fichier.</p>
+        <p>Le token est rangé dans le {s("Trousseau de macOS")}. Carnet ne l'écrit dans aucun fichier.</p>
       {/if}
       <p>
         Avec une adresse, le dépôt est cloné si le dossier est vide ; sinon le dossier est relié au dépôt et les
-        notes des deux côtés sont réunies. Sans adresse, les versions restent sur ce Mac.
+        notes des deux côtés sont réunies. Sans adresse, les versions restent sur {s("ce Mac")}.
       </p>
     {/if}
     <div class="boutons">

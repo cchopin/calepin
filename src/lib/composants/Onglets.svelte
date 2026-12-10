@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { estWindows, s, touchePrincipale } from "../plateforme";
   import { nomDeBase, titre } from "../chemins";
   import { etat, fermerOnglet, garderOnglet, menuOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
@@ -16,7 +17,7 @@
       return;
     }
     const chiffre = /^Digit([1-9])$/.exec(e.code)?.[1];
-    if (chiffre && e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (chiffre && touchePrincipale(e) && (estWindows || !e.ctrlKey) && !e.altKey) {
       e.preventDefault();
       ongletNumero(Number(chiffre));
     }
@@ -54,7 +55,7 @@
         <button
           class="fermer"
           class:modifie={onglet.modifie}
-          title="Fermer l'onglet (Cmd+W)"
+          title={s("Fermer l'onglet (Cmd+W)")}
           aria-label="Fermer l'onglet"
           onclick={(e) => {
             e.stopPropagation();
@@ -75,6 +76,9 @@
   /* Barre latérale masquée : la place des boutons de fenêtre reste libre. */
   .barre.sans-barre {
     padding-left: 92px;
+  }
+  :global(.windows) .barre.sans-barre {
+    padding-left: 8px;
   }
   .barre {
     display: flex;

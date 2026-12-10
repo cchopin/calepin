@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
   import { synchro, synchroniser } from "../synchro.svelte";
@@ -65,11 +66,11 @@
         Token GitHub (facultatif)
         <input type="password" bind:value={token} autocomplete="off" spellcheck="false" />
       </label>
-      <p>Le token est rangé dans le Trousseau de macOS. Carnet ne l'écrit dans aucun fichier.</p>
+      <p>Le token est rangé dans le {s("Trousseau de macOS")}. Carnet ne l'écrit dans aucun fichier.</p>
     {:else}
       <p>
         Une adresse SSH utilise vos clés habituelles, par l'agent SSH. Une adresse https:// permet d'utiliser
-        un token GitHub. Laissez le champ vide pour ne garder les versions que sur ce Mac.
+        un token GitHub. Laissez le champ vide pour ne garder les versions que sur {s("ce Mac")}.
       </p>
     {/if}
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}

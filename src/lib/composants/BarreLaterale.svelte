@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { compterNotes, couleurEspace, initiale } from "../espaces";
   import { LARGEUR_BARRE } from "../onglets";
   import { nomDeBase, titre } from "../chemins";
@@ -92,18 +93,18 @@
     </button>
   {/if}
 
-  <button class="raccourci" title="Recherche dans toutes les notes (Cmd+Maj+F)" onclick={() => commande("rechercher")}>
+  <button class="raccourci" title={s("Recherche dans toutes les notes (Cmd+Maj+F)")} onclick={() => commande("rechercher")}>
     <Icone nom="loupe" taille={15} />
     Rechercher
   </button>
-  <button class="raccourci" title="Note du jour (Cmd+J)" onclick={() => commande("journal")}>
+  <button class="raccourci" title={s("Note du jour (Cmd+J)")} onclick={() => commande("journal")}>
     <Icone nom="jour" taille={15} />
     Journal du jour
   </button>
   <button
     class="raccourci"
     class:actif={etat.vue === "actions"}
-    title="Toutes les cases non cochées (Cmd+Maj+A)"
+    title={s("Toutes les cases non cochées (Cmd+Maj+A)")}
     onclick={() => (etat.vue = etat.vue === "actions" ? "notes" : "actions")}
   >
     <Icone nom="coche" taille={15} />
@@ -117,7 +118,7 @@
   <button
     class="raccourci"
     class:actif={etat.vue === "tags"}
-    title="Notes par tag (Cmd+Maj+T)"
+    title={s("Notes par tag (Cmd+Maj+T)")}
     onclick={() => (etat.vue = etat.vue === "tags" ? "notes" : "tags")}
   >
     <Icone nom="tag" taille={15} />
@@ -149,7 +150,7 @@
     <span class="libelle">Notes</span>
     <span class="compte">{total}</span>
     <span class="pousse"></span>
-    <button class="outil" title="Nouvelle note (Cmd+N)" aria-label="Nouvelle note" onclick={() => void nouvelleNote("")}>
+    <button class="outil" title={s("Nouvelle note (Cmd+N)")} aria-label="Nouvelle note" onclick={() => void nouvelleNote("")}>
       <Icone nom="note-plus" />
     </button>
     <button
@@ -165,7 +166,7 @@
     >
       <Icone nom="chevron-bas" taille={12} />
     </button>
-    <button class="outil" title="Nouveau dossier (Cmd+Maj+N)" aria-label="Nouveau dossier" onclick={() => void nouveauDossier("")}>
+    <button class="outil" title={s("Nouveau dossier (Cmd+Maj+N)")} aria-label="Nouveau dossier" onclick={() => void nouveauDossier("")}>
       <Icone nom="dossier-plus" />
     </button>
   </div>
@@ -312,6 +313,9 @@
   .titre {
     height: var(--hauteur-titre);
     flex-shrink: 0;
+  }
+  :global(.windows) .titre {
+    height: 8px;
   }
   .espace {
     display: flex;

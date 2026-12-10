@@ -92,6 +92,7 @@ fn un_dossier_ne_se_deplace_pas_dans_lui_meme_ni_sur_un_homonyme() {
     assert!(fichiers::deplacer(d.path(), "", "Archives").is_err());
 }
 
+#[cfg(unix)]
 #[test]
 fn un_fichier_en_lecture_seule_donne_une_erreur_sans_fichier_temporaire() {
     use std::os::unix::fs::PermissionsExt;

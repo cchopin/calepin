@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use crate::erreur::{Erreur, Resultat};
+use crate::erreur::Resultat;
 use crate::reunions::{self, Brut, Evenement};
 
 #[derive(Serialize, Debug)]
@@ -46,7 +46,8 @@ mod systeme {
     use objc2_event_kit::{EKAuthorizationStatus, EKEntityType, EKEventStatus, EKEventStore};
     use objc2_foundation::{NSDate, NSError, NSObjectProtocol};
 
-    use super::{Brut, Erreur, Resultat};
+    use super::{Brut, Resultat};
+    use crate::erreur::Erreur;
 
     /// Les réunions commencées depuis plus longtemps ne sont pas cherchées.
     const DUREE_MAX: i64 = 12 * 3600;

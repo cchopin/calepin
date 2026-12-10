@@ -1,5 +1,7 @@
 // Raccourcis clavier globaux : de la frappe à la notation de Tauri, et de celle-ci au texte affiché.
 
+import { estWindows, s } from "./plateforme";
+
 export interface Frappe {
   metaKey: boolean;
   ctrlKey: boolean;
@@ -21,14 +23,15 @@ function touche(code: string): string | null {
  * Raccourci correspondant à la frappe, ou `null` tant qu'elle n'en forme pas un : il faut une
  * lettre, un chiffre ou une touche de fonction, avec Cmd, Ctrl ou Option (sauf touche de fonction).
  */
-export function depuisFrappe(frappe: Frappe): string | null {
+export function depuisFrappe(frappe: Frappe, windows = estWindows): string | null {
   const principale = touche(frappe.code);
   if (!principale) return null;
   const fonction = principale.startsWith("F") && principale.length > 1;
   if (!frappe.metaKey && !frappe.ctrlKey && !frappe.altKey && !fonction) return null;
+  // Sous Windows, Ctrl tient le rôle de Cmd.
   return [
-    frappe.metaKey ? "CmdOrCtrl" : null,
-    frappe.ctrlKey ? "Ctrl" : null,
+    (windows ? frappe.ctrlKey : frappe.metaKey) ? "CmdOrCtrl" : null,
+    frappe.ctrlKey && !windows ? "Ctrl" : null,
     frappe.altKey ? "Alt" : null,
     frappe.shiftKey ? "Shift" : null,
     principale,
@@ -51,11 +54,12 @@ const NOMS: Record<string, string> = {
 };
 
 /** Texte affiché pour un raccourci noté comme `CmdOrCtrl+Shift+M`. */
-export function lisible(raccourci: string): string {
-  return raccourci
+export function lisible(raccourci: string, windows = estWindows): string {
+  const texte = raccourci
     .split("+")
     .map((partie) => partie.trim())
     .filter((partie) => partie !== "")
     .map((partie) => NOMS[partie.toLowerCase()] ?? partie)
     .join("+");
+  return s(texte, windows);
 }

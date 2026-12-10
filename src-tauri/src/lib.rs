@@ -7,6 +7,7 @@ pub mod config;
 pub mod erreur;
 pub mod espaces;
 pub mod favoris;
+pub mod systeme;
 pub mod ordre;
 pub mod fichiers;
 pub mod git;

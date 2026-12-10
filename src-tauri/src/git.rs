@@ -30,10 +30,13 @@ impl Sortie {
 }
 
 fn commande(racine: &Path, args: &[&str]) -> Command {
-    let mut c = Command::new("git");
+    let mut c = crate::systeme::commande("git");
     c.current_dir(racine)
         // Noms de fichiers accentués tels quels, messages en anglais stable pour les reconnaître.
-        .args(["-c", "core.quotepath=false"]);
+        .args(["-c", "core.quotepath=false"])
+        // Les notes gardent leurs fins de ligne : Git pour Windows les convertirait, et abîmerait
+        // au passage les fichiers chiffrés.
+        .args(["-c", "core.autocrlf=false"]);
     // Espace chiffré dont la clé est disponible : le filtre de chiffrement est branché sur chaque
     // commande. Sans clé, Git manipule les fichiers chiffrés tels quels.
     if let Some(destinataire) = chiffrement::destinataire_utilisable(racine) {
@@ -55,7 +58,7 @@ fn commande(racine: &Path, args: &[&str]) -> Command {
         c.env("GIT_CEILING_DIRECTORIES", parent);
     }
     if std::env::var_os("GIT_SSH_COMMAND").is_none() {
-        c.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o ConnectTimeout=15");
+        c.env("GIT_SSH_COMMAND", crate::systeme::commande_ssh());
     }
     if cfg!(test) {
         // Les tests ne dépendent pas de la configuration Git de la machine.
@@ -218,13 +221,13 @@ pub fn etat(racine: &Path) -> Resultat<EtatSynchro> {
 
 // --- Dépôt et dépôt distant ---
 
-/// Les identifiants https sont lus et rangés dans le Trousseau macOS.
-const ASSISTANT: &str = "credential.helper=osxkeychain";
+/// Les identifiants https sont lus et rangés dans le coffre du système.
+const ASSISTANT: &str = crate::systeme::ASSISTANT_GIT;
 
 /// Vrai si le dossier, sans être lui-même un dépôt, se trouve dans le dépôt d'un autre projet.
 fn dans_un_autre_depot(racine: &Path) -> bool {
     !est_depot(racine)
-        && Command::new("git")
+        && crate::systeme::commande("git")
             .current_dir(racine)
             .args(["rev-parse", "--is-inside-work-tree"])
             .stdin(Stdio::null())
@@ -278,7 +281,7 @@ pub fn depot_de(racine: &Path) -> Depot {
         return seul();
     }
     let Ok(sortie) =
-        Command::new("git").current_dir(racine).args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).output()
+        crate::systeme::commande("git").current_dir(racine).args(["rev-parse", "--show-toplevel"]).stdin(Stdio::null()).output()
     else {
         return seul();
     };
@@ -392,7 +395,7 @@ fn enregistrer_token_avec(racine: &Path, url: &str, token: &str, assistant: &str
     let relu = identifiants(racine, assistant, "fill", &format!("{demande}\n"))?;
     let conserve = relu.ok && relu.texte().lines().any(|l| l.strip_prefix("password=") == Some(token));
     if !conserve {
-        return Err(Erreur::message("le Trousseau n'a pas conservé le token"));
+        return Err(Erreur::message(format!("le {} n'a pas conservé le token", crate::systeme::coffre::NOM)));
     }
     Ok(())
 }
@@ -754,7 +757,7 @@ fn assainir(racine: &Path, cible: Option<&str>) -> Resultat<()> {
 /// Dernier contrôle avant l'envoi d'un espace chiffré : rien de lisible ne part.
 fn garantir_chiffrement(racine: &Path, branche: &str) -> Resultat<()> {
     if chiffrement::etat(racine) != chiffrement::Etat::Actif {
-        return Err(Erreur::message("espace chiffré : sa clé manque sur ce Mac, rien n'est envoyé"));
+        return Err(Erreur::message(format!("espace chiffré : sa clé manque sur {}, rien n'est envoyé", crate::systeme::CET_ORDINATEUR)));
     }
     let cible = ref_distante(racine, branche)?.then(|| format!("origin/{branche}"));
     let mut en_clair = envoi_en_clair(racine, cible.as_deref())?;

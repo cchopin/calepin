@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { etat } from "../etat.svelte";
   import { lisible } from "../raccourcis";
 
@@ -77,7 +78,7 @@
           <h3>{groupe.titre}</h3>
           <dl>
             {#each groupe.lignes as [touches, effet] (effet)}
-              <dt><kbd>{touches}</kbd></dt>
+              <dt><kbd>{s(touches)}</kbd></dt>
               <dd>{effet}</dd>
             {/each}
           </dl>

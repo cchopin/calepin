@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { open, save } from "@tauri-apps/plugin-dialog";
   import { onMount, untrack } from "svelte";
   import * as api from "../api";
@@ -65,14 +66,14 @@
       });
       if (!chemin) return;
       await api.exporterCle(espace, chemin);
-      message = "Clé enregistrée. Rangez ce fichier hors de ce Mac, il n'est pas protégé par un mot de passe.";
+      message = s("Clé enregistrée. Rangez ce fichier hors de ce Mac, il n'est pas protégé par un mot de passe.");
     });
 
   const deverrouiller = (fichier: string | null) =>
     faire(async () => {
       info = await api.deverrouillerEspace(espace, fichier ? null : saisie, fichier);
       saisie = "";
-      message = "Espace déverrouillé : les notes sont de nouveau lisibles sur ce Mac.";
+      message = s("Espace déverrouillé : les notes sont de nouveau lisibles sur ce Mac.");
       void synchroniser(espace, true);
     });
 
@@ -103,11 +104,11 @@
     {#if info?.etat === "clair"}
       <p>
         Une fois le chiffrement activé, le contenu de vos notes et de vos images est chiffré avant d'être envoyé
-        sur le dépôt distant. Sur ce Mac, rien ne change : les notes restent des fichiers Markdown lisibles.
+        sur le dépôt distant. Sur {s("ce Mac")}, rien ne change : les notes restent des fichiers Markdown lisibles.
       </p>
       <ul>
         <li>Les noms des fichiers et des dossiers restent visibles sur le dépôt distant.</li>
-        <li>La clé est créée sur ce Mac et rangée dans le Trousseau. Pensez à la sauvegarder.</li>
+        <li>La clé est créée sur {s("ce Mac")} et rangée dans le {s("Trousseau")}. Pensez à la sauvegarder.</li>
         <li>Le chiffrement ne se désactive pas depuis Carnet.</li>
       </ul>
       {#if info.deja_envoye}
@@ -129,8 +130,8 @@
         </p>
       {:else}
         <p>
-          Cet espace est chiffré : son contenu est illisible sur le dépôt distant. La clé est dans le Trousseau de
-          ce Mac.
+          Cet espace est chiffré : son contenu est illisible sur le dépôt distant. La clé est dans le {s("Trousseau")} de
+          {s("ce Mac")}.
         </p>
       {/if}
       <div class="champ">
@@ -154,7 +155,7 @@
       </p>
     {:else if info?.etat === "verrouille"}
       <p>
-        Cet espace est chiffré et sa clé n'est pas dans le Trousseau de ce Mac. Tant qu'elle manque, les notes
+        Cet espace est chiffré et sa clé n'est pas dans le {s("Trousseau")} de {s("ce Mac")}. Tant qu'elle manque, les notes
         sont illisibles et rien n'est synchronisé.
       </p>
       <label>

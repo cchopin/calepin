@@ -24,7 +24,7 @@ pub fn developper(chemin: &str, domicile: &Path) -> PathBuf {
     let chemin = chemin.trim();
     if chemin == "~" {
         domicile.to_path_buf()
-    } else if let Some(reste) = chemin.strip_prefix("~/") {
+    } else if let Some(reste) = chemin.strip_prefix("~/").or_else(|| chemin.strip_prefix("~\\")) {
         domicile.join(reste)
     } else {
         PathBuf::from(chemin)
@@ -391,6 +391,7 @@ mod tests {
         let (_d, racine, mut config) = depot_partage_essai(&[("pro", "Adoria")]);
         let avant = config.clone();
         // Illisible, vide, ou qui ne désigne aucun dossier présent : la liste locale reste.
+        #[cfg(unix)]
         std::os::unix::fs::symlink(std::env::temp_dir(), racine.join("dehors")).unwrap();
         fs::write(racine.join("fichier"), "").unwrap();
         for texte in [

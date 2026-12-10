@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
@@ -387,7 +388,7 @@
           <span class="genre">{ligne.genre}</span>
           <span class="libelle">{ligne.libelle}</span>
           {#if ligne.detail}<span class="detail">{ligne.detail}</span>{/if}
-          {#if ligne.raccourci}<span class="raccourci">{ligne.raccourci}</span>{/if}
+          {#if ligne.raccourci}<span class="raccourci">{s(ligne.raccourci)}</span>{/if}
         </button>
       {:else}
         <p>Aucun résultat.</p>

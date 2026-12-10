@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
   import { basculerRetroliens, etat, lierMention, ongletActif, ouvrirA } from "../etat.svelte";
@@ -41,7 +42,7 @@
       <h2 id="titre-retroliens">Rétroliens</h2>
       <span class="compte">{etat.retroliens.length}</span>
       <span class="pousse"></span>
-      <button class="fermer" title="Masquer les rétroliens (Cmd+Maj+B)" aria-label="Masquer les rétroliens" onclick={basculerRetroliens}>
+      <button class="fermer" title={s("Masquer les rétroliens (Cmd+Maj+B)")} aria-label="Masquer les rétroliens" onclick={basculerRetroliens}>
         <Icone nom="croix" taille={12} />
       </button>
     </header>

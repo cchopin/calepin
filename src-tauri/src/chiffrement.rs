@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 use std::sync::{LazyLock, Mutex, OnceLock};
 
 use age::secrecy::ExposeSecret;
@@ -110,21 +110,7 @@ pub mod trousseau {
         if let Some(dossier) = dossier_essai() {
             return Ok(fs::read_to_string(dossier.join(empreinte(destinataire))).ok().map(|s| s.trim().to_string()));
         }
-        let sortie = Command::new("/usr/bin/security")
-            .args(["find-generic-password", "-s", SERVICE, "-a", &empreinte(destinataire), "-w"])
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|e| Erreur::message(format!("Trousseau inaccessible : {e}")))?;
-        if sortie.status.success() {
-            Ok(Some(String::from_utf8_lossy(&sortie.stdout).trim().to_string()))
-        } else if sortie.status.code() == Some(44) {
-            Ok(None) // élément absent
-        } else {
-            Err(Erreur::message(format!(
-                "lecture du Trousseau refusée : {}",
-                String::from_utf8_lossy(&sortie.stderr).trim()
-            )))
-        }
+        crate::systeme::coffre::lire(SERVICE, &empreinte(destinataire))
     }
 
     pub fn ecrire(destinataire: &str, secret: &str) -> Resultat<()> {
@@ -142,21 +128,10 @@ pub mod trousseau {
             fs::create_dir_all(&dossier)?;
             fs::write(dossier.join(&compte), secret)?;
         } else {
-            // La clé est donnée sur l'entrée standard : elle n'apparaît pas dans la liste des processus.
-            let mut enfant = Command::new("/usr/bin/security")
-                .arg("-i")
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|e| Erreur::message(format!("Trousseau inaccessible : {e}")))?;
-            if let Some(mut entree) = enfant.stdin.take() {
-                writeln!(entree, "add-generic-password -U -s {SERVICE} -a {compte} -w {secret}")?;
-            }
-            enfant.wait()?;
+            crate::systeme::coffre::ecrire(SERVICE, &compte, secret)?;
         }
         if lire(destinataire)?.as_deref() != Some(secret) {
-            return Err(Erreur::message("la clé n'a pas pu être enregistrée dans le Trousseau"));
+            return Err(Erreur::message(format!("la clé n'a pas pu être enregistrée dans le {}", crate::systeme::coffre::NOM)));
         }
         PRESENTES.lock().unwrap().insert(destinataire.to_string());
         Ok(())
@@ -168,10 +143,7 @@ pub mod trousseau {
         if let Some(dossier) = dossier_essai() {
             let _ = fs::remove_file(dossier.join(empreinte(destinataire)));
         } else {
-            let _ = Command::new("/usr/bin/security")
-                .args(["delete-generic-password", "-s", SERVICE, "-a", &empreinte(destinataire)])
-                .stdin(Stdio::null())
-                .output();
+            crate::systeme::coffre::supprimer(SERVICE, &empreinte(destinataire));
         }
         Ok(())
     }
@@ -259,7 +231,7 @@ fn binaire() -> Option<PathBuf> {
 /// Réglages Git du filtre : (nom, valeur).
 pub fn configuration() -> Vec<(&'static str, String)> {
     let Some(binaire) = binaire() else { return Vec::new() };
-    let programme = format!("'{}'", binaire.to_string_lossy().replace('\'', "'\\''"));
+    let programme = format!("'{}'", crate::systeme::pour_git(&binaire).replace('\'', "'\\''"));
     vec![
         ("filter.carnet.process", format!("{programme} filtre process")),
         ("filter.carnet.clean", format!("{programme} filtre clean %f")),
@@ -323,7 +295,7 @@ pub mod filtre {
 
     impl Lecteur {
         fn ouvrir() -> Option<Self> {
-            let mut enfant = Command::new("git")
+            let mut enfant = crate::systeme::commande("git")
                 .args(["cat-file", "--batch"])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
@@ -368,7 +340,7 @@ pub mod filtre {
 
     impl Memoire {
         fn ouvrir() -> Option<Self> {
-            let sortie = Command::new("git")
+            let sortie = crate::systeme::commande("git")
                 .args(["rev-parse", "--absolute-git-dir", "--show-object-format"])
                 .stderr(Stdio::null())
                 .output()
@@ -458,7 +430,10 @@ pub mod filtre {
 
         fn secret(&self) -> Resultat<&str> {
             self.secret.as_deref().ok_or_else(|| {
-                Erreur::message("la clé de chiffrement de cet espace n'est pas dans le Trousseau : importez-la dans Carnet")
+                Erreur::message(format!(
+                    "la clé de chiffrement de cet espace n'est pas dans le {} : importez-la dans Carnet",
+                    crate::systeme::coffre::NOM
+                ))
             })
         }
 
@@ -650,8 +625,7 @@ pub mod filtre {
         let horloge = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let dossier = std::env::temp_dir().join(format!("carnet-fusion-{}-{horloge}", std::process::id()));
         {
-            use std::os::unix::fs::DirBuilderExt;
-            fs::DirBuilder::new().mode(0o700).create(&dossier)?;
+            crate::systeme::creer_dossier_prive(&dossier)?;
         }
         let fusion = (|| -> Resultat<Option<Vec<u8>>> {
             let mut fichiers = Vec::new();
@@ -660,7 +634,7 @@ pub mod filtre {
                 fs::write(&fichier, contenu)?;
                 fichiers.push(fichier);
             }
-            let sortie = Command::new("git").args(["merge-file", "-p", "--"]).args(&fichiers).stderr(Stdio::null()).output()?;
+            let sortie = crate::systeme::commande("git").args(["merge-file", "-p", "--"]).args(&fichiers).stderr(Stdio::null()).output()?;
             Ok((sortie.status.code() == Some(0)).then_some(sortie.stdout))
         })();
         let _ = fs::remove_dir_all(&dossier);

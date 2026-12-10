@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { ecrireLargeurs, lireLargeurs } from "../tableaux/largeurs";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -407,15 +408,15 @@
     <p>Choisissez une note dans la barre latérale ou commencez-en une nouvelle.</p>
     <button class="principal" onclick={() => void nouvelleNote()}>Nouvelle note</button>
     <dl>
-      <dt><kbd>Cmd</kbd> <kbd>K</kbd></dt>
+      <dt><kbd>{s("Cmd")}</kbd> <kbd>K</kbd></dt>
       <dd>Palette de commandes</dd>
-      <dt><kbd>Cmd</kbd> <kbd>N</kbd></dt>
+      <dt><kbd>{s("Cmd")}</kbd> <kbd>N</kbd></dt>
       <dd>Nouvelle note</dd>
-      <dt><kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>N</kbd></dt>
+      <dt><kbd>{s("Cmd")}</kbd> <kbd>Maj</kbd> <kbd>N</kbd></dt>
       <dd>Nouveau dossier</dd>
-      <dt><kbd>Cmd</kbd> <kbd>Option</kbd> <kbd>T</kbd></dt>
+      <dt><kbd>{s("Cmd")}</kbd> <kbd>{s("Option")}</kbd> <kbd>T</kbd></dt>
       <dd>Insérer un tableau</dd>
-      <dt><kbd>Cmd</kbd> <kbd>W</kbd></dt>
+      <dt><kbd>{s("Cmd")}</kbd> <kbd>W</kbd></dt>
       <dd>Fermer l'onglet</dd>
     </dl>
   </div>

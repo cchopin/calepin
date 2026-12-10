@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { onMount } from "svelte";
   import * as api from "../api";
@@ -57,14 +58,14 @@
       const compte = await api.definirTokenPartage(saisie);
       saisie = "";
       await charger();
-      message = compte ? `Token enregistré dans le Trousseau (compte ${compte}).` : "Token enregistré dans le Trousseau.";
+      message = s(compte ? `Token enregistré dans le Trousseau (compte ${compte}).` : "Token enregistré dans le Trousseau.");
     });
 
   const retirerToken = () =>
     faire(async () => {
       await api.retirerTokenPartage();
       await charger();
-      message = "Token retiré du Trousseau. Les liens déjà créés restent en ligne.";
+      message = s("Token retiré du Trousseau. Les liens déjà créés restent en ligne.");
     });
 
   const publier = () =>
@@ -131,7 +132,7 @@
     {#if info && !info.token}
       <p>
         Carnet publie la note dans un gist secret de votre compte GitHub et vous donne son adresse. Il lui faut
-        pour cela un token GitHub limité au droit « gist », rangé dans le Trousseau de ce Mac.
+        pour cela un token GitHub limité au droit « gist », rangé dans le {s("Trousseau")} de {s("ce Mac")}.
       </p>
       <ul>
         <li>Token classique : cochez seulement « gist ».</li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { s } from "../plateforme";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
   import { depuisFrappe, lisible } from "../raccourcis";
@@ -106,15 +107,15 @@
       Lancer Carnet à l'ouverture de session
     </label>
     <p>
-      Carnet démarre alors sans fenêtre et reste dans la barre de menus : la capture rapide est toujours
-      disponible. Fermer la fenêtre ne quitte plus Carnet, Cmd+Q le quitte.
+      Carnet démarre alors sans fenêtre et reste dans la {s("barre de menus")} : la capture rapide est toujours
+      disponible. Fermer la fenêtre ne quitte plus Carnet, {s("Cmd")}+Q le quitte.
     </p>
 
     <label class="case">
       <input type="checkbox" bind:checked={rappel} />
       Rappeler le matin les actions du jour et en retard
     </label>
-    <p>Une notification de macOS, une fois par jour à partir de 8 heures, si Carnet est lancé.</p>
+    <p>Une notification de {s("macOS")}, une fois par jour à partir de 8 heures, si Carnet est lancé.</p>
 
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">

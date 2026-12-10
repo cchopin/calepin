@@ -1,0 +1,5 @@
+# Mêmes fins de ligne sur tous les systèmes : les modèles et les fichiers d'essai sont lus tels quels.
+* text=auto eol=lf
+*.png binary
+*.icns binary
+*.ico binary

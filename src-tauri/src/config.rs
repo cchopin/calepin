@@ -1,5 +1,5 @@
 //! Configuration globale : liste des espaces et espace actif.
-//! Stockée dans `~/Library/Application Support/Carnet/config.json`.
+//! Stockée dans `~/Library/Application Support/Carnet/config.json` (`%APPDATA%\Carnet` sous Windows).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -76,7 +76,8 @@ impl Config {
 }
 
 pub fn domicile() -> Resultat<PathBuf> {
-    std::env::var_os("HOME")
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .ok_or_else(|| Erreur::message("dossier personnel introuvable"))
 }
@@ -85,6 +86,13 @@ pub fn domicile() -> Resultat<PathBuf> {
 pub fn dossier_config() -> Resultat<PathBuf> {
     if let Some(d) = std::env::var_os("CARNET_CONFIG_DIR") {
         return Ok(PathBuf::from(d));
+    }
+    if cfg!(windows) {
+        // `%APPDATA%\Carnet`, à défaut le dossier habituel sous le dossier personnel.
+        return Ok(match std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
+            Some(donnees) => PathBuf::from(donnees).join("Carnet"),
+            None => domicile()?.join("AppData").join("Roaming").join("Carnet"),
+        });
     }
     Ok(domicile()?.join("Library/Application Support/Carnet"))
 }

@@ -1,3 +1,4 @@
+import { touchePrincipale } from "../plateforme";
 // Édition visuelle des tableaux : le bloc Markdown est remplacé par une grille éditable.
 // Chaque modification réécrit le source du tableau, aligné, dans le document.
 
@@ -463,7 +464,7 @@ function installer(hote: Hote, vue: EditorView, menu: OuvrirMenu) {
     }
     // Un lien s'ouvre au clic ; dans la cellule en cours de saisie, le clic place le curseur et Cmd+clic ouvre.
     const lien = e.button === 0 && e.target instanceof Element ? e.target.closest<HTMLElement>(".cm-lien-interne") : null;
-    if (lien?.dataset.interne && (e.metaKey || lien.closest(".cm-cellule") !== document.activeElement)) {
+    if (lien?.dataset.interne && (touchePrincipale(e) || lien.closest(".cm-cellule") !== document.activeElement)) {
       e.preventDefault();
       hote.liens?.ouvrir(vue.state, lien.dataset.interne);
       return;
