@@ -112,6 +112,7 @@ The detailed documentation is in French for now; the example space covers the sa
 - [Syncing across several Macs](docs/synchronisation.md): the setup step by step, from the first Mac to the second.
 - [Full guide](docs/guide.md): how each feature works, shortcuts, where the data is, tests.
 - [Changelog](CHANGELOG.md).
+- [Project rules](docs/regles.md) (in French): security and code quality, and how they are checked.
 
 Carnet is written in Rust and TypeScript, with Tauri 2, Svelte 5 and CodeMirror 6. The code, its comments and its identifiers are in French.
 

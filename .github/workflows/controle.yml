@@ -1,0 +1,49 @@
+# Contrôle de chaque envoi : types, tests, règles du projet (docs/regles.md) et audit des dépendances.
+name: Contrôle
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  controle:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dépendances de l'interface
+        run: npm ci
+      - name: Types de l'interface
+        run: npm run check
+      - name: Tests et règles de l'interface
+        run: npm test
+      - name: Audit des dépendances de l'interface
+        run: npm audit
+      - name: Interface compilée, attendue par la compilation Rust
+        run: npm run build
+      - name: Règles Rust (clippy)
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests Rust
+        working-directory: src-tauri
+        run: cargo test --locked --no-fail-fast
+      - name: Audit des dépendances Rust
+        working-directory: src-tauri
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit

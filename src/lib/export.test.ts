@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markdownAutonome, markdownPartage } from "./export";
-import { corpsHtml, enBase64, pageHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
+import { adresseSure, corpsHtml, enBase64, pageHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
 
 const ressources: Ressources = {
   image: async (src) => (src.startsWith("http") ? null : `data:image/png;base64,AAAA#${src}`),
@@ -46,6 +46,22 @@ describe("corpsHtml", () => {
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("ne garde que les liens vers le web, le mail ou une adresse relative", async () => {
+    const html = await corpsHtml(
+      "[a](javascript:alert(1)) [b](JaVaScRiPt:alert(2)) [c](data:text/html,x) [d](https://exemple.fr) [e](mailto:a@exemple.fr) [f](assets/req.sql) [g](#partie) <javascript:alert(3)>",
+      ressources,
+    );
+    expect(html).not.toMatch(/href="(?:javascript|data)/i);
+    expect(html).toContain('href="https://exemple.fr"');
+    expect(html).toContain('href="mailto:a@exemple.fr"');
+    expect(html).toContain('href="assets/req.sql"');
+    expect(html).toContain('href="#partie"');
+    expect(adresseSure("java\tscript:alert(1)")).toBe("#");
+    expect(adresseSure(" vbscript:x")).toBe("#");
+    expect(adresseSure("file:///etc/passwd")).toBe("#");
+    expect(adresseSure("notes/a:b.md")).toBe("notes/a:b.md");
   });
 
   it("montre les liens internes par leur libellé, sauf dans le code", async () => {

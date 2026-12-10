@@ -52,6 +52,9 @@ fn commande(racine: &Path, args: &[&str]) -> Command {
         .env("GIT_OPTIONAL_LOCKS", "0")
         // Les chemins de notes sont pris à la lettre, jamais comme des motifs.
         .env("GIT_LITERAL_PATHSPECS", "1")
+        // Seuls les transports attendus : jamais `ext::`, qui lancerait une commande, même si un
+        // dépôt reçu le demandait.
+        .env("GIT_ALLOW_PROTOCOL", "https:ssh:file")
         .stdin(Stdio::null());
     // Git ne remonte jamais vers un dépôt qui engloberait le dossier de l'espace.
     if let Some(parent) = racine.canonicalize().ok().as_deref().and_then(Path::parent) {

@@ -26,11 +26,26 @@ export function titreDocument(markdown: string, nom: string): string {
   return trouve ? trouve[1].replace(/[*_`]/g, "").trim() : nom;
 }
 
+/**
+ * Adresse d'un lien du document exporté : seuls le web, le mail et les adresses relatives passent.
+ * Un lien `javascript:` ou `data:` écrit dans une note ne doit pas s'exécuter dans le navigateur
+ * de la personne qui ouvre le fichier.
+ */
+export function adresseSure(adresse: string): string {
+  // Les navigateurs ignorent les espaces et caractères de contrôle glissés dans le schéma.
+  const nette = adresse.replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
+  const schema = /^([a-z][a-z0-9+.-]*):/i.exec(nette);
+  return !schema || /^(https?|mailto)$/i.test(schema[1]) ? adresse : "#";
+}
+
 interface Diagramme extends Tokens.Code {
   rendu?: { svg: string } | { erreur: string };
 }
 
-/** Corps HTML d'une note. Le HTML écrit dans la note est affiché comme du texte, jamais interprété. */
+/**
+ * Corps HTML d'une note. Le HTML écrit dans la note est affiché comme du texte, jamais interprété,
+ * et les liens ne mènent qu'au web, au mail ou à une adresse relative.
+ */
 export async function corpsHtml(markdown: string, ressources: Ressources): Promise<string> {
   const moteur = new Marked({ gfm: true, async: true });
   moteur.use({
@@ -38,6 +53,9 @@ export async function corpsHtml(markdown: string, ressources: Ressources): Promi
       if (jeton.type === "image") {
         const image = jeton as Tokens.Image;
         image.href = (await ressources.image(image.href).catch(() => null)) ?? image.href;
+      } else if (jeton.type === "link") {
+        const lien = jeton as Tokens.Link;
+        lien.href = adresseSure(lien.href);
       } else if (jeton.type === "code" && (jeton as Tokens.Code).lang?.trim().toLowerCase() === "mermaid") {
         const bloc = jeton as Diagramme;
         bloc.rendu = await ressources.diagramme(bloc.text).catch((e) => ({ erreur: String(e) }));

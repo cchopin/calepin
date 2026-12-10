@@ -27,8 +27,15 @@ mod natif {
     /// Marge de la page, en points.
     const MARGE: f64 = 54.0;
 
-    /// À appeler sur le fil principal. `webview` : WKWebView ; `fenetre` : NSWindow.
+    /// Imprime la page dans un fichier PDF.
+    ///
+    /// # Safety
+    ///
+    /// À appeler sur le fil principal, avec `webview` un WKWebView et `fenetre` sa NSWindow, tous
+    /// deux vivants pendant l'appel.
     pub unsafe fn imprimer(webview: *mut AnyObject, fenetre: *mut AnyObject, chemin: &str) {
+        // SAFETY: l'appelant garantit le fil principal et des objets vivants du bon type ; chaque
+        // message envoyé correspond à une méthode d'AppKit ou de WebKit avec ces types d'arguments.
         unsafe {
             let partage: *mut AnyObject = msg_send![class!(NSPrintInfo), sharedPrintInfo];
             let info: Retained<AnyObject> = msg_send![partage, copy];
@@ -68,6 +75,8 @@ pub fn imprimer(fenetre: &WebviewWindow, chemin: &Path) -> Resultat<()> {
     {
         let cible = chemin.to_string_lossy().into_owned();
         fenetre
+            // SAFETY: `with_webview` exécute sur le fil principal et fournit le WKWebView et la
+            // NSWindow de cette fenêtre, vivants pendant l'appel.
             .with_webview(move |webview| unsafe {
                 natif::imprimer(webview.inner().cast(), webview.ns_window().cast(), &cible);
             })

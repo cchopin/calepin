@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## À venir
+
+- Sécurité : dans une note exportée en HTML ou en PDF, un lien `javascript:` ou `data:` écrit dans la note n'est plus cliquable. Seuls les liens vers le web, le mail ou une adresse relative sont gardés.
+- Sécurité : Git n'accepte plus que les transports `https`, `ssh` et `file`, même si un dépôt reçu en demandait un autre.
+- Sécurité : la bibliothèque `p521`, utilisée par le chiffrement, passe à la version qui corrige l'avis RUSTSEC-2026-0662.
+- Règles du projet : `docs/regles.md` décrit les règles de sécurité et de qualité, vérifiées par des tests (`src/lib/regles.test.ts`), par clippy et par un flux GitHub « Contrôle » qui audite aussi les dépendances. `SECURITY.md` dit comment signaler une faille.
+
 ## 0.5.6 - 2026-12-10
 
 - Anglais : Carnet est publié en deux versions, française et anglaise, à télécharger au choix (les fichiers de la version anglaise finissent par `-en`). En anglais : l'interface, les menus, les messages d'erreur, les modèles fournis et l'espace d'exemple. La langue se change ensuite dans les réglages, avec effet au lancement suivant, et chaque version se met à jour avec l'archive de sa langue. En anglais, les notes de réunion vont dans `Meetings` et la note d'accueil d'un dossier peut s'appeler `Home`. Un README en anglais accompagne le README français.

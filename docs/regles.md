@@ -1,0 +1,71 @@
+# Règles du projet
+
+Ces règles décrivent comment le code de Carnet est écrit et ce qu'il s'interdit. La plupart sont
+vérifiées automatiquement : une règle vérifiée ne peut pas être enfreinte sans qu'un test, clippy
+ou le compilateur le signale. Changer une règle se fait ici et dans sa vérification, dans le même
+commit, avec la raison.
+
+## Avant chaque commit
+
+```sh
+npm run check                                   # types de l'interface
+npm test                                        # tests et règles de l'interface
+cd src-tauri
+cargo clippy --all-targets -- -D warnings       # règles Rust
+cargo test                                      # tests Rust
+```
+
+Le flux GitHub « Contrôle » (`.github/workflows/controle.yml`) relance tout cela à chaque envoi sur
+`main`, avec l'audit des dépendances (`npm audit`, `cargo audit`).
+
+## Sécurité
+
+| Règle | Pourquoi | Vérification |
+|---|---|---|
+| L'interface n'interprète jamais de texte comme du code : pas de `{@html}`, `eval`, `new Function`. | Une note peut contenir n'importe quoi, y compris du texte collé ou reçu d'un dépôt partagé. | `regles.test.ts` |
+| `innerHTML` ne sert qu'à deux endroits : l'export (HTML produit par `corpsHtml`, qui échappe le HTML des notes) et les diagrammes (SVG de Mermaid en mode « strict », sans libellés HTML). | Tout autre usage ouvrirait une injection. | `regles.test.ts` |
+| Un document exporté ne garde que les liens vers le web, le mail ou une adresse relative. | Un lien `javascript:` écrit dans une note s'exécuterait chez la personne qui ouvre le fichier. | `export.test.ts` |
+| Un lien de note ne s'ouvre que s'il commence par `http`, `https` ou `mailto`. | Les autres schémas lancent des applications du système. | `liens.test.ts`, `regles.test.ts` |
+| Une pièce jointe exécutable n'est jamais ouverte : Carnet la montre dans le Finder. | Un clic dans une note ne doit rien lancer. | `fichiers.rs` (tests) |
+| L'interface ne parle pas au réseau. Seul Rust le fait, et seulement vers GitHub. | « Aucune dépendance réseau hors GitHub. Aucune télémétrie. » | `regles.test.ts` (hôtes cités, `fetch` interdit, politique de contenu) |
+| La politique de contenu n'autorise ni script en ligne, ni `eval`, ni adresse du web ; le protocole `asset` ne sert aucun fichier. | Dernière barrière si une injection passait. | `regles.test.ts` |
+| Les droits de l'interface (`capabilities/default.json`) sont une liste fermée. | Un droit ajouté doit être voulu. | `regles.test.ts` |
+| Tout chemin reçu de l'interface passe par `fichiers::resoudre`, qui refuse ce qui sort de l'espace, liens symboliques compris. | Une commande ne doit jamais lire ni écrire hors des espaces. | `fichiers.rs` (tests) |
+| Les programmes externes (git, curl, security) sont lancés par `systeme::commande`, avec des arguments séparés, jamais par un interpréteur de commandes. | Pas d'injection de commande. | `regles.test.ts` |
+| Git n'accepte que les transports `https`, `ssh` et `file`, ne pose jamais de question, et les adresses de dépôt sont validées (`git::valider_url`). | Une adresse `ext::` ou commençant par `-` exécuterait une commande. | `git.rs` (tests), `regles.test.ts` |
+| curl est celui du système, limité à `https`, sans fichier de configuration personnel. | Pas de redirection vers un autre protocole. | `regles.test.ts` |
+| Les tokens et les clés vivent dans le Trousseau (ou le Gestionnaire d'identification). Ils passent aux programmes par l'environnement ou l'entrée standard, jamais par les arguments, et sont masqués dans les messages d'erreur. | Les arguments d'un programme sont visibles des autres. | `partage.rs`, `git.rs` (tests) |
+| Une nouvelle version n'est installée que depuis la page des versions du dépôt, après vérification de l'empreinte, de la signature et du numéro de version. La version est redemandée à GitHub, jamais reprise de l'interface. | L'installation remplace l'application. | `maj.rs` (tests) |
+| Le code `unsafe` est réservé aux deux ponts vers macOS (`calendrier.rs`, `pdf.rs`), et chaque bloc porte un commentaire `SAFETY`. | Le reste du code garde les garanties de Rust. | clippy (`undocumented_unsafe_blocks`), `regles.test.ts` |
+| Les actions des flux GitHub sont épinglées par leur empreinte, et un flux ne peut que lire le dépôt sauf la tâche de publication. | Une étiquette d'action peut être déplacée. | `regles.test.ts` |
+| Les dépendances sont auditées à chaque envoi. | Une faille connue doit être vue le jour même. | flux « Contrôle » |
+
+Les droits accordés à l'interface, et leur raison :
+
+- `core:default` : événements et fenêtres de base.
+- `core:window:allow-destroy`, `core:window:allow-start-dragging` : fermer la fenêtre, la déplacer par la barre d'onglets.
+- `core:webview:allow-set-webview-zoom` : agrandir et réduire le texte.
+- `dialog:default` : choisir un dossier ou un fichier, confirmer une suppression.
+- `opener:allow-open-url`, `opener:allow-default-urls` : ouvrir un lien dans le navigateur ou la messagerie.
+
+## Qualité du code
+
+- **TypeScript strict** : `strict`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitOverride`, `noFallthroughCasesInSwitch`. Pas de `any`, pas de `@ts-ignore`. Vérifié par `npm run check` et `regles.test.ts`.
+- **Clippy sans avertissement**, avec les règles de `Cargo.toml` : pas de `dbg!`, `todo!`, `unimplemented!`, pas d'écriture sur la sortie standard hors de la commande `carnet deverrouiller`.
+- **Pas de code mort** : une fonction qui ne sert qu'à ses tests est retirée avec eux. Les commandes déclarées côté Rust sont exactement celles que l'interface appelle (`regles.test.ts`).
+- **Fonctions courtes** : une fonction qui dépasse une soixantaine de lignes est découpée, sauf si elle n'est qu'une liste (table de traductions, liste de notes, styles).
+- **Erreurs** : une commande renvoie un `Resultat`, avec un message qui dit quoi faire. `unwrap` est réservé aux verrous et aux expressions régulières constantes. Tout nouveau message a sa traduction anglaise (`langue.test.ts`).
+- **Tests** : la logique métier a des tests unitaires. Les essais ne touchent jamais les données réelles : variables `CARNET_CONFIG_DIR`, `CARNET_TROUSSEAU_ESSAI`, `CARNET_EXPORTS_ESSAI`, `CARNET_EXEMPLE_ESSAI`.
+- **Commentaires** : ils disent pourquoi, pas quoi.
+
+## Textes de l'interface
+
+- Pas de tiret long, pas d'émoticône, majuscule seulement à la première lettre.
+- Tout texte passe par `tr("...")`, le français servant de clé, et a sa traduction dans `src/lib/langues/en.ts`.
+
+Vérifié par `regles.test.ts` et `langue.test.ts`.
+
+## Dépôt
+
+- Messages de commit en français : `type: description`.
+- README, CHANGELOG et `docs/guide.md` sont tenus à jour avec le code.

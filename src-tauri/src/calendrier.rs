@@ -55,11 +55,13 @@ mod systeme {
 
     fn autorise() -> bool {
         // `FullAccess` vaut aussi pour l'ancien statut « autorisé » des systèmes antérieurs à macOS 14.
+        // SAFETY: méthode de classe d'EventKit, sans argument à valider, appelable de tout fil.
         unsafe { EKEventStore::authorizationStatusForEntityType(EKEntityType::Event) == EKAuthorizationStatus::FullAccess }
     }
 
     /// Demande l'accès au Calendrier si la question n'a jamais été posée, et attend la réponse.
     fn demander_acces(magasin: &EKEventStore) -> Resultat<()> {
+        // SAFETY: méthode de classe d'EventKit, sans argument à valider, appelable de tout fil.
         let statut = unsafe { EKEventStore::authorizationStatusForEntityType(EKEntityType::Event) };
         if statut != EKAuthorizationStatus::NotDetermined {
             return Ok(());
@@ -69,6 +71,8 @@ mod systeme {
             let _ = emetteur.send(accorde.as_bool());
         });
         let completion = RcBlock::as_ptr(&bloc);
+        // SAFETY: `bloc` vit jusqu'à la fin de la fonction et EventKit en garde sa propre copie ;
+        // le sélecteur récent n'est appelé que si le système le connaît.
         unsafe {
             if magasin.respondsToSelector(sel!(requestFullAccessToEventsWithCompletion:)) {
                 magasin.requestFullAccessToEventsWithCompletion(completion);
@@ -86,12 +90,15 @@ mod systeme {
     /// Événements autour de `maintenant`, ou `None` si l'accès au Calendrier est refusé.
     #[allow(unused_unsafe)]
     pub fn lire(maintenant: i64) -> Resultat<Option<Vec<Brut>>> {
+        // SAFETY: constructeur sans argument d'un objet qui reste sur ce fil.
         let magasin = unsafe { EKEventStore::new() };
         demander_acces(&magasin)?;
         if !autorise() {
             return Ok(None);
         }
         let mut bruts = Vec::new();
+        // SAFETY: lecture seule d'objets EventKit tenus par des références comptées, sur le fil
+        // qui a créé le magasin ; l'accès vient d'être vérifié.
         unsafe {
             let debut = NSDate::dateWithTimeIntervalSince1970((maintenant - DUREE_MAX) as f64);
             let fin = NSDate::dateWithTimeIntervalSince1970((maintenant + HORIZON) as f64);
@@ -155,9 +162,10 @@ mod tests {
             n + 90_000
         );
         std::fs::write(&fichier, json).unwrap();
-        // Seul test à toucher cette variable.
+        // SAFETY: seul test à toucher cette variable, que rien d'autre ne lit pendant ce temps.
         unsafe { std::env::set_var(VARIABLE_ESSAI, &fichier) };
         let reponse = evenements_proches().unwrap();
+        // SAFETY: même variable, même test.
         unsafe { std::env::remove_var(VARIABLE_ESSAI) };
         assert!(reponse.acces);
         assert_eq!(reponse.evenements.len(), 1);

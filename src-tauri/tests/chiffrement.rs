@@ -15,7 +15,9 @@ fn preparer() {
     PREPARATION.call_once(|| {
         let trousseau = std::env::temp_dir().join(format!("carnet-trousseau-essai-{}", std::process::id()));
         fs::create_dir_all(&trousseau).unwrap();
-        // Avant tout autre fil : les essais ne touchent ni le vrai Trousseau ni la configuration Git du poste.
+        // Les essais ne touchent ni le vrai Trousseau ni la configuration Git du poste.
+        // SAFETY: exécuté une seule fois (`Once`), et chaque essai appelle `preparer` avant de lire
+        // ces variables ou de lancer git.
         unsafe {
             std::env::set_var(chiffrement::VARIABLE_TROUSSEAU, &trousseau);
             std::env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");

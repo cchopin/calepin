@@ -34,6 +34,63 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use commandes::Etat;
 
+/// Prépare l'application au lancement : configuration, langue, espaces, raccourci, menus.
+fn preparer(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let dossier_config = config::dossier_config()?;
+    let (config, ecartee) = config::charger_ou_ecarter(&dossier_config);
+    // Langue de l'interface : celle du réglage, sinon celle de la version installée.
+    langue::definir(langue::voulue(config.langue.as_deref(), langue::ORIGINE));
+    if let Some(ecartee) = ecartee {
+        annoncer_configuration_ecartee(app, &ecartee);
+    }
+    app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None), verrous: Mutex::default(), index: Default::default() });
+    app.state::<Etat>().appliquer_espaces(app);
+
+    // Raccourci global de la note de réunion, actif même quand Carnet est en arrière-plan.
+    let raccourci = app.state::<Etat>().config.lock().unwrap().raccourci_reunion.clone();
+    if !raccourci.trim().is_empty() {
+        if let Err(e) = app.global_shortcut().register(raccourci.as_str()) {
+            eprintln!("raccourci global {raccourci} indisponible : {e}");
+        }
+    }
+
+    // Lancement à l'ouverture de session : l'agent suit l'application si elle a été
+    // déplacée, et Carnet démarre alors sans fenêtre.
+    if app.state::<Etat>().config.lock().unwrap().lancement_session {
+        if let Err(e) = lancement::appliquer(true) {
+            eprintln!("lancement à l'ouverture de session : {e}");
+        }
+    }
+    if !lancement::discret() {
+        barre_menus::montrer_principale(app);
+    }
+
+    rappel::surveiller(app.clone());
+    barre_menus::installer(app)?;
+    app.set_menu(menu::construire(app)?)?;
+    app.on_menu_event(|app, evenement| menu::relayer(app, evenement.id().as_ref()));
+    Ok(())
+}
+
+/// Prévient que le fichier de configuration, illisible, a été mis de côté.
+fn annoncer_configuration_ecartee(app: &tauri::AppHandle, ecartee: &std::path::Path) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+    app.dialog()
+        .message(match langue::actuelle() {
+            langue::Langue::Fr => format!(
+                "Le fichier de configuration de Carnet était illisible. Il a été mis de côté ici :\n{}\n\nCarnet repart sans espace. Vos notes ne sont pas touchées : ajoutez de nouveau leurs dossiers comme espaces.",
+                ecartee.display()
+            ),
+            langue::Langue::En => format!(
+                "Carnet's configuration file could not be read. It has been set aside here:\n{}\n\nCarnet starts again with no space. Your notes are untouched: add their folders again as spaces.",
+                ecartee.display()
+            ),
+        })
+        .title(langue::tr("Configuration illisible"))
+        .kind(MessageDialogKind::Warning)
+        .show(|_| {});
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -48,56 +105,7 @@ pub fn run() {
                 })
                 .build(),
         )
-        .setup(|app| {
-            let dossier_config = config::dossier_config()?;
-            let (config, ecartee) = config::charger_ou_ecarter(&dossier_config);
-            // Langue de l'interface : celle du réglage, sinon celle de la version installée.
-            langue::definir(langue::voulue(config.langue.as_deref(), langue::ORIGINE));
-            if let Some(ecartee) = ecartee {
-                use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-                app.dialog()
-                    .message(match langue::actuelle() {
-                        langue::Langue::Fr => format!(
-                            "Le fichier de configuration de Carnet était illisible. Il a été mis de côté ici :\n{}\n\nCarnet repart sans espace. Vos notes ne sont pas touchées : ajoutez de nouveau leurs dossiers comme espaces.",
-                            ecartee.display()
-                        ),
-                        langue::Langue::En => format!(
-                            "Carnet's configuration file could not be read. It has been set aside here:\n{}\n\nCarnet starts again with no space. Your notes are untouched: add their folders again as spaces.",
-                            ecartee.display()
-                        ),
-                    })
-                    .title(langue::tr("Configuration illisible"))
-                    .kind(MessageDialogKind::Warning)
-                    .show(|_| {});
-            }
-            app.manage(Etat { dossier_config, config: Mutex::new(config), surveillance: Mutex::new(None), verrous: Mutex::default(), index: Default::default() });
-            app.state::<Etat>().appliquer_espaces(app.handle());
-
-            // Raccourci global de la note de réunion, actif même quand Carnet est en arrière-plan.
-            let raccourci = app.state::<Etat>().config.lock().unwrap().raccourci_reunion.clone();
-            if !raccourci.trim().is_empty() {
-                if let Err(e) = app.global_shortcut().register(raccourci.as_str()) {
-                    eprintln!("raccourci global {raccourci} indisponible : {e}");
-                }
-            }
-
-            // Lancement à l'ouverture de session : l'agent suit l'application si elle a été
-            // déplacée, et Carnet démarre alors sans fenêtre.
-            if app.state::<Etat>().config.lock().unwrap().lancement_session {
-                if let Err(e) = lancement::appliquer(true) {
-                    eprintln!("lancement à l'ouverture de session : {e}");
-                }
-            }
-            if !lancement::discret() {
-                barre_menus::montrer_principale(app.handle());
-            }
-
-            rappel::surveiller(app.handle().clone());
-            barre_menus::installer(app.handle())?;
-            app.set_menu(menu::construire(app.handle())?)?;
-            app.on_menu_event(|app, evenement| menu::relayer(app, evenement.id().as_ref()));
-            Ok(())
-        })
+        .setup(|app| preparer(app.handle()))
         .invoke_handler(tauri::generate_handler![
             commandes::lire_config,
             commandes::langue_interface,
@@ -214,7 +222,11 @@ pub fn deverrouiller_si_demande() -> Option<i32> {
     })();
     Some(match resultat {
         Ok(()) => {
-            println!("espace déverrouillé");
+            // Seule écriture sur la sortie standard : la réponse de cette commande.
+            #[allow(clippy::print_stdout)]
+            {
+                println!("espace déverrouillé");
+            }
             0
         }
         Err(e) => {

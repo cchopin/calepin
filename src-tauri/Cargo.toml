@@ -41,6 +41,25 @@ keyring = { version = "3", default-features = false, features = ["windows-native
 
 [dev-dependencies]
 
+# Règles de code vérifiées par `cargo clippy` (voir docs/regles.md).
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+# Tout bloc `unsafe` explique pourquoi il est sûr.
+undocumented_unsafe_blocks = "deny"
+# Rien d'oublié en chemin.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+# La sortie standard est réservée à la commande `carnet deverrouiller`.
+print_stdout = "deny"
+# Les erreurs ne sont pas avalées par un `let _ =` sur un futur ou un verrou.
+let_underscore_future = "deny"
+let_underscore_lock = "deny"
+mem_forget = "deny"
+
 # Sans cela, cargo passe les bibliothèques de macros par « strip », et macOS refuse ensuite de les charger.
 [profile.release]
 strip = "none"

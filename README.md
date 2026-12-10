@@ -109,6 +109,7 @@ CARNET_LANGUE=en npm run tauri build    # la version anglaise
 - [Synchroniser sur plusieurs Mac](docs/synchronisation.md) : la mise en place pas à pas, du premier Mac au second.
 - [Guide complet](docs/guide.md) : mode d'emploi de chaque fonction, raccourcis, emplacement des données, tests.
 - [Journal des modifications](CHANGELOG.md).
+- [Règles du projet](docs/regles.md) : sécurité et qualité du code, et comment elles sont vérifiées.
 
 Carnet est écrit en Rust et en TypeScript, avec Tauri 2, Svelte 5 et CodeMirror 6.
 
