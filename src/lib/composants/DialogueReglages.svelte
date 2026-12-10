@@ -9,6 +9,7 @@
   let espaceReunions = $state(etat.espaceReunions ?? "");
   let lancement = $state(etat.lancementSession);
   let rappel = $state(etat.rappelActions);
+  let versions = $state(etat.verifierVersions);
   /** Vrai pendant qu'on attend la frappe du nouveau raccourci. */
   let saisie = $state(false);
   let enCours = $state(false);
@@ -44,12 +45,13 @@
     enCours = true;
     erreur = null;
     try {
-      const config = await api.definirReglages(Math.round(minutes), raccourci, espaceReunions || null, lancement, rappel);
+      const config = await api.definirReglages(Math.round(minutes), raccourci, espaceReunions || null, lancement, rappel, versions);
       etat.inactiviteMinutes = config.inactivite_minutes;
       etat.raccourciReunion = config.raccourci_reunion;
       etat.espaceReunions = config.espace_reunions;
       etat.lancementSession = config.lancement_session;
       etat.rappelActions = config.rappel_actions;
+      etat.verifierVersions = config.verifier_versions;
       fermer();
     } catch (e) {
       erreur = typeof e === "string" ? e : String(e);
@@ -116,6 +118,15 @@
       Rappeler le matin les actions du jour et en retard
     </label>
     <p>Une notification de {s("macOS")}, une fois par jour à partir de 8 heures, si Carnet est lancé.</p>
+
+    <label class="case">
+      <input type="checkbox" bind:checked={versions} />
+      Chercher les nouvelles versions au lancement
+    </label>
+    <p>
+      Carnet interroge alors GitHub, sans rien envoyer d'autre que la demande, et propose l'installation. Rien ne
+      s'installe sans votre accord. Le menu Aide permet aussi de chercher à la demande.
+    </p>
 
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">

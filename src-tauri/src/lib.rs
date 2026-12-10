@@ -15,6 +15,7 @@ pub mod git;
 pub mod journal;
 pub mod lancement;
 pub mod liens;
+pub mod maj;
 pub mod modeles;
 pub mod partage;
 mod pdf;
@@ -93,6 +94,9 @@ pub fn run() {
             commandes::ajouter_espace,
             commandes::creer_espaces_par_defaut,
             commandes::creer_espace_exemple,
+            commandes::chercher_mise_a_jour,
+            commandes::installer_mise_a_jour,
+            commandes::rouvrir_apres_arret,
             commandes::retirer_espace,
             commandes::rapprocher_espaces,
             commandes::dossier_des_espaces,

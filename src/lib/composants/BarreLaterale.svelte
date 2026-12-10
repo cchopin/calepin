@@ -212,6 +212,13 @@
     {/each}
   </div>
 
+  {#if etat.miseAJour}
+    <button class="version" title="Voir et installer la nouvelle version" onclick={() => (etat.dialogueMiseAJour = true)}>
+      <span class="point"></span>
+      Version {etat.miseAJour.version} disponible
+    </button>
+  {/if}
+
   {#if espace}
     <div class="modeles">
       <div class="section">
@@ -371,6 +378,26 @@
     font-size: 11px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+  .version {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 10px 2px;
+    padding: 6px 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    border-radius: 7px;
+    background: var(--accent-doux);
+    color: var(--texte);
+    font-size: 12px;
+    text-align: left;
+    flex-shrink: 0;
+  }
+  .version .point {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
   }
   .favori .texte {
     min-width: 0;

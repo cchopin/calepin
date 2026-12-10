@@ -634,6 +634,7 @@ pub fn definir_reglages(
     espace_reunions: Option<String>,
     lancement_session: bool,
     rappel_actions: bool,
+    verifier_versions: bool,
 ) -> Resultat<Config> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
     if !(1..=240).contains(&inactivite_minutes) {
@@ -667,8 +668,29 @@ pub fn definir_reglages(
         c.espace_reunions = espace_reunions.clone();
         c.lancement_session = lancement_session;
         c.rappel_actions = rappel_actions;
+        c.verifier_versions = verifier_versions;
         Ok(())
     })
+}
+
+// --- Nouvelles versions ---
+
+/// Version plus récente publiée sur GitHub, s'il y en a une.
+#[tauri::command(async)]
+pub fn chercher_mise_a_jour() -> Resultat<Option<crate::maj::Disponible>> {
+    crate::maj::chercher()
+}
+
+/// Télécharge, vérifie et met en place la version. Elle prend effet au prochain lancement.
+#[tauri::command(async)]
+pub fn installer_mise_a_jour(disponible: crate::maj::Disponible) -> Resultat<()> {
+    crate::maj::installer(&disponible).map(|_| ())
+}
+
+/// À appeler juste avant de quitter : Carnet se rouvre une fois arrêté.
+#[tauri::command]
+pub fn rouvrir_apres_arret() -> Resultat<()> {
+    crate::maj::rouvrir_apres_arret()
 }
 
 /// Cache la fenêtre principale sans quitter : Carnet reste dans la barre de menus.

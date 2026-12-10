@@ -2,6 +2,7 @@
 
 ## À venir
 
+- Nouvelles versions : au lancement, Carnet demande à GitHub s'il existe une version plus récente et l'annonce en bas de la barre latérale. Sur Mac (Apple Silicon), un clic la télécharge, vérifie son empreinte et sa signature, remplace l'application et propose de relancer. Ailleurs, le dialogue ouvre la page de téléchargement. Rien ne s'installe sans accord ; la recherche se désactive dans les réglages et se lance aussi par le menu Aide.
 - Espace d'exemple : un mode d'emploi fait de notes (écriture, rangement, liens, tags, actions, modèles, tableaux, diagrammes, synchronisation, clé SSH et tokens, chiffrement, partage), avec un petit projet fictif. Il s'ouvre par le menu Aide, la palette ou l'écran de bienvenue, et reste sur l'ordinateur.
 - Barre latérale : une étoile au survol d'une note l'ajoute aux favoris ou l'en retire, à côté du crayon et de la corbeille.
 - Barre latérale : la section « Favoris » se replie, et ses notes portent l'icône des notes.

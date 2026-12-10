@@ -228,7 +228,18 @@ Menu Carnet > « Réglages... » (Cmd+,) :
 - le délai sans modification avant la synchronisation automatique ;
 - le raccourci global de la note de réunion (cliquez « Modifier » puis tapez le raccourci) ;
 - l'espace qui reçoit les notes de réunion ;
+- la recherche des nouvelles versions au lancement ;
 - le lancement à l'ouverture de session. Carnet démarre alors sans fenêtre et reste dans la barre de menus. Fermer la fenêtre la cache seulement, après enregistrement et envoi ; un clic sur l'icône du Dock la rouvre, Cmd+Q quitte. Carnet installe pour cela un agent de lancement dans `~/Library/LaunchAgents/app.carnet.bureau.plist`, retiré quand la case est décochée. macOS peut signaler l'ajout d'un élément d'arrière-plan.
+
+### Nouvelles versions
+
+Au lancement, Carnet demande à GitHub quelle est la dernière version publiée. S'il y en a une plus récente, « Version X disponible » apparaît en bas de la barre latérale. Le menu Aide > « Chercher une nouvelle version... » fait la même recherche à la demande.
+
+- **Sur un Mac Apple Silicon** : « Installer » télécharge l'archive depuis la page des versions du dépôt, compare son empreinte SHA-256 à celle que GitHub annonce, vérifie la signature et le numéro de version de l'application reçue, puis la met à la place de celle qui tourne. « Relancer Carnet » enregistre les notes, envoie ce qui attend, quitte et rouvre la nouvelle version. « Plus tard » ne change rien.
+- **Ailleurs** (Windows, Mac Intel) : le dialogue ouvre la page de téléchargement.
+- Rien ne s'installe sans un clic. La demande à GitHub ne porte ni token ni donnée de vos notes. La case « Chercher les nouvelles versions au lancement » des réglages la supprime.
+- Limite : l'application est signée ad hoc, sans clé de signature propre à Carnet. L'authenticité d'une version repose donc sur GitHub (connexion https, compte qui publie). macOS peut redemander certaines autorisations après une mise à jour.
+- Si Carnet n'a pas le droit d'écrire dans le dossier de l'application, l'installation est refusée avec un message et rien n'est modifié.
 
 ### Favoris
 
@@ -358,7 +369,7 @@ Pour compiler sous Windows : Rust, Node.js 20 ou plus récent, puis `npm install
 - Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces), `%APPDATA%\Carnet\config.json` sous Windows. La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXEMPLE_ESSAI` de déplacer le dossier de l'espace d'exemple, `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
-Aucune télémétrie. Les seuls accès réseau sont celui de Git vers le dépôt distant que vous avez indiqué et, si vous partagez une note par un lien, celui de l'API de GitHub ; les images distantes ne sont pas chargées. La variable `CARNET_GITHUB_API_ESSAI` remplace l'adresse de cette API pour des essais.
+Aucune télémétrie. Les seuls accès réseau sont celui de Git vers le dépôt distant que vous avez indiqué, la recherche d'une nouvelle version sur GitHub au lancement (désactivable dans les réglages) et, si vous partagez une note par un lien, l'API de GitHub ; les images distantes ne sont pas chargées. La variable `CARNET_GITHUB_API_ESSAI` remplace l'adresse de cette API pour des essais.
 
 ## Structure du projet
 

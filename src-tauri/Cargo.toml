@@ -28,6 +28,7 @@ chrono = "0.4"
 sha2 = "0.11"
 age = "0.13"
 sha1 = "0.11"
+tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
@@ -39,7 +40,6 @@ objc2-event-kit = { version = "0.3", features = ["EKEventStore", "EKEvent", "EKC
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
 
 [dev-dependencies]
-tempfile = "3"
 
 # Sans cela, cargo passe les bibliothèques de macros par « strip », et macOS refuse ensuite de les charger.
 [profile.release]

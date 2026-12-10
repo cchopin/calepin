@@ -9,6 +9,7 @@
   import DialogueDistant from "./lib/composants/DialogueDistant.svelte";
   import DialogueHistorique from "./lib/composants/DialogueHistorique.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
+  import DialogueMiseAJour from "./lib/composants/DialogueMiseAJour.svelte";
   import DialogueRaccourcis from "./lib/composants/DialogueRaccourcis.svelte";
   import DialogueRenommerEspace from "./lib/composants/DialogueRenommerEspace.svelte";
   import DialogueReglages from "./lib/composants/DialogueReglages.svelte";
@@ -85,6 +86,7 @@
 {#if etat.dialogueHistorique}<DialogueHistorique />{/if}
 {#if etat.dialogueReglages}<DialogueReglages />{/if}
 {#if etat.dialogueRaccourcis}<DialogueRaccourcis />{/if}
+{#if etat.dialogueMiseAJour}<DialogueMiseAJour />{/if}
 {#if etat.information}<div class="information" role="status">{etat.information}</div>{/if}
 {#if etat.palette}<Palette />{/if}
 {#if etat.recherche}<Recherche />{/if}

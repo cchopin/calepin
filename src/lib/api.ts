@@ -15,6 +15,7 @@ export interface Config {
   espace_reunions: string | null;
   lancement_session: boolean;
   rappel_actions: boolean;
+  verifier_versions: boolean;
 }
 
 /** Réunion du Calendrier proposée pour une note. Les heures sont locales, `AAAA-MM-JJTHH:MM`. */
@@ -302,6 +303,7 @@ export const definirReglages = (
   espaceReunions: string | null,
   lancementSession: boolean,
   rappelActions: boolean,
+  verifierVersions: boolean,
 ) =>
   invoke<Config>("definir_reglages", {
     inactiviteMinutes,
@@ -309,6 +311,7 @@ export const definirReglages = (
     espaceReunions,
     lancementSession,
     rappelActions,
+    verifierVersions,
   });
 
 /** Cache la fenêtre sans quitter Carnet. */
@@ -358,3 +361,20 @@ export const enregistrerImage = (espace: string, dossier: string, nom: string, o
       "x-nom": encodeURIComponent(nom),
     },
   });
+
+// --- Nouvelles versions ---
+
+export interface MiseAJour {
+  version: string;
+  actuelle: string;
+  page: string;
+  /** Absente quand Carnet ne sait pas installer cette version lui-même. */
+  archive: { url: string; empreinte: string } | null;
+}
+
+/** Version plus récente publiée sur GitHub, ou `null`. */
+export const chercherMiseAJour = () => invoke<MiseAJour | null>("chercher_mise_a_jour");
+/** Télécharge, vérifie et met en place la version ; elle prend effet au prochain lancement. */
+export const installerMiseAJour = (disponible: MiseAJour) => invoke<void>("installer_mise_a_jour", { disponible });
+/** À appeler juste avant de quitter : Carnet se rouvre une fois arrêté. */
+export const rouvrirApresArret = () => invoke<void>("rouvrir_apres_arret");

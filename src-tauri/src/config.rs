@@ -38,6 +38,9 @@ pub struct Config {
     /// Notification du matin : actions à faire aujourd'hui et en retard.
     #[serde(default = "oui")]
     pub rappel_actions: bool,
+    /// Au lancement, Carnet demande à GitHub s'il existe une version plus récente.
+    #[serde(default = "oui")]
+    pub verifier_versions: bool,
 }
 
 fn oui() -> bool {
@@ -62,6 +65,7 @@ impl Default for Config {
             espace_reunions: None,
             lancement_session: false,
             rappel_actions: true,
+            verifier_versions: true,
         }
     }
 }
@@ -155,6 +159,7 @@ mod tests {
             espace_reunions: Some("pro".into()),
             lancement_session: true,
             rappel_actions: false,
+            verifier_versions: false,
         };
         enregistrer(d.path(), &config).unwrap();
         assert_eq!(charger(d.path()).unwrap(), config);

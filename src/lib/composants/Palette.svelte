@@ -153,6 +153,7 @@
       simple("Afficher ou masquer la barre latérale", "volet-lateral", "Cmd Option S"),
       simple("Raccourcis clavier", "raccourcis"),
       simple("Ouvrir l'espace d'exemple", "espace-exemple"),
+      simple("Chercher une nouvelle version", "mise-a-jour"),
       simple("Réglages", "reglages", "Cmd ,"),
       simple("Dépôt distant...", "depot-distant"),
       simple("Chiffrement de l'espace...", "chiffrement"),

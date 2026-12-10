@@ -61,6 +61,10 @@ export const etat = $state({
   arbre: [] as api.Noeud[],
   /** Envoyer le matin une notification des actions du jour et en retard. */
   rappelActions: true,
+  verifierVersions: true,
+  /** Version plus récente trouvée sur GitHub. */
+  miseAJour: null as api.MiseAJour | null,
+  dialogueMiseAJour: false,
   /** Nombre d'actions à faire aujourd'hui ou en retard, tous espaces confondus. */
   actionsDues: 0,
   /** Notes favorites de l'espace affiché. */
@@ -250,6 +254,7 @@ function appliquerConfig(config: api.Config) {
   etat.raccourciReunion = config.raccourci_reunion;
   etat.lancementSession = config.lancement_session;
   etat.rappelActions = config.rappel_actions;
+  etat.verifierVersions = config.verifier_versions;
   etat.espaceReunions = config.espace_reunions;
   const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
   etat.espaceActif = actif?.id ?? null;
@@ -358,6 +363,24 @@ export async function creerEspacesParDefaut() {
   if (!config) return;
   appliquerConfig(config);
   await rafraichirArbre();
+}
+
+// --- Nouvelles versions ---
+
+/**
+ * Demande à GitHub s'il existe une version plus récente. Au lancement, la recherche est
+ * silencieuse ; à la demande, elle dit aussi quand il n'y a rien ou que GitHub ne répond pas.
+ */
+export async function chercherMiseAJour(aLaDemande = false) {
+  try {
+    etat.miseAJour = await api.chercherMiseAJour();
+  } catch (e) {
+    if (aLaDemande) signaler(e);
+    return;
+  }
+  if (!aLaDemande) return;
+  if (etat.miseAJour) etat.dialogueMiseAJour = true;
+  else informer("Carnet est à jour.");
 }
 
 /** Affiche l'espace d'exemple, créé au besoin, sur sa note d'accueil. */
@@ -1144,6 +1167,9 @@ function surMenu(identifiant: string) {
     case "raccourcis":
       etat.dialogueRaccourcis = true;
       break;
+    case "mise-a-jour":
+      void chercherMiseAJour(true);
+      break;
     case "espace-exemple":
       void ouvrirEspaceExemple();
       break;
@@ -1211,4 +1237,5 @@ export async function initialiser() {
   // L'index est construit en arrière-plan au lancement.
   await listen("index-pret", () => void rafraichirNotes());
   void rafraichirNotes();
+  if (etat.verifierVersions) void chercherMiseAJour();
 }
