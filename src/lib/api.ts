@@ -5,6 +5,8 @@ export interface Espace {
   nom: string;
   chemin: string;
   distant: string | null;
+  /** Nom de l'icône choisie ; absente, l'initiale s'affiche. */
+  icone?: string | null;
 }
 
 export interface Config {
@@ -206,6 +208,9 @@ export const creerEspacesParDefaut = () => invoke<Config>("creer_espaces_par_def
 export const creerEspaceExemple = () => invoke<Config>("creer_espace_exemple");
 export const retirerEspace = (id: string) => invoke<Config>("retirer_espace", { id });
 export const renommerEspace = (id: string, nom: string) => invoke<Config>("renommer_espace", { id, nom });
+/** Donne une icône à l'espace, ou la retire (`null`) pour revenir à l'initiale. */
+export const definirIconeEspace = (id: string, icone: string | null) =>
+  invoke<Config>("definir_icone_espace", { id, icone });
 export const definirEspaceActif = (id: string) => invoke<void>("definir_espace_actif", { id });
 export const listerArborescence = (espace: string) => invoke<Noeud[]>("lister_arborescence", { espace });
 export const lireNote = (espace: string, chemin: string) => invoke<string>("lire_note", { espace, chemin });

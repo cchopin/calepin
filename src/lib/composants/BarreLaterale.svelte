@@ -1,6 +1,6 @@
 <script lang="ts">
   import { s } from "../plateforme";
-  import { compterNotes, couleurEspace, initiale } from "../espaces";
+  import { compterNotes, couleurEspace, iconeEspace, initiale } from "../espaces";
   import { LARGEUR_BARRE } from "../onglets";
   import { nomDeBase, titre } from "../chemins";
   import {
@@ -88,7 +88,9 @@
 
   {#if espace}
     <button class="espace" onclick={ouvrirEspaces} aria-haspopup="menu" title="Changer d'espace">
-      <span class="pastille" style:background={couleurEspace(espace.id)}>{initiale(espace.nom)}</span>
+      <span class="pastille" style:background={couleurEspace(espace.id)}>
+        {#if iconeEspace(espace.icone)}<Icone nom={iconeEspace(espace.icone)!} taille={15} />{:else}{initiale(espace.nom)}{/if}
+      </span>
       <span class="nom">{espace.nom}</span>
       <Icone nom="selecteur" taille={14} />
     </button>

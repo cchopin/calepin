@@ -377,8 +377,8 @@ fn des_espaces_absents_ou_des_modeles_abimes_ne_cassent_pas_les_modeles() {
 fn rapprocher_ne_touche_a_rien_sans_depot_ni_declaration() {
     let d = espace();
     let mut c = config::Config::default();
-    c.espaces.push(config::Espace { id: "e".into(), nom: "E".into(), chemin: d.path().into(), distant: None });
-    c.espaces.push(config::Espace { id: "x".into(), nom: "X".into(), chemin: d.path().join("absent"), distant: None });
+    c.espaces.push(config::Espace { id: "e".into(), nom: "E".into(), chemin: d.path().into(), distant: None, icone: None });
+    c.espaces.push(config::Espace { id: "x".into(), nom: "X".into(), chemin: d.path().join("absent"), distant: None, icone: None });
     c.espace_actif = Some("x".into());
     let avant = c.clone();
     espaces::declarer_les_absentes(&c);

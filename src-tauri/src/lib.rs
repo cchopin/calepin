@@ -101,6 +101,7 @@ pub fn run() {
             commandes::rapprocher_espaces,
             commandes::dossier_des_espaces,
             commandes::renommer_espace,
+            commandes::definir_icone_espace,
             commandes::etat_partage,
             commandes::notes_partagees,
             commandes::definir_token_partage,

@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## À venir
+
+- Espaces : une icône au trait peut remplacer l'initiale dans la pastille d'un espace (menu de l'espace > « Nom et icône de l'espace... »).
+
 ## 0.5.5 - 2026-12-10
 
 - Nouvelles versions : au lancement, Carnet demande à GitHub s'il existe une version plus récente et l'annonce en bas de la barre latérale. Sur Mac (Apple Silicon), un clic la télécharge, vérifie son empreinte et sa signature, remplace l'application et propose de relancer. Ailleurs, le dialogue ouvre la page de téléchargement. Rien ne s'installe sans accord ; la recherche se désactive dans les réglages et se lance aussi par le menu Aide.

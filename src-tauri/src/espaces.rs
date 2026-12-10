@@ -86,7 +86,7 @@ pub fn ajouter(config: &mut Config, nom: &str, chemin: &str, domicile: &Path) ->
     let chemin = developper(chemin, domicile);
     verifier(config, nom, &chemin)?;
     preparer_dossier(&chemin)?;
-    let espace = Espace { id: identifiant(nom, config), nom: nom.to_string(), chemin, distant: None };
+    let espace = Espace { id: identifiant(nom, config), nom: nom.to_string(), chemin, distant: None, icone: None };
     config.espaces.push(espace.clone());
     if config.espace_actif.is_none() {
         config.espace_actif = Some(espace.id.clone());
@@ -128,6 +128,22 @@ pub fn renommer(config: &mut Config, id: &str, nom: &str) -> Resultat<String> {
     Ok(ancien)
 }
 
+/// Un nom d'icône est un mot simple : l'interface décide du dessin, et ignore un nom inconnu.
+pub fn icone_valide(nom: &str) -> bool {
+    (1..=24).contains(&nom.len()) && nom.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+}
+
+/// Donne une icône à l'espace, ou la retire pour revenir à l'initiale.
+pub fn definir_icone(config: &mut Config, id: &str, icone: Option<&str>) -> Resultat<()> {
+    config.espace(id)?;
+    let icone = icone.map(str::trim).filter(|i| !i.is_empty());
+    if icone.is_some_and(|i| !icone_valide(i)) {
+        return Err(Erreur::message("cette icône n'existe pas"));
+    }
+    config.espaces.iter_mut().find(|e| e.id == id).expect("espace vérifié").icone = icone.map(str::to_string);
+    Ok(())
+}
+
 // --- Espaces d'un dépôt partagé ---
 //
 // Un dépôt peut contenir plusieurs espaces, un par dossier. Leur liste est dans le dépôt
@@ -143,6 +159,9 @@ pub struct Declare {
     pub nom: String,
     /// Dossier de l'espace dans le dépôt.
     pub dossier: String,
+    /// Icône de l'espace, pour qu'elle suive sur les autres ordinateurs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icone: Option<String>,
 }
 
 /// Espaces déclarés par le dépôt. `None` : pas de déclaration, ou illisible.
@@ -167,7 +186,7 @@ fn locaux(config: &Config, racine: &Path) -> Vec<Declare> {
         .filter_map(|e| {
             let depot = crate::git::depot_de(&e.chemin);
             (depot.racine == *racine && !depot.prefixe.is_empty())
-                .then(|| Declare { id: e.id.clone(), nom: e.nom.clone(), dossier: depot.prefixe })
+                .then(|| Declare { id: e.id.clone(), nom: e.nom.clone(), dossier: depot.prefixe, icone: e.icone.clone() })
         })
         .collect();
     trouves.sort_by(|a, b| a.dossier.cmp(&b.dossier));
@@ -260,6 +279,7 @@ pub fn rapprocher(config: &mut Config) -> bool {
                 if config.espaces[i].nom != nom && !pris(config, Some(&id)) {
                     config.espaces[i].nom = nom.to_string();
                 }
+                config.espaces[i].icone = declare.icone.clone().filter(|i| icone_valide(i));
                 continue;
             }
             if pris(config, None) {
@@ -267,7 +287,7 @@ pub fn rapprocher(config: &mut Config) -> bool {
             }
             let libre = !declare.id.is_empty() && !config.espaces.iter().any(|e| e.id == declare.id);
             let id = if libre { declare.id.clone() } else { identifiant(nom, config) };
-            config.espaces.push(Espace { id, nom: nom.to_string(), chemin, distant: None });
+            config.espaces.push(Espace { id, nom: nom.to_string(), chemin, distant: None, icone: declare.icone.clone().filter(|i| icone_valide(i)) });
         }
     }
     // L'espace affiché le reste s'il existe encore, même remplacé par son homonyme déclaré.
@@ -293,7 +313,7 @@ mod tests {
         let mut config = Config::default();
         for (dossier, nom) in dossiers {
             fs::create_dir_all(racine.join(dossier)).unwrap();
-            config.espaces.push(Espace { id: dossier.to_string(), nom: nom.to_string(), chemin: racine.join(dossier), distant: None });
+            config.espaces.push(Espace { id: dossier.to_string(), nom: nom.to_string(), chemin: racine.join(dossier), distant: None, icone: None });
         }
         config.espace_actif = config.espaces.first().map(|e| e.id.clone());
         (d, racine, config)
@@ -307,7 +327,7 @@ mod tests {
 
         // Sur l'autre Mac, le dépôt a été relié à un seul espace, posé sur sa racine.
         let mut mac_b = Config::default();
-        mac_b.espaces.push(Espace { id: "pro".into(), nom: "pro".into(), chemin: racine.clone(), distant: Some("git@exemple:d.git".into()) });
+        mac_b.espaces.push(Espace { id: "pro".into(), nom: "pro".into(), chemin: racine.clone(), distant: Some("git@exemple:d.git".into()), icone: None });
         mac_b.espace_actif = Some("pro".into());
         mac_b.espace_reunions = Some("pro".into());
         assert!(rapprocher(&mut mac_b));
@@ -335,12 +355,12 @@ mod tests {
         let mut mac_b = mac_a.clone();
         // Espace sans rapport avec ce dépôt : jamais touché.
         let ailleurs = tempfile::tempdir().unwrap();
-        mac_b.espaces.push(Espace { id: "labo".into(), nom: "Labo".into(), chemin: ailleurs.path().to_path_buf(), distant: None });
+        mac_b.espaces.push(Espace { id: "labo".into(), nom: "Labo".into(), chemin: ailleurs.path().to_path_buf(), distant: None, icone: None });
 
         // Le premier Mac renomme un espace, en ajoute un et en retire un.
         renommer(&mut mac_a, "pro", "Travail").unwrap();
         fs::create_dir_all(racine.join("veille")).unwrap();
-        mac_a.espaces.push(Espace { id: "veille".into(), nom: "Veille".into(), chemin: racine.join("veille"), distant: None });
+        mac_a.espaces.push(Espace { id: "veille".into(), nom: "Veille".into(), chemin: racine.join("veille"), distant: None, icone: None });
         retirer(&mut mac_a, "perso").unwrap();
         declarer(&mac_a, &racine).unwrap();
 
@@ -357,7 +377,7 @@ mod tests {
         assert_eq!(depot_des_espaces(&c), Some(racine.clone()));
         // Un espace seul dans son dépôt, ou sans dépôt : rien à proposer.
         let seul = tempfile::tempdir().unwrap();
-        c.espaces.insert(0, Espace { id: "labo".into(), nom: "Labo".into(), chemin: seul.path().canonicalize().unwrap(), distant: None });
+        c.espaces.insert(0, Espace { id: "labo".into(), nom: "Labo".into(), chemin: seul.path().canonicalize().unwrap(), distant: None, icone: None });
         c.espace_actif = Some("labo".into());
         assert_eq!(depot_des_espaces(&c), Some(racine.clone()));
         c.espaces.truncate(1);
@@ -424,7 +444,7 @@ mod tests {
 
         // Un nom déjà porté par un autre espace n'est pas repris, et un identifiant pris est remplacé.
         let ailleurs = tempfile::tempdir().unwrap();
-        config.espaces.push(Espace { id: "veille".into(), nom: "Labo".into(), chemin: ailleurs.path().to_path_buf(), distant: None });
+        config.espaces.push(Espace { id: "veille".into(), nom: "Labo".into(), chemin: ailleurs.path().to_path_buf(), distant: None, icone: None });
         fs::create_dir_all(racine.join("veille")).unwrap();
         fs::create_dir_all(racine.join("labo")).unwrap();
         fs::write(
@@ -514,5 +534,24 @@ mod tests {
         assert_eq!(config.espace_actif.as_deref(), Some("b"));
         assert!(d.path().join("a").is_dir());
         assert!(retirer(&mut config, "a").is_err());
+    }
+
+    #[test]
+    fn l_icone_se_pose_se_retire_et_suit_la_declaration() {
+        let (_d, racine, mut mac_a) = depot_partage_essai(&[("pro", "Pro"), ("perso", "Perso")]);
+        let mut mac_b = mac_a.clone();
+        definir_icone(&mut mac_a, "pro", Some("mallette")).unwrap();
+        assert!(definir_icone(&mut mac_a, "pro", Some("<svg>")).is_err());
+        assert!(definir_icone(&mut mac_a, "absent", Some("maison")).is_err());
+        assert_eq!(mac_a.espace("pro").unwrap().icone.as_deref(), Some("mallette"));
+        declarer(&mac_a, &racine).unwrap();
+        // L'autre ordinateur la reprend, puis la perd quand elle est retirée.
+        assert!(rapprocher(&mut mac_b));
+        assert_eq!(mac_b.espace("pro").unwrap().icone.as_deref(), Some("mallette"));
+        assert_eq!(mac_b.espace("perso").unwrap().icone, None);
+        definir_icone(&mut mac_a, "pro", None).unwrap();
+        declarer(&mac_a, &racine).unwrap();
+        assert!(rapprocher(&mut mac_b));
+        assert_eq!(mac_b.espace("pro").unwrap().icone, None);
     }
 }

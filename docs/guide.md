@@ -245,9 +245,11 @@ Au lancement, Carnet demande à GitHub quelle est la dernière version publiée.
 
 L'étoile qui apparaît au survol d'une note dans la barre latérale (ou clic droit > « Ajouter aux favoris », la palette, le menu Fichier) l'épingle en haut de la barre latérale. Les favoris sont propres à chaque espace, rangés dans `.carnet/reglages.json` : ils suivent l'espace sur vos autres Mac, et les renommages.
 
-### Renommer un espace
+### Nom et icône d'un espace
 
-Sélecteur d'espace > « Renommer cet espace... ». Seul le nom affiché change : le dossier sur le disque et le dépôt distant restent les mêmes. Les liens `[[ancien nom:Titre]]` sont corrigés dans tous les espaces. Si l'espace s'appelait « pro », les notes de réunion continuent d'y aller.
+Sélecteur d'espace > « Nom et icône de l'espace... ». Une icône, choisie parmi une vingtaine de dessins au trait, remplace l'initiale dans la pastille de l'espace ; la première case rend l'initiale. Dans un dépôt qui contient plusieurs espaces, l'icône est notée avec leur liste et suit donc sur vos autres ordinateurs.
+
+Pour le nom, seul le nom affiché change : le dossier sur le disque et le dépôt distant restent les mêmes. Les liens `[[ancien nom:Titre]]` sont corrigés dans tous les espaces. Si l'espace s'appelait « pro », les notes de réunion continuent d'y aller.
 
 ### Renommer
 

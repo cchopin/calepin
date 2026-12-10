@@ -280,6 +280,14 @@ pub fn renommer_espace(etat: State<'_, Etat>, id: String, nom: String) -> Result
     Ok(config)
 }
 
+/// Donne une icône à un espace, ou la retire (`None`) pour revenir à l'initiale.
+#[tauri::command]
+pub fn definir_icone_espace(etat: State<'_, Etat>, id: String, icone: Option<String>) -> Resultat<Config> {
+    let config = etat.modifier(|c| espaces::definir_icone(c, &id, icone.as_deref()))?;
+    declarer_espaces(&config, config.espace(&id).ok().and_then(|e| espaces::depot_partage(&e.chemin)));
+    Ok(config)
+}
+
 #[tauri::command]
 pub fn definir_espace_actif(etat: State<'_, Etat>, id: String) -> Resultat<()> {
     etat.modifier(|c| {

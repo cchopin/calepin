@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { compterNotes, couleurEspace, initiale, statistiques } from "./espaces";
+import { compterNotes, couleurEspace, ICONES_ESPACE, iconeEspace, initiale, statistiques } from "./espaces";
 
 describe("habillage des espaces", () => {
   it("attribue une couleur stable", () => {
     expect(couleurEspace("pro")).toBe(couleurEspace("pro"));
     expect(couleurEspace("pro")).toMatch(/^#[0-9a-f]{6}$/);
     expect(new Set(["pro", "perso", "autres"].map(couleurEspace)).size).toBeGreaterThan(1);
+  });
+
+  it("ne retient qu'une icône connue, au nom accepté par l'application", () => {
+    expect(iconeEspace("maison")).toBe("maison");
+    expect(iconeEspace("inconnue")).toBeNull();
+    expect(iconeEspace(null)).toBeNull();
+    for (const [nom, libelle] of ICONES_ESPACE) {
+      expect(nom).toMatch(/^[a-z-]{1,24}$/);
+      expect(libelle).not.toBe("");
+    }
+    expect(new Set(ICONES_ESPACE.map(([nom]) => nom)).size).toBe(ICONES_ESPACE.length);
   });
 
   it("donne l'initiale en majuscule", () => {

@@ -395,6 +395,18 @@ export async function ouvrirEspaceExemple() {
   }
 }
 
+/** Change l'icône de l'espace actif (`null` : l'initiale). Renvoie le message d'erreur, ou `null`. */
+export async function definirIconeEspaceActif(icone: string | null): Promise<string | null> {
+  const id = etat.espaceActif;
+  if (!id) return null;
+  try {
+    etat.espaces = (await api.definirIconeEspace(id, icone)).espaces;
+    return null;
+  } catch (e) {
+    return String(e);
+  }
+}
+
 /** Change le nom affiché de l'espace actif. Renvoie le message d'erreur, ou `null` si c'est fait. */
 export async function renommerEspaceActif(nom: string): Promise<string | null> {
   const id = etat.espaceActif;
@@ -889,7 +901,7 @@ export function menuEspaces(x: number, y: number) {
     { libelle: "Ajouter un espace...", action: () => (etat.dialogueEspace = true), separateur: true },
     { libelle: "Dépôt distant...", action: () => crochets.menu("depot-distant") },
     { libelle: "Chiffrement de l'espace...", action: () => crochets.menu("chiffrement") },
-    { libelle: "Renommer cet espace...", action: () => (etat.dialogueRenommerEspace = true) },
+    { libelle: "Nom et icône de l'espace...", action: () => (etat.dialogueRenommerEspace = true) },
     { libelle: "Retirer cet espace de Carnet", action: () => void retirerEspaceActif() },
   ]);
 }

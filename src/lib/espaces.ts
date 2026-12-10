@@ -9,6 +9,35 @@ export function couleurEspace(id: string): string {
   return COULEURS[somme % COULEURS.length];
 }
 
+/** Icônes proposées pour un espace, à la place de l'initiale. */
+export const ICONES_ESPACE = [
+  ["maison", "Maison"],
+  ["mallette", "Travail"],
+  ["personne", "Personne"],
+  ["coeur", "Cœur"],
+  ["livre", "Livre"],
+  ["carnet", "Carnet"],
+  ["dossier", "Dossier"],
+  ["etoile", "Étoile"],
+  ["ampoule", "Idée"],
+  ["fiole", "Laboratoire"],
+  ["graphique", "Graphique"],
+  ["globe", "Globe"],
+  ["code", "Code"],
+  ["terminal", "Terminal"],
+  ["base", "Base de données"],
+  ["serveur", "Serveur"],
+  ["bouclier", "Sécurité"],
+  ["cadenas", "Cadenas"],
+] as const;
+
+export type IconeEspace = (typeof ICONES_ESPACE)[number][0];
+
+/** Icône de l'espace si elle est connue ici ; sinon `null`, et l'initiale s'affiche. */
+export function iconeEspace(nom: string | null | undefined): IconeEspace | null {
+  return ICONES_ESPACE.find(([icone]) => icone === nom)?.[0] ?? null;
+}
+
 export function initiale(nom: string): string {
   return ([...nom.trim()][0] ?? "?").toUpperCase();
 }

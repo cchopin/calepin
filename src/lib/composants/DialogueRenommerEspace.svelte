@@ -1,8 +1,12 @@
 <script lang="ts">
-  import { etat, renommerEspaceActif } from "../etat.svelte";
+  import { couleurEspace, ICONES_ESPACE, iconeEspace, initiale } from "../espaces";
+  import { definirIconeEspaceActif, etat, renommerEspaceActif } from "../etat.svelte";
+  import Icone from "./Icone.svelte";
 
   const espace = etat.espaces.find((e) => e.id === etat.espaceActif);
   let nom = $state(espace?.nom ?? "");
+  const iconeAvant = iconeEspace(espace?.icone);
+  let icone = $state<string | null>(iconeAvant);
   let erreur = $state("");
   let enCours = $state(false);
 
@@ -11,9 +15,9 @@
   async function valider(e: SubmitEvent) {
     e.preventDefault();
     if (enCours) return;
-    if (nom.trim() === espace?.nom) return fermer();
     enCours = true;
-    const refus = await renommerEspaceActif(nom);
+    let refus = icone === iconeAvant ? null : await definirIconeEspaceActif(icone);
+    if (!refus && nom.trim() !== espace?.nom) refus = await renommerEspaceActif(nom);
     enCours = false;
     if (refus) erreur = refus;
     else fermer();
@@ -35,7 +39,7 @@
     onsubmit={valider}
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-renommer-espace">Renommer l'espace</h2>
+    <h2 id="titre-renommer-espace">Nom et icône de l'espace</h2>
     <label>
       Nom
       <!-- svelte-ignore a11y_autofocus -->
@@ -49,6 +53,34 @@
         spellcheck="false"
       />
     </label>
+    <div class="champ">
+      Icône
+      <div class="icones" role="radiogroup" aria-label="Icône de l'espace">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={icone === null}
+          title="Initiale du nom"
+          style:--couleur={couleurEspace(espace?.id ?? "")}
+          onclick={() => (icone = null)}
+        >
+          {initiale(nom)}
+        </button>
+        {#each ICONES_ESPACE as [identifiant, libelle] (identifiant)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={icone === identifiant}
+            aria-label={libelle}
+            title={libelle}
+            style:--couleur={couleurEspace(espace?.id ?? "")}
+            onclick={() => (icone = identifiant)}
+          >
+            <Icone nom={identifiant} taille={16} />
+          </button>
+        {/each}
+      </div>
+    </div>
     <p>
       Seul le nom affiché change : le dossier et le dépôt distant restent les mêmes. Les liens
       écrits avec l'ancien nom sont corrigés dans tous les espaces.
@@ -56,12 +88,45 @@
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">
       <button type="button" onclick={fermer}>Annuler</button>
-      <button type="submit" class="principal" disabled={enCours || nom.trim() === ""}>Renommer</button>
+      <button type="submit" class="principal" disabled={enCours || nom.trim() === ""}>Enregistrer</button>
     </div>
   </form>
 </div>
 
 <style>
+  .champ {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--texte-discret);
+  }
+  .icones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .icones button {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--bord);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--texte-discret);
+    font-weight: 700;
+    font-size: 12px;
+  }
+  .icones button:hover {
+    color: var(--texte);
+    background: var(--fond-survol);
+  }
+  .icones button[aria-checked="true"] {
+    border-color: transparent;
+    background: var(--couleur);
+    color: #fff;
+  }
   .voile {
     position: fixed;
     inset: 0;

@@ -15,6 +15,9 @@ pub struct Espace {
     pub chemin: PathBuf,
     #[serde(default)]
     pub distant: Option<String>,
+    /// Icône affichée à la place de l'initiale, par son nom. Absente : l'initiale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icone: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -152,6 +155,7 @@ mod tests {
                 nom: "pro".into(),
                 chemin: "/tmp/pro".into(),
                 distant: None,
+                icone: Some("maison".into()),
             }],
             espace_actif: Some("pro".into()),
             inactivite_minutes: 10,
