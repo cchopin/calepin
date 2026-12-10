@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## À venir
+## 0.5.7 - 2026-12-10
 
 - Anglais : les espaces par défaut s'appellent `work`, `personal` et `other`. Sans réglage, les notes de réunion vont dans l'espace nommé « pro » ou « work ». Les espaces déjà créés ne changent pas.
 - Sécurité : dans une note exportée en HTML ou en PDF, un lien `javascript:` ou `data:` écrit dans la note n'est plus cliquable. Seuls les liens vers le web, le mail ou une adresse relative sont gardés.
