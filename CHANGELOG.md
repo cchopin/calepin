@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## À venir
+
+- Barre latérale : une étoile au survol d'une note l'ajoute aux favoris ou l'en retire, à côté du crayon et de la corbeille.
+
 ## 0.5.4 - 2026-12-10
 
 - Windows : premier portage, en version d'essai. Archive portable et installateur, produits et testés par GitHub Actions. L'export PDF et la lecture du Calendrier n'y sont pas encore.

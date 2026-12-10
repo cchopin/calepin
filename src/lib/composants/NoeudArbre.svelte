@@ -3,6 +3,7 @@
   import { dossierParent, estDansDossier, titre } from "../chemins";
   import {
     basculerDossier,
+    basculerFavori,
     cleDossier,
     deplacer,
     etat,
@@ -25,6 +26,7 @@
     const onglet = ongletActif();
     return !noeud.dossier && onglet?.espace === etat.espaceActif && onglet?.chemin === noeud.chemin;
   });
+  const favori = $derived(!noeud.dossier && etat.favoris.includes(noeud.chemin));
   const enEdition = $derived(etat.edition === noeud.chemin);
   let depot = $state<Depot | null>(null);
   let annule = false;
@@ -136,6 +138,20 @@
   {:else}
     <span class="nom" class:dossier={noeud.dossier}>{titre(noeud.nom)}</span>
     <span class="outils">
+      {#if !noeud.dossier}
+        <button
+          class:favori
+          title={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+          aria-label={favori ? `Retirer ${titre(noeud.nom)} des favoris` : `Ajouter ${titre(noeud.nom)} aux favoris`}
+          aria-pressed={favori}
+          onclick={(e) => {
+            e.stopPropagation();
+            if (etat.espaceActif) void basculerFavori(etat.espaceActif, noeud.chemin);
+          }}
+        >
+          <Icone nom="etoile" taille={13} />
+        </button>
+      {/if}
       <button
         title="Renommer (F2)"
         aria-label={`Renommer ${titre(noeud.nom)}`}
@@ -240,6 +256,12 @@
   .outils button:hover {
     background: var(--fond-actif);
     color: var(--texte);
+  }
+  .outils button.favori {
+    color: var(--accent);
+  }
+  .outils button.favori :global(path) {
+    fill: currentColor;
   }
   input {
     flex: 1;

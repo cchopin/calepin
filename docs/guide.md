@@ -224,7 +224,7 @@ Menu Carnet > « Réglages... » (Cmd+,) :
 
 ### Favoris
 
-Clic droit sur une note > « Ajouter aux favoris » (ou la palette, ou le menu Fichier) l'épingle en haut de la barre latérale. Les favoris sont propres à chaque espace, rangés dans `.carnet/reglages.json` : ils suivent l'espace sur vos autres Mac, et les renommages.
+L'étoile qui apparaît au survol d'une note dans la barre latérale (ou clic droit > « Ajouter aux favoris », la palette, le menu Fichier) l'épingle en haut de la barre latérale. Les favoris sont propres à chaque espace, rangés dans `.carnet/reglages.json` : ils suivent l'espace sur vos autres Mac, et les renommages.
 
 ### Renommer un espace
 
