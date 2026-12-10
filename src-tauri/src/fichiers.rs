@@ -79,8 +79,14 @@ fn est_note(nom: &str) -> bool {
     nom.to_lowercase().ends_with(".md")
 }
 
+/// La note « Accueil » d'un dossier en est la porte d'entrée : elle passe avant les autres notes.
+fn est_accueil(noeud: &Noeud) -> bool {
+    !noeud.dossier && noeud.nom.to_lowercase() == "accueil.md"
+}
+
 /// Arborescence des dossiers et des notes `.md`. Les éléments cachés et les
-/// dossiers `assets` sont masqués. Dossiers d'abord, puis ordre alphabétique.
+/// dossiers `assets` sont masqués. Dossiers d'abord, puis la note d'accueil du
+/// dossier, puis ordre alphabétique.
 pub fn lister(racine: &Path) -> Resultat<Vec<Noeud>> {
     lister_dossier(racine, racine)
 }
@@ -110,7 +116,10 @@ fn lister_dossier(racine: &Path, dossier: &Path) -> Resultat<Vec<Noeud>> {
         }
     }
     noeuds.sort_by(|a, b| {
-        b.dossier.cmp(&a.dossier).then_with(|| a.nom.to_lowercase().cmp(&b.nom.to_lowercase()))
+        b.dossier
+            .cmp(&a.dossier)
+            .then_with(|| est_accueil(b).cmp(&est_accueil(a)))
+            .then_with(|| a.nom.to_lowercase().cmp(&b.nom.to_lowercase()))
     });
     Ok(noeuds)
 }
@@ -369,6 +378,18 @@ mod tests {
         assert_eq!(noms, ["Projets", "accueil.md"]);
         let enfants: Vec<_> = arbre[0].enfants.iter().map(|n| n.chemin.as_str()).collect();
         assert_eq!(enfants, ["Projets/Alpha.md", "Projets/beta.md"]);
+    }
+
+    #[test]
+    fn lister_place_l_accueil_avant_les_autres_notes() {
+        let d = espace();
+        for nom in ["00 - Début.md", "Zèbre.md", "Projets/Accueil.md", "Projets/00.md"] {
+            fs::write(d.path().join(nom), "").unwrap();
+        }
+        let arbre = lister(d.path()).unwrap();
+        let noms: Vec<_> = arbre.iter().map(|n| n.nom.as_str()).collect();
+        assert_eq!(noms, ["Projets", "accueil.md", "00 - Début.md", "Zèbre.md"]);
+        assert_eq!(arbre[0].enfants[0].chemin, "Projets/Accueil.md");
     }
 
     #[test]

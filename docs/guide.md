@@ -43,6 +43,7 @@ Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier l
 - Le nom de l'espace, en haut de la barre latérale, ouvre un menu pour changer d'espace, en ajouter un ou retirer l'espace courant de la liste (les fichiers restent sur le disque).
 - Le fil d'Ariane au-dessus de la note rappelle son emplacement ; la barre du bas indique le nombre de mots et l'état de l'enregistrement.
 - Clic sur une note pour l'ouvrir dans un onglet, clic sur un dossier pour le déplier. Au survol d'une ligne, un crayon la renomme et une corbeille la supprime (avec confirmation).
+- L'arborescence montre les dossiers, puis les notes par ordre alphabétique. Une note nommée « Accueil » passe avant les autres notes de son dossier.
 - Clic droit dans l'arborescence : nouvelle note, nouveau dossier, renommer, mettre à la corbeille.
 - Glisser-déposer une note ou un dossier pour le déplacer, y compris vers la racine.
 - Les notes sont enregistrées automatiquement après une courte pause de frappe, au changement d'onglet et à la fermeture.

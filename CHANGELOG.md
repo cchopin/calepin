@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.5.3 - 2026-12-10
+
+- Barre latérale : la note « Accueil » d'un dossier s'affiche avant les autres notes, au lieu de se ranger à la lettre A.
+
 ## 0.5.2 - 2026-12-10
 
 - Tableaux : la largeur des colonnes se règle en glissant le bord droit d'un en-tête ; un double-clic rend à la colonne sa largeur naturelle. Les largeurs sont gardées sur ce Mac, sans toucher au Markdown.
