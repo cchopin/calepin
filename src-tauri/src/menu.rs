@@ -143,6 +143,7 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
     let aide = SubmenuBuilder::new(app, "Aide")
         .item(&MenuItemBuilder::with_id("raccourcis", "Raccourcis clavier").build(app)?)
+        .item(&MenuItemBuilder::with_id("espace-exemple", "Espace d'exemple").build(app)?)
         .build()?;
 
     MenuBuilder::new(app).items(&[&application, &fichier, &edition, &format, &insertion, &affichage, &fenetre, &aide]).build()

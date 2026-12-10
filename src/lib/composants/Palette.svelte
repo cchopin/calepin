@@ -152,6 +152,7 @@
       simple("Synchroniser maintenant", "synchroniser", "Cmd Maj S"),
       simple("Afficher ou masquer la barre latérale", "volet-lateral", "Cmd Option S"),
       simple("Raccourcis clavier", "raccourcis"),
+      simple("Ouvrir l'espace d'exemple", "espace-exemple"),
       simple("Réglages", "reglages", "Cmd ,"),
       simple("Dépôt distant...", "depot-distant"),
       simple("Chiffrement de l'espace...", "chiffrement"),

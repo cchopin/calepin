@@ -201,6 +201,8 @@ export const capturer = (espace: string, texte: string) => invoke<void>("capture
 export const ouvrirCapture = () => invoke<void>("ouvrir_capture");
 export const fermerCapture = () => invoke<void>("fermer_capture");
 export const creerEspacesParDefaut = () => invoke<Config>("creer_espaces_par_defaut");
+/** Écrit l'espace d'exemple s'il manque, l'ajoute à la liste et l'affiche. */
+export const creerEspaceExemple = () => invoke<Config>("creer_espace_exemple");
 export const retirerEspace = (id: string) => invoke<Config>("retirer_espace", { id });
 export const renommerEspace = (id: string, nom: string) => invoke<Config>("renommer_espace", { id, nom });
 export const definirEspaceActif = (id: string) => invoke<void>("definir_espace_actif", { id });

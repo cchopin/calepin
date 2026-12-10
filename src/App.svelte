@@ -25,7 +25,7 @@
   import Retroliens from "./lib/composants/Retroliens.svelte";
   import VueTags from "./lib/composants/VueTags.svelte";
   import VueActions from "./lib/composants/VueActions.svelte";
-  import { creerEspacesParDefaut, etat, initialiser } from "./lib/etat.svelte";
+  import { creerEspacesParDefaut, etat, initialiser, ouvrirEspaceExemple } from "./lib/etat.svelte";
   import { garderLeClavier } from "./lib/modales";
   import { demarrer, synchro } from "./lib/synchro.svelte";
 
@@ -50,6 +50,11 @@
         <button onclick={() => (etat.dialogueEspace = true)}>Choisir un dossier</button>
       </div>
       <p class="precision">Les espaces par défaut sont pro, perso et autres, rangés dans ~/Carnet.</p>
+      <p class="precision">
+        Pour découvrir l'application :
+        <button class="lien" onclick={() => void ouvrirEspaceExemple()}>ouvrir l'espace d'exemple</button>, un mode
+        d'emploi fait de notes.
+      </p>
     </div>
   </div>
 {:else if etat.pret}
@@ -187,6 +192,14 @@
   }
   .precision {
     font-size: 12px;
+  }
+  .lien {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
   }
   .fermeture {
     position: fixed;

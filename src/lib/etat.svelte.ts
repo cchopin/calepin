@@ -360,6 +360,18 @@ export async function creerEspacesParDefaut() {
   await rafraichirArbre();
 }
 
+/** Affiche l'espace d'exemple, créé au besoin, sur sa note d'accueil. */
+export async function ouvrirEspaceExemple() {
+  const config = await essayer(() => api.creerEspaceExemple());
+  if (!config) return;
+  appliquerConfig(config);
+  etat.vue = "notes";
+  await rafraichirArbre();
+  if (etat.espaceActif && etat.arbre.some((n) => n.chemin === "Accueil.md")) {
+    await ouvrirNote(etat.espaceActif, "Accueil.md", true);
+  }
+}
+
 /** Change le nom affiché de l'espace actif. Renvoie le message d'erreur, ou `null` si c'est fait. */
 export async function renommerEspaceActif(nom: string): Promise<string | null> {
   const id = etat.espaceActif;
@@ -1131,6 +1143,9 @@ function surMenu(identifiant: string) {
       break;
     case "raccourcis":
       etat.dialogueRaccourcis = true;
+      break;
+    case "espace-exemple":
+      void ouvrirEspaceExemple();
       break;
     case "volet-lateral":
       basculerBarreLaterale();

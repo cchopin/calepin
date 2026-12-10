@@ -6,6 +6,7 @@ mod commandes;
 pub mod config;
 pub mod erreur;
 pub mod espaces;
+pub mod exemple;
 pub mod favoris;
 pub mod systeme;
 pub mod ordre;
@@ -91,6 +92,7 @@ pub fn run() {
             commandes::lire_config,
             commandes::ajouter_espace,
             commandes::creer_espaces_par_defaut,
+            commandes::creer_espace_exemple,
             commandes::retirer_espace,
             commandes::rapprocher_espaces,
             commandes::dossier_des_espaces,

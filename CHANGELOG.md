@@ -2,6 +2,7 @@
 
 ## À venir
 
+- Espace d'exemple : un mode d'emploi fait de notes (écriture, rangement, liens, tags, actions, modèles, tableaux, diagrammes, synchronisation, clé SSH et tokens, chiffrement, partage), avec un petit projet fictif. Il s'ouvre par le menu Aide, la palette ou l'écran de bienvenue, et reste sur l'ordinateur.
 - Barre latérale : une étoile au survol d'une note l'ajoute aux favoris ou l'en retire, à côté du crayon et de la corbeille.
 - Barre latérale : la section « Favoris » se replie, et ses notes portent l'icône des notes.
 - Modèles : sept modèles fournis de plus (décision, mise en production, point individuel, post-mortem, procédure, projet, revue hebdomadaire).

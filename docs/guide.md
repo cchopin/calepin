@@ -50,6 +50,14 @@ Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier l
 - Les notes sont enregistrées automatiquement après une courte pause de frappe, au changement d'onglet et à la fermeture.
 - Une note modifiée depuis un autre éditeur est rechargée automatiquement tant qu'elle n'a pas de modification en attente dans Carnet.
 
+### Espace d'exemple
+
+Le menu Aide > « Espace d'exemple » (ou la palette, ou le lien de l'écran de bienvenue) ouvre un espace qui sert de mode d'emploi : une note par fonction, chacune avec quelques cases « À essayer », et un petit projet fictif aux notes liées entre elles.
+
+- Il est écrit dans `~/Carnet-exemple`, à côté de vos notes et jamais dans leur dépôt. Il n'a pas de dépôt distant : rien n'en sort.
+- Les dates des actions d'exemple sont calculées le jour de la création.
+- Vous pouvez le modifier librement, puis le retirer de la liste par le menu de l'espace. Tant que le dossier existe, la commande le rouvre tel que vous l'avez laissé ; supprimez le dossier pour repartir d'un exemple neuf.
+
 ### Éditeur
 
 Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, listes, citations, filets, liens et images. La syntaxe d'un élément réapparaît dès que le curseur arrive sur sa ligne. Le fichier reste du Markdown standard, rien n'est ajouté.
@@ -347,7 +355,7 @@ Pour compiler sous Windows : Rust, Node.js 20 ou plus récent, puis `npm install
 
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces), `%APPDATA%\Carnet\config.json` sous Windows. La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces), `%APPDATA%\Carnet\config.json` sous Windows. La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXEMPLE_ESSAI` de déplacer le dossier de l'espace d'exemple, `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Les seuls accès réseau sont celui de Git vers le dépôt distant que vous avez indiqué et, si vous partagez une note par un lien, celui de l'API de GitHub ; les images distantes ne sont pas chargées. La variable `CARNET_GITHUB_API_ESSAI` remplace l'adresse de cette API pour des essais.

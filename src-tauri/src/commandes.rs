@@ -22,6 +22,7 @@ use crate::recherche::{self, Index, NoteListee, Resultat as Trouve, Retrolien, T
 use crate::reunions::{self, Evenement};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
+use crate::exemple;
 use crate::fichiers::{self, Noeud};
 use crate::git::{self, Bilan, Choix, Conflit, Depot, EtatSynchro, Version};
 use crate::partage::{self, Inscrit, Partage, Publication};
@@ -169,6 +170,33 @@ pub fn creer_espaces_par_defaut(app: AppHandle, etat: State<'_, Etat>) -> Result
                 continue;
             }
             espaces::ajouter(c, nom, &chemin.to_string_lossy(), &domicile)?;
+        }
+        Ok(())
+    })?;
+    etat.appliquer_espaces(&app);
+    Ok(config)
+}
+
+/// Ouvre l'espace d'exemple : il est écrit et ajouté à la liste s'il n'y est pas. Un dossier
+/// d'exemple déjà présent, même modifié, est repris tel quel.
+#[tauri::command(async)]
+pub fn creer_espace_exemple(app: AppHandle, etat: State<'_, Etat>) -> Resultat<Config> {
+    let domicile = config::domicile()?;
+    let dossier = exemple::dossier(&domicile);
+    let connu = etat.config.lock().unwrap().espaces.iter().find(|e| e.chemin == dossier).map(|e| e.id.clone());
+    if let Some(id) = connu {
+        return etat.modifier(|c| {
+            c.espace_actif = Some(id);
+            Ok(())
+        });
+    }
+    exemple::ecrire(&dossier, chrono::Local::now().date_naive(), cfg!(windows))?;
+    let config = etat.modifier(|c| {
+        let nom = exemple::nom_libre(c);
+        let espace = espaces::ajouter(c, &nom, &dossier.to_string_lossy(), &domicile)?;
+        c.espace_actif = Some(espace.id);
+        if let Err(e) = git::initialiser(&dossier) {
+            eprintln!("dépôt de l'espace d'exemple non créé : {e}");
         }
         Ok(())
     })?;
