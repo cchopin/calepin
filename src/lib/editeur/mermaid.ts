@@ -221,7 +221,7 @@ export class DiagrammeWidget extends WidgetType {
     super();
   }
 
-  eq(autre: DiagrammeWidget) {
+  override eq(autre: DiagrammeWidget) {
     return autre.code === this.code && autre.sourceVisible === this.sourceVisible;
   }
 
@@ -271,7 +271,7 @@ export class DiagrammeWidget extends WidgetType {
     return hote;
   }
 
-  updateDOM(dom: HTMLElement, vue: EditorView) {
+  override updateDOM(dom: HTMLElement, vue: EditorView) {
     if (!dom.classList.contains("cm-mermaid")) return false;
     const hote = dom as Hote;
     hote.sourceVisible = this.sourceVisible;
@@ -285,15 +285,15 @@ export class DiagrammeWidget extends WidgetType {
     return true;
   }
 
-  destroy(dom: HTMLElement) {
+  override destroy(dom: HTMLElement) {
     clearTimeout((dom as Hote).minuterie);
   }
 
-  get estimatedHeight() {
+  override get estimatedHeight() {
     return 240;
   }
 
-  ignoreEvent() {
+  override ignoreEvent() {
     return true;
   }
 }

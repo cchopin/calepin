@@ -1,6 +1,5 @@
 <script lang="ts">
   import { langueActuelle, touches, tr } from "../langue";
-  import { s } from "../plateforme";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
   import { depuisFrappe, lisible } from "../raccourcis";

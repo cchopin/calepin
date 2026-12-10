@@ -89,7 +89,7 @@ export const ERREURS_EN: [string, string][] = [
   ["git a échoué sans message", "git failed without a message"],
   [
     "adresse de dépôt non reconnue : attendu https://..., ssh://... ou git@serveur:chemin",
-    "repository address not recognised: expected https://..., ssh://... or git@server:path",
+    "repository address not recognized: expected https://..., ssh://... or git@server:path",
   ],
   [
     "ce dossier fait partie du dépôt Git d'un autre projet : Carnet ne le synchronise pas",
@@ -246,7 +246,7 @@ export const ERREURS_EN: [string, string][] = [
   ["GitHub refuse de {0} : le token doit avoir le droit « gist »", "GitHub refuses to {0}: the token must have the “gist” scope"],
   ["GitHub n'a pas pu {0} (réponse {1} : {2})", "GitHub could not {0} (response {1}: {2})"],
   ["GitHub n'a pas pu {0} (réponse {1})", "GitHub could not {0} (response {1})"],
-  ["reconnaître ce token", "recognise this token"],
+  ["reconnaître ce token", "recognize this token"],
   ["mettre à jour le lien", "update the link"],
   ["créer le lien", "create the link"],
   ["GitHub n'a pas accepté les images de la note ({0})", "GitHub did not accept the images of the note ({0})"],

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { s } from "../plateforme";
   import { open } from "@tauri-apps/plugin-dialog";
   import * as api from "../api";
   import { ajouterEspace, etat, signaler } from "../etat.svelte";

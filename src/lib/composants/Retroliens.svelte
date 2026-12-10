@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { s } from "../plateforme";
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
   import { basculerRetroliens, etat, lierMention, ongletActif, ouvrirA } from "../etat.svelte";

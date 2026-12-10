@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { s } from "../plateforme";
   import { open, save } from "@tauri-apps/plugin-dialog";
   import { onMount, untrack } from "svelte";
   import * as api from "../api";

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { s } from "../plateforme";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { onMount } from "svelte";
   import * as api from "../api";

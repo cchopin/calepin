@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { s } from "../plateforme";
   import { compterNotes, couleurEspace, iconeEspace, initiale } from "../espaces";
   import { LARGEUR_BARRE } from "../onglets";
   import { nomDeBase, titre } from "../chemins";

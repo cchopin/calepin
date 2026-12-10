@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { s } from "../plateforme";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
   import { synchro, synchroniser } from "../synchro.svelte";

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { locale, tr } from "../langue";
-  import { s } from "../plateforme";
   import { basculerRetroliens, etat, ongletActif } from "../etat.svelte";
 
   const onglet = $derived(ongletActif());

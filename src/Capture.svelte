@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "./lib/langue";
-  import { s } from "./lib/plateforme";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { touches, tr } from "../langue";
-  import { s } from "../plateforme";
   import { ecrireLargeurs, lireLargeurs } from "../tableaux/largeurs";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { markdown, markdownLanguage } from "@codemirror/lang-markdown";

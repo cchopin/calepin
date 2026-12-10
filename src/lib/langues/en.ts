@@ -65,7 +65,7 @@ export const EN: Record<string, string> = {
   "Choisir un dossier": "Choose a folder",
   "Les espaces par défaut sont pro, perso et autres, rangés dans ~/Carnet.":
     "The default spaces are pro, perso and autres, kept in ~/Carnet.",
-  "Pour découvrir l'application :": "To discover the app:",
+  "Pour découvrir l'application :": "To get to know the app:",
   "ouvrir l'espace d'exemple": "open the example space",
   ", un mode d'emploi fait de notes.": ", a user guide made of notes.",
   "Aucune note ouverte": "No note open",
@@ -318,7 +318,7 @@ export const EN: Record<string, string> = {
 
   // --- Conflits ---
   "Conflit de synchronisation": "Sync conflict",
-  "Aucun conflit en attente.": "No conflict pending.",
+  "Aucun conflit en attente.": "No pending conflicts.",
   "{0} sur {1}": "{0} of {1}",
   "(espace {0}) a été modifié sur ce Mac et dans le dépôt distant. Rien n'est écrasé tant que vous n'avez pas choisi.":
     "(space {0}) was changed on this Mac and in the remote repository. Nothing is overwritten until you have chosen.",
@@ -503,7 +503,7 @@ export const EN: Record<string, string> = {
   "Ce secret ne bloquera plus l'envoi. Seule son empreinte est consignée, jamais sa valeur.":
     "This secret will no longer block the push. Only its fingerprint is recorded, never its value.",
   "Ignorer ce secret": "Ignore this secret",
-  "Plus aucun secret signalé.": "No secret reported any more.",
+  "Plus aucun secret signalé.": "No more secrets reported.",
   "Secret détecté ({0}). La synchronisation sera bloquée tant qu'il est là.":
     "Secret detected ({0}). Sync will be blocked as long as it is there.",
 
@@ -596,7 +596,7 @@ export const EN: Record<string, string> = {
   "Modèle des nouvelles notes de l'espace...": "Template for the new notes of the space...",
   "Modèle des nouvelles notes de « {0} »...": "Template for the new notes of “{0}”...",
   "Ouvrir une note, lancer une commande, créer une note...": "Open a note, run a command, create a note...",
-  "Aucun résultat.": "No result.",
+  "Aucun résultat.": "No results.",
 
   // --- Recherche ---
   "Tous les espaces": "All spaces",
@@ -622,11 +622,11 @@ export const EN: Record<string, string> = {
   "Dans les 7 jours": "Within 7 days",
   "Sans échéance": "No due date",
   "Relire les notes": "Read the notes again",
-  "Aucune action ouverte.": "No open action.",
+  "Aucune action ouverte.": "No open actions.",
   "Aucune action ne correspond à ces filtres.": "No action matches these filters.",
   "Une action s'écrit": "An action is written",
   "dans une note.": "in a note.",
-  "Aucun tag pour le moment.": "No tag for now.",
+  "Aucun tag pour le moment.": "No tags yet.",
   "Un tag s'écrit": "A tag is written",
   "dans le texte, ou": "in the text, or",
   "dans l'en-tête de la note.": "in the header of the note.",

@@ -5,7 +5,7 @@ import { touchePrincipale } from "../plateforme";
 import { syntaxTree } from "@codemirror/language";
 import { type EditorState, type Extension, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
-import type { SyntaxNode, Tree } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import { analyser } from "../tableaux/modele";
 import { liensDeLigne, tagsDeLigne } from "./liens-internes";
 import { DiagrammeWidget, type Exporter, stylesMermaid } from "./mermaid";
@@ -52,7 +52,7 @@ function horsTexte(arbre: Tree, position: number): boolean {
 // --- Widgets ---
 
 class Puce extends WidgetType {
-  eq() {
+  override eq() {
     return true;
   }
   toDOM() {
@@ -72,7 +72,7 @@ class Case extends WidgetType {
   constructor(readonly cochee: boolean) {
     super();
   }
-  eq(autre: Case) {
+  override eq(autre: Case) {
     return autre.cochee === this.cochee;
   }
   toDOM(vue: EditorView) {
@@ -120,7 +120,7 @@ class OutilsCode extends WidgetType {
   constructor(readonly langue: string) {
     super();
   }
-  eq(autre: OutilsCode) {
+  override eq(autre: OutilsCode) {
     return autre.langue === this.langue;
   }
   toDOM(vue: EditorView) {
@@ -158,7 +158,7 @@ class Image extends WidgetType {
   ) {
     super();
   }
-  eq(autre: Image) {
+  override eq(autre: Image) {
     return autre.url === this.url && autre.texte === this.texte;
   }
   toDOM(vue: EditorView) {
@@ -200,247 +200,266 @@ function signature(etat: EditorState): string {
     .join(",");
 }
 
-export function construire(etat: EditorState, arbre: Tree, options: OptionsApercu): Range<Decoration>[] {
+/** Ce dont chaque genre de nœud a besoin pour poser ses décorations. */
+interface Chantier {
+  etat: EditorState;
+  doc: EditorState["doc"];
+  options: OptionsApercu;
+  decos: Range<Decoration>[];
+  /** Vrai si la sélection touche une des lignes occupées par la plage. */
+  active(from: number, to: number): boolean;
+  cacher(from: number, to: number): void;
+  /** Fin d'un marqueur, espace suivant compris. */
+  avecEspace(to: number): number;
+  surChaqueLigne(from: number, to: number, classes: (numero: number, dernier: boolean) => string): void;
+}
+
+function chantier(etat: EditorState, options: OptionsApercu): Chantier {
   const doc = etat.doc;
   const actives = lignesActives(etat);
   const decos: Range<Decoration>[] = [];
-
-  /** Vrai si la sélection touche une des lignes occupées par la plage. */
-  const active = (from: number, to: number) => {
-    const debut = doc.lineAt(from).from;
-    const fin = doc.lineAt(to).to;
-    return actives.some((p) => p.from <= fin && p.to >= debut);
-  };
-  const cacher = (from: number, to: number) => {
-    if (to > from) decos.push(cache.range(from, to));
-  };
-  /** Fin d'un marqueur, espace suivant compris. */
-  const avecEspace = (to: number) => (doc.sliceString(to, to + 1) === " " ? to + 1 : to);
-  const surChaqueLigne = (from: number, to: number, classes: (numero: number, dernier: boolean) => string) => {
-    const derniere = doc.lineAt(to).number;
-    for (let n = doc.lineAt(from).number; n <= derniere; n++) {
-      decos.push(ligne(classes(n, n === derniere)).range(doc.line(n).from));
-    }
-  };
-
-  arbre.iterate({
-    enter(ref) {
-      const { name, from, to } = ref;
-      const titre = /^(?:ATX|Setext)Heading(\d)$/.exec(name);
-      if (titre) {
-        decos.push(ligne(`cm-titre cm-titre-${titre[1]}`).range(doc.lineAt(from).from));
-        return;
-      }
-
-      switch (name) {
-        case "Frontmatter":
-          // Le nœud englobe le saut de ligne qui suit la clôture : on ne déborde pas sur la ligne d'après.
-          surChaqueLigne(from, doc.sliceString(to - 1, to) === "\n" ? to - 1 : to, () => "cm-entete");
-          return false;
-
-        case "HeaderMark":
-        {
-          const parent = ref.node.parent;
-          if (parent?.name.startsWith("ATX") && !active(from, to)) {
-            cacher(from, from === parent.from ? avecEspace(to) : to);
-          }
-          return;
-        }
-
-        case "Emphasis":
-          decos.push(marque("cm-italique").range(from, to));
-          return;
-        case "StrongEmphasis":
-          decos.push(marque("cm-gras").range(from, to));
-          return;
-        case "Strikethrough":
-          decos.push(marque("cm-barre").range(from, to));
-          return;
-        case "EmphasisMark":
-        case "StrikethroughMark":
-          if (!active(from, to)) cacher(from, to);
-          return;
-
-        case "InlineCode": {
-          const marques = ref.node.getChildren("CodeMark");
-          if (marques.length === 2 && marques[0].to < marques[1].from) {
-            decos.push(marque("cm-code-en-ligne").range(marques[0].to, marques[1].from));
-            if (!active(from, to)) {
-              cacher(marques[0].from, marques[0].to);
-              cacher(marques[1].from, marques[1].to);
-            }
-          }
-          return false;
-        }
-
-        case "FencedCode": {
-          const etiquette = ref.node.getChild("CodeInfo");
-          if (etiquette && /^mermaid\b/i.test(doc.sliceString(etiquette.from, etiquette.to).trim())) {
-            const diagramme = (sourceVisible: boolean) =>
-              new DiagrammeWidget(texteDuBloc(etat, ref.node), sourceVisible, options.exporter, options.signaler);
-            const lignesEntieres = from === doc.lineAt(from).from && to === doc.lineAt(to).to;
-            if (!active(from, to) && lignesEntieres) {
-              // Curseur ailleurs : le diagramme remplace le source.
-              decos.push(Decoration.replace({ widget: diagramme(false), block: true }).range(from, to));
-              return false;
-            }
-            // Curseur dans le bloc : le source reste éditable et le diagramme suit en dessous.
-            decos.push(Decoration.widget({ widget: diagramme(true), block: true, side: 1 }).range(doc.lineAt(to).to));
-          }
-          const premiere = doc.lineAt(from).number;
-          surChaqueLigne(from, to, (n, derniere) =>
-            ["cm-bloc-code", n === premiere ? "cm-bloc-code-debut" : "", derniere ? "cm-bloc-code-fin" : ""]
-              .filter(Boolean)
-              .join(" "),
-          );
-          const info = ref.node.getChild("CodeInfo");
-          const langue = info ? doc.sliceString(info.from, info.to).trim() : "";
-          decos.push(
-            Decoration.widget({ widget: new OutilsCode(langue), side: 1 }).range(doc.lineAt(from).to),
-          );
-          if (!active(from, to)) {
-            for (const cloture of ref.node.getChildren("CodeMark")) {
-              cacher(cloture.from, doc.lineAt(cloture.from).to);
-            }
-          }
-          return false;
-        }
-
-        case "Table": {
-          // Seuls les tableaux qui occupent des lignes entières deviennent une grille éditable.
-          if (from === doc.lineAt(from).from && to === doc.lineAt(to).to) {
-            const source = doc.sliceString(from, to);
-            if (analyser(source)) {
-              decos.push(
-                Decoration.replace({ widget: new TableauWidget(
-                  source,
-                  options.menu,
-                  options.lienInterne,
-                  options.lienInterne && source.includes("[[")
-                    ? liensDeLigne(source.replace(/\n/g, " ")).map((l) => (options.lienInterne!.existe(etat, l.cible) ? "1" : "0")).join("")
-                    : "",
-                  options.largeurs,
-                ), block: true }).range(from, to),
-              );
-            }
-          }
-          return false;
-        }
-
-        case "Blockquote":
-          surChaqueLigne(from, to, () => "cm-citation");
-          return;
-        case "QuoteMark":
-          if (!active(from, to)) cacher(from, avecEspace(to));
-          return;
-
-        case "HorizontalRule":
-          if (!active(from, to)) {
-            decos.push(ligne("cm-filet").range(doc.lineAt(from).from));
-            decos.push(marque("cm-filet-texte").range(from, to));
-          }
-          return;
-
-        case "ListMark": {
-          if (active(from, to)) return;
-          const tache = ref.node.nextSibling;
-          if (tache?.name === "Task") {
-            const marqueur = tache.getChild("TaskMarker");
-            if (marqueur) {
-              const cochee = /x/i.test(doc.sliceString(marqueur.from, marqueur.to));
-              decos.push(Decoration.replace({ widget: new Case(cochee) }).range(from, marqueur.to));
-              if (cochee) decos.push(marque("cm-tache-faite").range(marqueur.to, tache.to));
-            }
-          } else if (ref.node.parent?.parent?.name === "BulletList") {
-            decos.push(puce.range(from, to));
-          }
-          return;
-        }
-
-        case "Link": {
-          const url = ref.node.getChild("URL");
-          const marques = ref.node.getChildren("LinkMark");
-          if (!url || marques.length < 2) return false;
-          const adresse = doc.sliceString(url.from, url.to);
-          const [ouvrant, fermant] = marques;
-          if (fermant.from > ouvrant.to) {
-            decos.push(
-              Decoration.mark({ class: "cm-lien", attributes: { "data-url": adresse } }).range(
-                ouvrant.to,
-                fermant.from,
-              ),
-            );
-          }
-          if (!active(from, to)) {
-            cacher(ouvrant.from, ouvrant.to);
-            cacher(fermant.from, to);
-          }
-          return;
-        }
-
-        case "URL": {
-          // Adresse nue ou entre chevrons : cliquable telle quelle.
-          const parent = ref.node.parent?.name;
-          if (parent !== "Link" && parent !== "Image" && parent !== "LinkReference") {
-            const adresse = doc.sliceString(from, to);
-            decos.push(
-              Decoration.mark({ class: "cm-lien", attributes: { "data-url": adresse } }).range(from, to),
-            );
-          }
-          return;
-        }
-
-        case "Image": {
-          const url = ref.node.getChild("URL");
-          if (!url) return false;
-          const src = doc.sliceString(url.from, url.to);
-          const adresse = options.urlImage(etat, src);
-          if (adresse === null) return false;
-          const marques = ref.node.getChildren("LinkMark");
-          const texte = marques.length >= 2 ? doc.sliceString(marques[0].to, marques[1].from) : "";
-          decos.push(
-            Decoration.widget({ widget: new Image(adresse, texte, src), block: true, side: 1 }).range(
-              doc.lineAt(to).to,
-            ),
-          );
-          if (!active(from, to)) cacher(from, to);
-          return false;
-        }
+  return {
+    etat,
+    doc,
+    options,
+    decos,
+    active(from, to) {
+      const debut = doc.lineAt(from).from;
+      const fin = doc.lineAt(to).to;
+      return actives.some((p) => p.from <= fin && p.to >= debut);
+    },
+    cacher(from, to) {
+      if (to > from) decos.push(cache.range(from, to));
+    },
+    avecEspace: (to) => (doc.sliceString(to, to + 1) === " " ? to + 1 : to),
+    surChaqueLigne(from, to, classes) {
+      const derniere = doc.lineAt(to).number;
+      for (let n = doc.lineAt(from).number; n <= derniere; n++) {
+        decos.push(ligne(classes(n, n === derniere)).range(doc.line(n).from));
       }
     },
-  });
+  };
+}
 
-  // Liens internes et tags : repérés dans le texte, le Markdown standard ne les connaît pas.
-  if (options.lienInterne || options.ouvrirTag) {
-    for (let n = 1; n <= doc.lines; n++) {
-      const courante = doc.line(n);
-      if (options.lienInterne && courante.text.includes("[[")) {
-        for (const lien of liensDeLigne(courante.text)) {
-          const from = courante.from + lien.debut;
-          const to = courante.from + lien.fin;
-          if (horsTexte(arbre, from)) continue;
-          const classe = options.lienInterne.existe(etat, lien.cible) ? "cm-lien cm-lien-interne" : "cm-lien cm-lien-interne cm-lien-absent";
-          const attributes = { "data-interne": lien.cible };
-          if (active(from, to)) {
-            decos.push(Decoration.mark({ class: classe, attributes }).range(from + 2, to - 2));
-          } else {
-            cacher(from, courante.from + lien.debutTexte);
-            decos.push(Decoration.mark({ class: classe, attributes }).range(courante.from + lien.debutTexte, courante.from + lien.finTexte));
-            cacher(courante.from + lien.finTexte, to);
-          }
+/** Suite du parcours après un nœud : `false` pour ne pas descendre dans ses enfants. */
+type Suite = false | void;
+
+function codeEnLigne(c: Chantier, noeud: SyntaxNode): Suite {
+  const marques = noeud.getChildren("CodeMark");
+  if (marques.length === 2 && marques[0].to < marques[1].from) {
+    c.decos.push(marque("cm-code-en-ligne").range(marques[0].to, marques[1].from));
+    if (!c.active(noeud.from, noeud.to)) {
+      c.cacher(marques[0].from, marques[0].to);
+      c.cacher(marques[1].from, marques[1].to);
+    }
+  }
+  return false;
+}
+
+function blocDeCode(c: Chantier, noeud: SyntaxNode): Suite {
+  const { doc, decos, options } = c;
+  const { from, to } = noeud;
+  const info = noeud.getChild("CodeInfo");
+  const langue = info ? doc.sliceString(info.from, info.to).trim() : "";
+  if (/^mermaid\b/i.test(langue)) {
+    const diagramme = (sourceVisible: boolean) =>
+      new DiagrammeWidget(texteDuBloc(c.etat, noeud), sourceVisible, options.exporter, options.signaler);
+    const lignesEntieres = from === doc.lineAt(from).from && to === doc.lineAt(to).to;
+    if (!c.active(from, to) && lignesEntieres) {
+      // Curseur ailleurs : le diagramme remplace le source.
+      decos.push(Decoration.replace({ widget: diagramme(false), block: true }).range(from, to));
+      return false;
+    }
+    // Curseur dans le bloc : le source reste éditable et le diagramme suit en dessous.
+    decos.push(Decoration.widget({ widget: diagramme(true), block: true, side: 1 }).range(doc.lineAt(to).to));
+  }
+  const premiere = doc.lineAt(from).number;
+  c.surChaqueLigne(from, to, (n, derniere) =>
+    ["cm-bloc-code", n === premiere ? "cm-bloc-code-debut" : "", derniere ? "cm-bloc-code-fin" : ""].filter(Boolean).join(" "),
+  );
+  decos.push(Decoration.widget({ widget: new OutilsCode(langue), side: 1 }).range(doc.lineAt(from).to));
+  if (!c.active(from, to)) {
+    for (const cloture of noeud.getChildren("CodeMark")) {
+      c.cacher(cloture.from, doc.lineAt(cloture.from).to);
+    }
+  }
+  return false;
+}
+
+function tableau(c: Chantier, noeud: SyntaxNode): Suite {
+  const { doc, options } = c;
+  const { from, to } = noeud;
+  // Seuls les tableaux qui occupent des lignes entières deviennent une grille éditable.
+  if (from !== doc.lineAt(from).from || to !== doc.lineAt(to).to) return false;
+  const source = doc.sliceString(from, to);
+  if (!analyser(source)) return false;
+  // Les liens internes du tableau, existants ou non : le tableau est redessiné quand cela change.
+  const liens =
+    options.lienInterne && source.includes("[[")
+      ? liensDeLigne(source.replace(/\n/g, " "))
+          .map((l) => (options.lienInterne!.existe(c.etat, l.cible) ? "1" : "0"))
+          .join("")
+      : "";
+  const widget = new TableauWidget(source, options.menu, options.lienInterne, liens, options.largeurs);
+  c.decos.push(Decoration.replace({ widget, block: true }).range(from, to));
+  return false;
+}
+
+function marqueDeListe(c: Chantier, noeud: SyntaxNode): Suite {
+  const { doc, decos } = c;
+  const { from, to } = noeud;
+  if (c.active(from, to)) return;
+  const tache = noeud.nextSibling;
+  if (tache?.name === "Task") {
+    const marqueur = tache.getChild("TaskMarker");
+    if (marqueur) {
+      const cochee = /x/i.test(doc.sliceString(marqueur.from, marqueur.to));
+      decos.push(Decoration.replace({ widget: new Case(cochee) }).range(from, marqueur.to));
+      if (cochee) decos.push(marque("cm-tache-faite").range(marqueur.to, tache.to));
+    }
+  } else if (noeud.parent?.parent?.name === "BulletList") {
+    decos.push(puce.range(from, to));
+  }
+}
+
+function lienExterne(c: Chantier, noeud: SyntaxNode): Suite {
+  const url = noeud.getChild("URL");
+  const marques = noeud.getChildren("LinkMark");
+  if (!url || marques.length < 2) return false;
+  const adresse = c.doc.sliceString(url.from, url.to);
+  const [ouvrant, fermant] = marques;
+  if (fermant.from > ouvrant.to) {
+    c.decos.push(Decoration.mark({ class: "cm-lien", attributes: { "data-url": adresse } }).range(ouvrant.to, fermant.from));
+  }
+  if (!c.active(noeud.from, noeud.to)) {
+    c.cacher(ouvrant.from, ouvrant.to);
+    c.cacher(fermant.from, noeud.to);
+  }
+}
+
+function adresseNue(c: Chantier, noeud: SyntaxNode): Suite {
+  // Adresse nue ou entre chevrons : cliquable telle quelle.
+  const parent = noeud.parent?.name;
+  if (parent !== "Link" && parent !== "Image" && parent !== "LinkReference") {
+    const adresse = c.doc.sliceString(noeud.from, noeud.to);
+    c.decos.push(Decoration.mark({ class: "cm-lien", attributes: { "data-url": adresse } }).range(noeud.from, noeud.to));
+  }
+}
+
+function image(c: Chantier, noeud: SyntaxNode): Suite {
+  const { doc } = c;
+  const url = noeud.getChild("URL");
+  if (!url) return false;
+  const src = doc.sliceString(url.from, url.to);
+  const adresse = c.options.urlImage(c.etat, src);
+  if (adresse === null) return false;
+  const marques = noeud.getChildren("LinkMark");
+  const texte = marques.length >= 2 ? doc.sliceString(marques[0].to, marques[1].from) : "";
+  c.decos.push(Decoration.widget({ widget: new Image(adresse, texte, src), block: true, side: 1 }).range(doc.lineAt(noeud.to).to));
+  if (!c.active(noeud.from, noeud.to)) c.cacher(noeud.from, noeud.to);
+  return false;
+}
+
+/** Décorations d'un nœud de l'arbre Markdown. Le nœud complet (`ref.node`) n'est construit que pour les genres qui en ont besoin. */
+function decorer(c: Chantier, ref: SyntaxNodeRef): Suite {
+  const { doc, decos } = c;
+  const { name, from, to } = ref;
+  const titre = /^(?:ATX|Setext)Heading(\d)$/.exec(name);
+  if (titre) {
+    decos.push(ligne(`cm-titre cm-titre-${titre[1]}`).range(doc.lineAt(from).from));
+    return;
+  }
+  switch (name) {
+    case "Frontmatter":
+      // Le nœud englobe le saut de ligne qui suit la clôture : on ne déborde pas sur la ligne d'après.
+      c.surChaqueLigne(from, doc.sliceString(to - 1, to) === "\n" ? to - 1 : to, () => "cm-entete");
+      return false;
+    case "HeaderMark": {
+      const parent = ref.node.parent;
+      if (parent?.name.startsWith("ATX") && !c.active(from, to)) {
+        c.cacher(from, from === parent.from ? c.avecEspace(to) : to);
+      }
+      return;
+    }
+    case "Emphasis":
+      decos.push(marque("cm-italique").range(from, to));
+      return;
+    case "StrongEmphasis":
+      decos.push(marque("cm-gras").range(from, to));
+      return;
+    case "Strikethrough":
+      decos.push(marque("cm-barre").range(from, to));
+      return;
+    case "EmphasisMark":
+    case "StrikethroughMark":
+      if (!c.active(from, to)) c.cacher(from, to);
+      return;
+    case "InlineCode":
+      return codeEnLigne(c, ref.node);
+    case "FencedCode":
+      return blocDeCode(c, ref.node);
+    case "Table":
+      return tableau(c, ref.node);
+    case "Blockquote":
+      c.surChaqueLigne(from, to, () => "cm-citation");
+      return;
+    case "QuoteMark":
+      if (!c.active(from, to)) c.cacher(from, c.avecEspace(to));
+      return;
+    case "HorizontalRule":
+      if (!c.active(from, to)) {
+        decos.push(ligne("cm-filet").range(doc.lineAt(from).from));
+        decos.push(marque("cm-filet-texte").range(from, to));
+      }
+      return;
+    case "ListMark":
+      return marqueDeListe(c, ref.node);
+    case "Link":
+      return lienExterne(c, ref.node);
+    case "URL":
+      return adresseNue(c, ref.node);
+    case "Image":
+      return image(c, ref.node);
+  }
+}
+
+/** Liens internes et tags : repérés dans le texte, le Markdown standard ne les connaît pas. */
+function liensInternesEtTags(c: Chantier, arbre: Tree) {
+  const { doc, decos, options } = c;
+  if (!options.lienInterne && !options.ouvrirTag) return;
+  for (let n = 1; n <= doc.lines; n++) {
+    const courante = doc.line(n);
+    if (options.lienInterne && courante.text.includes("[[")) {
+      for (const lien of liensDeLigne(courante.text)) {
+        const from = courante.from + lien.debut;
+        const to = courante.from + lien.fin;
+        if (horsTexte(arbre, from)) continue;
+        const classe = options.lienInterne.existe(c.etat, lien.cible) ? "cm-lien cm-lien-interne" : "cm-lien cm-lien-interne cm-lien-absent";
+        const attributes = { "data-interne": lien.cible };
+        if (c.active(from, to)) {
+          decos.push(Decoration.mark({ class: classe, attributes }).range(from + 2, to - 2));
+        } else {
+          c.cacher(from, courante.from + lien.debutTexte);
+          decos.push(Decoration.mark({ class: classe, attributes }).range(courante.from + lien.debutTexte, courante.from + lien.finTexte));
+          c.cacher(courante.from + lien.finTexte, to);
         }
       }
-      if (options.ouvrirTag && courante.text.includes("#")) {
-        for (const tag of tagsDeLigne(courante.text)) {
-          const from = courante.from + tag.debut;
-          if (horsTexte(arbre, from)) continue;
-          decos.push(Decoration.mark({ class: "cm-tag", attributes: { "data-tag": tag.tag } }).range(from, courante.from + tag.fin));
-        }
+    }
+    if (options.ouvrirTag && courante.text.includes("#")) {
+      for (const tag of tagsDeLigne(courante.text)) {
+        const from = courante.from + tag.debut;
+        if (horsTexte(arbre, from)) continue;
+        decos.push(Decoration.mark({ class: "cm-tag", attributes: { "data-tag": tag.tag } }).range(from, courante.from + tag.fin));
       }
     }
   }
+}
 
-  return decos;
+export function construire(etat: EditorState, arbre: Tree, options: OptionsApercu): Range<Decoration>[] {
+  const c = chantier(etat, options);
+  arbre.iterate({ enter: (ref) => decorer(c, ref) });
+  liensInternesEtTags(c, arbre);
+  return c.decos;
 }
 
 // --- Extension ---

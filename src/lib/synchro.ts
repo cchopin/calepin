@@ -1,4 +1,3 @@
-import { s } from "./plateforme";
 import type { EtatSynchro, Trouvaille } from "./api";
 import { tr } from "./langue";
 

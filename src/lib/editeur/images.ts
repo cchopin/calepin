@@ -51,10 +51,6 @@ export function imageCollee(donnees: DataTransfer | null): File | null {
   return null;
 }
 
-/** Images parmi les fichiers déposés. */
-export function imagesDeposees(donnees: DataTransfer | null): File[] {
-  return [...(donnees?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-}
 
 /** Octets et extension à enregistrer. Les formats peu courants (TIFF, HEIC) sont convertis en PNG. */
 export async function preparerImage(fichier: File): Promise<{ octets: Uint8Array; extension: string }> {

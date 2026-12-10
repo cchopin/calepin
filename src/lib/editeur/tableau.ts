@@ -515,7 +515,7 @@ export class TableauWidget extends WidgetType {
     super();
   }
 
-  eq(autre: TableauWidget) {
+  override eq(autre: TableauWidget) {
     return autre.source === this.source && autre.existences === this.existences;
   }
 
@@ -533,7 +533,7 @@ export class TableauWidget extends WidgetType {
     return hote;
   }
 
-  updateDOM(dom: HTMLElement) {
+  override updateDOM(dom: HTMLElement) {
     const tableau = analyser(this.source);
     if (!tableau || !dom.classList.contains("cm-tableau")) return false;
     (dom as Hote).liens = this.liens;
@@ -542,11 +542,11 @@ export class TableauWidget extends WidgetType {
     return true;
   }
 
-  get estimatedHeight() {
+  override get estimatedHeight() {
     return this.source.split("\n").length * 30;
   }
 
-  ignoreEvent() {
+  override ignoreEvent() {
     return true;
   }
 }

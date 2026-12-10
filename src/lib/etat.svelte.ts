@@ -1126,120 +1126,92 @@ export function commande(identifiant: string) {
   surMenu(identifiant);
 }
 
+/** Ce que fait chaque commande des menus et de la palette. */
+const COMMANDES: Record<string, () => void> = {
+  "nouvelle-note": () => void nouvelleNote(),
+  "nouveau-dossier": () => void nouveauDossier(),
+  enregistrer: () => void enregistrerTout(),
+  "inserer-tableau": () => {
+    if (etat.actif !== null) etat.dialogueTableau = true;
+  },
+  "fermer-onglet": () => {
+    if (etat.actif !== null) void fermerOnglet(etat.actif);
+  },
+  "note-reunion": () => void noteReunion(),
+  "actions-ouvertes": () => {
+    etat.vue = etat.vue === "actions" ? "notes" : "actions";
+  },
+  "note-modele": () => ouvrirPalette({ genre: "depuis-modele" }),
+  tags: () => {
+    etat.vue = etat.vue === "tags" ? "notes" : "tags";
+  },
+  retroliens: () => basculerRetroliens(),
+  rechercher: () => {
+    etat.recherche = true;
+  },
+  journal: () => void journal(),
+  "compte-rendu": () => {
+    if (etat.actif !== null) etat.dialogueCompteRendu = true;
+  },
+  reglages: () => {
+    etat.dialogueReglages = true;
+  },
+  raccourcis: () => {
+    etat.dialogueRaccourcis = true;
+  },
+  "mise-a-jour": () => void chercherMiseAJour(true),
+  "espace-exemple": () => void ouvrirEspaceExemple(),
+  "volet-lateral": () => basculerBarreLaterale(),
+  plan: () => {
+    if (etat.actif === null) return;
+    etat.vue = "notes";
+    ouvrirPalette({ genre: "plan" });
+  },
+  "chercher-note": () => {
+    if (etat.actif !== null && etat.vue === "notes") setTimeout(() => pont.chercher());
+  },
+  "renommer-note": () => {
+    if (etat.actif === null) return;
+    etat.vue = "notes";
+    etat.renommage = true;
+  },
+  favori: () => {
+    const onglet = ongletActif();
+    if (onglet) void basculerFavori(onglet.espace, onglet.chemin);
+  },
+  "note-precedente": () => void parcourir(-1),
+  "note-suivante": () => void parcourir(1),
+  historique: () => {
+    if (etat.actif !== null) etat.dialogueHistorique = true;
+  },
+  partager: () => {
+    etat.dialoguePartage = true;
+  },
+};
+
+/** Commandes qui portent leur réglage dans leur nom : « format-gras », « exporter-pdf »... */
+const FAMILLES: [string, (suite: string) => void][] = [
+  [
+    "diagramme-",
+    (nom) => {
+      if (etat.actif !== null) pont.insererBloc(blocMermaid(nom as NomModele));
+    },
+  ],
+  ["format-", (genre) => pont.formater(genre)],
+  ["exporter-", (format) => void import("./exports").then((m) => m.exporterNote(format as "html" | "pdf" | "md"))],
+];
+
 function surMenu(identifiant: string) {
   // Une commande du menu remplace la palette restée ouverte, au lieu de s'empiler dessus.
   const paletteOuverte = etat.palette;
   etat.palette = false;
-  if (identifiant.startsWith("diagramme-")) {
-    if (etat.actif !== null) pont.insererBloc(blocMermaid(identifiant.slice("diagramme-".length) as NomModele));
+  if (identifiant === "palette") {
+    if (!paletteOuverte) ouvrirPalette();
     return;
   }
-  switch (identifiant) {
-    case "nouvelle-note":
-      void nouvelleNote();
-      break;
-    case "nouveau-dossier":
-      void nouveauDossier();
-      break;
-    case "enregistrer":
-      void enregistrerTout();
-      break;
-    case "inserer-tableau":
-      if (etat.actif !== null) etat.dialogueTableau = true;
-      break;
-    case "fermer-onglet":
-      if (etat.actif !== null) void fermerOnglet(etat.actif);
-      break;
-    case "note-reunion":
-      void noteReunion();
-      break;
-    case "actions-ouvertes":
-      etat.vue = etat.vue === "actions" ? "notes" : "actions";
-      break;
-    case "palette":
-      if (!paletteOuverte) ouvrirPalette();
-      break;
-    case "note-modele":
-      ouvrirPalette({ genre: "depuis-modele" });
-      break;
-    case "tags":
-      etat.vue = etat.vue === "tags" ? "notes" : "tags";
-      break;
-    case "retroliens":
-      basculerRetroliens();
-      break;
-    case "rechercher":
-      etat.palette = false;
-      etat.recherche = true;
-      break;
-    case "journal":
-      void journal();
-      break;
-    case "compte-rendu":
-      if (etat.actif !== null) etat.dialogueCompteRendu = true;
-      break;
-    case "reglages":
-      etat.dialogueReglages = true;
-      break;
-    case "raccourcis":
-      etat.dialogueRaccourcis = true;
-      break;
-    case "mise-a-jour":
-      void chercherMiseAJour(true);
-      break;
-    case "espace-exemple":
-      void ouvrirEspaceExemple();
-      break;
-    case "volet-lateral":
-      basculerBarreLaterale();
-      break;
-    case "plan":
-      if (etat.actif !== null) {
-        etat.vue = "notes";
-        ouvrirPalette({ genre: "plan" });
-      }
-      break;
-    case "chercher-note":
-      if (etat.actif !== null && etat.vue === "notes") setTimeout(() => pont.chercher());
-      break;
-    case "format-gras":
-    case "format-italique":
-    case "format-code":
-    case "format-barre":
-    case "format-case":
-      pont.formater(identifiant.slice("format-".length));
-      break;
-    case "renommer-note":
-      if (etat.actif !== null) {
-        etat.vue = "notes";
-        etat.renommage = true;
-      }
-      break;
-    case "favori": {
-      const onglet = ongletActif();
-      if (onglet) void basculerFavori(onglet.espace, onglet.chemin);
-      break;
-    }
-    case "note-precedente":
-      void parcourir(-1);
-      break;
-    case "note-suivante":
-      void parcourir(1);
-      break;
-    case "historique":
-      if (etat.actif !== null) etat.dialogueHistorique = true;
-      break;
-    case "partager":
-      etat.dialoguePartage = true;
-      break;
-    case "exporter-html":
-    case "exporter-pdf":
-    case "exporter-md":
-      void import("./exports").then((m) => m.exporterNote(identifiant.slice("exporter-".length) as "html" | "pdf" | "md"));
-      break;
-    default:
-      crochets.menu(identifiant);
-  }
+  const famille = FAMILLES.find(([prefixe]) => identifiant.startsWith(prefixe));
+  if (famille) return famille[1](identifiant.slice(famille[0].length));
+  (COMMANDES[identifiant] ?? (() => crochets.menu(identifiant)))();
 }
 
 export async function initialiser() {

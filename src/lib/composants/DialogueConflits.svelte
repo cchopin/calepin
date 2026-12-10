@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { s } from "../plateforme";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { comparer } from "../diff";

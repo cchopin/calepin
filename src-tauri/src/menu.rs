@@ -1,68 +1,87 @@
 //! Barre de menus, dans la langue de l'interface. Les entrées propres à Carnet sont relayées
 //! à l'interface par l'événement `menu`.
 
-use tauri::menu::{AboutMetadata, Menu, MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+use tauri::menu::{AboutMetadata, Menu, MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Wry};
 
 use crate::langue::tr as t;
 
 pub const EVENEMENT: &str = "menu";
 
+type Sousmenu = tauri::Result<Submenu<Wry>>;
+
+/// Entrée propre à Carnet, sans raccourci affiché.
+fn entree(app: &AppHandle, id: &str, libelle: &str) -> tauri::Result<MenuItem<Wry>> {
+    MenuItemBuilder::with_id(id, libelle).build(app)
+}
+
+/// Entrée propre à Carnet, avec son raccourci.
+fn raccourci(app: &AppHandle, id: &str, libelle: &str, touches: &str) -> tauri::Result<MenuItem<Wry>> {
+    MenuItemBuilder::with_id(id, libelle).accelerator(touches).build(app)
+}
+
 pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let application = SubmenuBuilder::new(app, "Carnet")
+    MenuBuilder::new(app)
+        .items(&[
+            &application(app)?,
+            &fichier(app)?,
+            &edition(app)?,
+            &format(app)?,
+            &insertion(app)?,
+            &affichage(app)?,
+            &fenetre(app)?,
+            &aide(app)?,
+        ])
+        .build()
+}
+
+fn application(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, "Carnet")
         .item(&PredefinedMenuItem::about(app, Some(t("À propos de Carnet")), Some(AboutMetadata::default()))?)
         .separator()
-        .item(&MenuItemBuilder::with_id("reglages", t("Réglages...")).accelerator("CmdOrCtrl+,").build(app)?)
+        .item(&raccourci(app, "reglages", t("Réglages..."), "CmdOrCtrl+,")?)
         .separator()
         .item(&PredefinedMenuItem::hide(app, Some(t("Masquer Carnet")))?)
         .item(&PredefinedMenuItem::hide_others(app, Some(t("Masquer les autres")))?)
         .item(&PredefinedMenuItem::show_all(app, Some(t("Tout afficher")))?)
         .separator()
         // Entrée propre à Carnet : les notes sont enregistrées et synchronisées avant de quitter.
-        .item(&MenuItemBuilder::with_id("quitter", t("Quitter Carnet")).accelerator("CmdOrCtrl+Q").build(app)?)
-        .build()?;
+        .item(&raccourci(app, "quitter", t("Quitter Carnet"), "CmdOrCtrl+Q")?)
+        .build()
+}
 
-    let fichier = SubmenuBuilder::new(app, t("Fichier"))
-        .item(&MenuItemBuilder::with_id("nouvelle-note", t("Nouvelle note")).accelerator("CmdOrCtrl+N").build(app)?)
+fn fichier(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, t("Fichier"))
+        .item(&raccourci(app, "nouvelle-note", t("Nouvelle note"), "CmdOrCtrl+N")?)
         // Sans raccourci affiché : celui de la note de réunion est global et réglable.
-        .item(&MenuItemBuilder::with_id("note-modele", t("Nouvelle note depuis un modèle...")).build(app)?)
-        .item(&MenuItemBuilder::with_id("note-reunion", t("Note de réunion")).build(app)?)
-        .item(&MenuItemBuilder::with_id("journal", t("Journal du jour")).accelerator("CmdOrCtrl+J").build(app)?)
-        .item(&MenuItemBuilder::with_id("capture-rapide", t("Capture rapide...")).build(app)?)
-        .item(
-            &MenuItemBuilder::with_id("nouveau-dossier", t("Nouveau dossier"))
-                .accelerator("CmdOrCtrl+Shift+N")
-                .build(app)?,
-        )
+        .item(&entree(app, "note-modele", t("Nouvelle note depuis un modèle..."))?)
+        .item(&entree(app, "note-reunion", t("Note de réunion"))?)
+        .item(&raccourci(app, "journal", t("Journal du jour"), "CmdOrCtrl+J")?)
+        .item(&entree(app, "capture-rapide", t("Capture rapide..."))?)
+        .item(&raccourci(app, "nouveau-dossier", t("Nouveau dossier"), "CmdOrCtrl+Shift+N")?)
         .separator()
-        .item(&MenuItemBuilder::with_id("enregistrer", t("Enregistrer")).accelerator("CmdOrCtrl+S").build(app)?)
-        .item(&MenuItemBuilder::with_id("fermer-onglet", t("Fermer l'onglet")).accelerator("CmdOrCtrl+W").build(app)?)
-        .item(&MenuItemBuilder::with_id("renommer-note", t("Renommer la note...")).build(app)?)
-        .item(&MenuItemBuilder::with_id("favori", t("Ajouter ou retirer des favoris")).build(app)?)
+        .item(&raccourci(app, "enregistrer", t("Enregistrer"), "CmdOrCtrl+S")?)
+        .item(&raccourci(app, "fermer-onglet", t("Fermer l'onglet"), "CmdOrCtrl+W")?)
+        .item(&entree(app, "renommer-note", t("Renommer la note..."))?)
+        .item(&entree(app, "favori", t("Ajouter ou retirer des favoris"))?)
         .separator()
-        .item(
-            &MenuItemBuilder::with_id("synchroniser", t("Synchroniser maintenant"))
-                .accelerator("CmdOrCtrl+Shift+S")
-                .build(app)?,
-        )
-        .item(&MenuItemBuilder::with_id("depot-distant", t("Dépôt distant...")).build(app)?)
-        .item(&MenuItemBuilder::with_id("chiffrement", t("Chiffrement de l'espace...")).build(app)?)
+        .item(&raccourci(app, "synchroniser", t("Synchroniser maintenant"), "CmdOrCtrl+Shift+S")?)
+        .item(&entree(app, "depot-distant", t("Dépôt distant..."))?)
+        .item(&entree(app, "chiffrement", t("Chiffrement de l'espace..."))?)
         .separator()
-        .item(&MenuItemBuilder::with_id("compte-rendu", t("Compte rendu par mail...")).build(app)?)
+        .item(&entree(app, "compte-rendu", t("Compte rendu par mail..."))?)
         .separator()
-        .item(
-            &MenuItemBuilder::with_id("historique", t("Historique de la note..."))
-                .accelerator("CmdOrCtrl+Shift+H")
-                .build(app)?,
-        )
-        .item(&MenuItemBuilder::with_id("exporter-html", t("Exporter en HTML...")).build(app)?)
-        .item(&MenuItemBuilder::with_id("exporter-pdf", t("Exporter en PDF...")).build(app)?)
-        .item(&MenuItemBuilder::with_id("exporter-md", t("Exporter en Markdown...")).build(app)?)
+        .item(&raccourci(app, "historique", t("Historique de la note..."), "CmdOrCtrl+Shift+H")?)
+        .item(&entree(app, "exporter-html", t("Exporter en HTML..."))?)
+        .item(&entree(app, "exporter-pdf", t("Exporter en PDF..."))?)
+        .item(&entree(app, "exporter-md", t("Exporter en Markdown..."))?)
         .separator()
-        .item(&MenuItemBuilder::with_id("partager", t("Partager par un lien...")).build(app)?)
-        .build()?;
+        .item(&entree(app, "partager", t("Partager par un lien..."))?)
+        .build()
+}
 
-    let edition = SubmenuBuilder::new(app, t("Édition"))
+fn edition(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, t("Édition"))
         .item(&PredefinedMenuItem::undo(app, Some(t("Annuler")))?)
         .item(&PredefinedMenuItem::redo(app, Some(t("Rétablir")))?)
         .separator()
@@ -71,86 +90,66 @@ pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&PredefinedMenuItem::paste(app, Some(t("Coller")))?)
         .item(&PredefinedMenuItem::select_all(app, Some(t("Tout sélectionner")))?)
         .separator()
-        .item(
-            &MenuItemBuilder::with_id("chercher-note", t("Rechercher dans la note")).accelerator("CmdOrCtrl+F").build(app)?,
-        )
-        .item(
-            &MenuItemBuilder::with_id("rechercher", t("Rechercher dans les notes"))
-                .accelerator("CmdOrCtrl+Shift+F")
-                .build(app)?,
-        )
-        .build()?;
+        .item(&raccourci(app, "chercher-note", t("Rechercher dans la note"), "CmdOrCtrl+F")?)
+        .item(&raccourci(app, "rechercher", t("Rechercher dans les notes"), "CmdOrCtrl+Shift+F")?)
+        .build()
+}
 
-    let diagramme = |id: &str, libelle: &str| MenuItemBuilder::with_id(format!("diagramme-{id}"), libelle).build(app);
-    let diagrammes = SubmenuBuilder::new(app, t("Diagramme"))
-        .item(&diagramme("flowchart", t("Organigramme"))?)
-        .item(&diagramme("sequence", t("Séquence"))?)
-        .item(&diagramme("gantt", t("Gantt"))?)
-        .item(&diagramme("er", t("Entités et relations"))?)
-        .item(&diagramme("etat", t("États"))?)
-        .build()?;
-
-    let insertion = SubmenuBuilder::new(app, t("Insertion"))
-        .item(
-            &MenuItemBuilder::with_id("inserer-tableau", t("Tableau..."))
-                .accelerator("CmdOrCtrl+Alt+T")
-                .build(app)?,
-        )
-        .item(&diagrammes)
-        .build()?;
-
-    let format = SubmenuBuilder::new(app, t("Format"))
-        .item(&MenuItemBuilder::with_id("format-gras", t("Gras")).accelerator("CmdOrCtrl+B").build(app)?)
-        .item(&MenuItemBuilder::with_id("format-italique", t("Italique")).accelerator("CmdOrCtrl+I").build(app)?)
-        .item(&MenuItemBuilder::with_id("format-code", t("Code")).accelerator("CmdOrCtrl+E").build(app)?)
-        .item(&MenuItemBuilder::with_id("format-barre", t("Barré")).accelerator("CmdOrCtrl+Shift+X").build(app)?)
+fn format(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, t("Format"))
+        .item(&raccourci(app, "format-gras", t("Gras"), "CmdOrCtrl+B")?)
+        .item(&raccourci(app, "format-italique", t("Italique"), "CmdOrCtrl+I")?)
+        .item(&raccourci(app, "format-code", t("Code"), "CmdOrCtrl+E")?)
+        .item(&raccourci(app, "format-barre", t("Barré"), "CmdOrCtrl+Shift+X")?)
         .separator()
         // Sans raccourci de menu : Cmd+Entrée sert aussi à valider la capture rapide.
-        .item(&MenuItemBuilder::with_id("format-case", t("Cocher ou décocher la case")).build(app)?)
-        .build()?;
+        .item(&entree(app, "format-case", t("Cocher ou décocher la case"))?)
+        .build()
+}
 
-    let affichage = SubmenuBuilder::new(app, t("Affichage"))
-        .item(&MenuItemBuilder::with_id("palette", t("Palette de commandes")).accelerator("CmdOrCtrl+K").build(app)?)
-        .item(&MenuItemBuilder::with_id("plan", t("Plan de la note")).accelerator("CmdOrCtrl+Shift+O").build(app)?)
-        .item(
-            &MenuItemBuilder::with_id("volet-lateral", t("Afficher ou masquer la barre latérale"))
-                .accelerator("CmdOrCtrl+Alt+S")
-                .build(app)?,
-        )
-        .separator()
-        .item(
-            &MenuItemBuilder::with_id("actions-ouvertes", t("Actions ouvertes"))
-                .accelerator("CmdOrCtrl+Shift+A")
-                .build(app)?,
-        )
-        .item(&MenuItemBuilder::with_id("tags", t("Tags")).accelerator("CmdOrCtrl+Shift+T").build(app)?)
-        .item(&MenuItemBuilder::with_id("retroliens", t("Rétroliens")).accelerator("CmdOrCtrl+Shift+B").build(app)?)
-        .separator()
-        .item(
-            &MenuItemBuilder::with_id("note-precedente", t("Note précédente"))
-                .accelerator("CmdOrCtrl+Alt+Left")
-                .build(app)?,
-        )
-        .item(
-            &MenuItemBuilder::with_id("note-suivante", t("Note suivante"))
-                .accelerator("CmdOrCtrl+Alt+Right")
-                .build(app)?,
-        )
+fn insertion(app: &AppHandle) -> Sousmenu {
+    let diagrammes = SubmenuBuilder::new(app, t("Diagramme"))
+        .item(&entree(app, "diagramme-flowchart", t("Organigramme"))?)
+        .item(&entree(app, "diagramme-sequence", t("Séquence"))?)
+        .item(&entree(app, "diagramme-gantt", t("Gantt"))?)
+        .item(&entree(app, "diagramme-er", t("Entités et relations"))?)
+        .item(&entree(app, "diagramme-etat", t("États"))?)
         .build()?;
+    SubmenuBuilder::new(app, t("Insertion"))
+        .item(&raccourci(app, "inserer-tableau", t("Tableau..."), "CmdOrCtrl+Alt+T")?)
+        .item(&diagrammes)
+        .build()
+}
 
-    let fenetre = SubmenuBuilder::new(app, t("Fenêtre"))
+fn affichage(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, t("Affichage"))
+        .item(&raccourci(app, "palette", t("Palette de commandes"), "CmdOrCtrl+K")?)
+        .item(&raccourci(app, "plan", t("Plan de la note"), "CmdOrCtrl+Shift+O")?)
+        .item(&raccourci(app, "volet-lateral", t("Afficher ou masquer la barre latérale"), "CmdOrCtrl+Alt+S")?)
+        .separator()
+        .item(&raccourci(app, "actions-ouvertes", t("Actions ouvertes"), "CmdOrCtrl+Shift+A")?)
+        .item(&raccourci(app, "tags", t("Tags"), "CmdOrCtrl+Shift+T")?)
+        .item(&raccourci(app, "retroliens", t("Rétroliens"), "CmdOrCtrl+Shift+B")?)
+        .separator()
+        .item(&raccourci(app, "note-precedente", t("Note précédente"), "CmdOrCtrl+Alt+Left")?)
+        .item(&raccourci(app, "note-suivante", t("Note suivante"), "CmdOrCtrl+Alt+Right")?)
+        .build()
+}
+
+fn fenetre(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, t("Fenêtre"))
         .item(&PredefinedMenuItem::minimize(app, Some(t("Réduire")))?)
         .item(&PredefinedMenuItem::fullscreen(app, Some(t("Plein écran")))?)
-        .build()?;
+        .build()
+}
 
-    let aide = SubmenuBuilder::new(app, t("Aide"))
-        .item(&MenuItemBuilder::with_id("raccourcis", t("Raccourcis clavier")).build(app)?)
-        .item(&MenuItemBuilder::with_id("espace-exemple", t("Espace d'exemple")).build(app)?)
+fn aide(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, t("Aide"))
+        .item(&entree(app, "raccourcis", t("Raccourcis clavier"))?)
+        .item(&entree(app, "espace-exemple", t("Espace d'exemple"))?)
         .separator()
-        .item(&MenuItemBuilder::with_id("mise-a-jour", t("Chercher une nouvelle version...")).build(app)?)
-        .build()?;
-
-    MenuBuilder::new(app).items(&[&application, &fichier, &edition, &format, &insertion, &affichage, &fenetre, &aide]).build()
+        .item(&entree(app, "mise-a-jour", t("Chercher une nouvelle version..."))?)
+        .build()
 }
 
 pub fn relayer(app: &AppHandle, identifiant: &str) {

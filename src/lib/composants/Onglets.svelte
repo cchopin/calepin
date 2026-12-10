@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { estWindows, s, touchePrincipale } from "../plateforme";
+  import { estWindows, touchePrincipale } from "../plateforme";
   import { nomDeBase, titre } from "../chemins";
   import { etat, fermerOnglet, garderOnglet, menuOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
