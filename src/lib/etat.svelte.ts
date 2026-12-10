@@ -163,7 +163,7 @@ export function annuaire(espace: string): Annuaire {
 }
 
 /** Relit la liste des notes et des tags tenue par l'index. */
-export async function rafraichirNotes() {
+async function rafraichirNotes() {
   try {
     const [notes, tags] = await Promise.all([api.listerNotes(), api.listerTags(null)]);
     const parEspace = new Map<string, string[]>();
@@ -423,7 +423,7 @@ export async function renommerEspaceActif(nom: string): Promise<string | null> {
   }
 }
 
-export async function retirerEspaceActif() {
+async function retirerEspaceActif() {
   const espace = etat.espaces.find((e) => e.id === etat.espaceActif);
   if (!espace) return;
   const accord = await ask(
@@ -593,7 +593,7 @@ function espaceDesReunions(): string | null {
 let reunionDemandee = false;
 
 /** Note de réunion depuis le Calendrier : directe s'il n'y a qu'une réunion, au choix s'il y en a plusieurs. */
-export async function noteReunion() {
+async function noteReunion() {
   if (reunionDemandee || etat.dialogueReunion) return;
   reunionDemandee = true;
   try {
@@ -704,7 +704,7 @@ export function largeurBarre(largeur: number, retenir = false) {
   if (retenir) localStorage.setItem(CLE_LARGEUR, String(etat.largeurBarre));
 }
 
-export function basculerBarreLaterale() {
+function basculerBarreLaterale() {
   etat.barreLaterale = !etat.barreLaterale;
   localStorage.setItem(CLE_BARRE, etat.barreLaterale ? "oui" : "non");
 }
@@ -733,7 +733,7 @@ $effect.root(() => {
 });
 
 /** Revient à la note précédente du parcours (`pas` = -1) ou repart en avant (+1). */
-export async function parcourir(pas: -1 | 1) {
+async function parcourir(pas: -1 | 1) {
   const lieu = parcours.aller(pas, (l) => annuaire(l.espace).chemins.includes(l.chemin));
   if (lieu) await ouvrirA(lieu.espace, lieu.chemin);
 }

@@ -233,9 +233,24 @@ fn citation(pliee: &[char], titre: &[char]) -> Option<(usize, usize)> {
     })
 }
 
+/// Endroit d'une note : une ligne (à partir de 1) et les bornes d'un passage dans cette ligne.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Passage {
+    pub ligne: usize,
+    pub debut: usize,
+    pub fin: usize,
+}
+
+impl Passage {
+    pub fn nouveau(ligne: usize, debut: usize, fin: usize) -> Self {
+        Passage { ligne, debut, fin }
+    }
+}
+
 /// Remplace, dans le texte d'une note, la citation d'un titre par un lien vers `cible`. La ligne
 /// doit toujours citer le titre à cet endroit, sinon rien n'est changé (`None`).
-pub fn lier(texte: &str, ligne: usize, debut: usize, fin: usize, titre: &str, cible: &str) -> Option<String> {
+pub fn lier(texte: &str, passage: Passage, titre: &str, cible: &str) -> Option<String> {
+    let Passage { ligne, debut, fin } = passage;
     let mut decalage = 0;
     for (numero, entiere) in texte.split_inclusive('\n').enumerate() {
         if numero + 1 != ligne {
@@ -417,11 +432,11 @@ impl Index {
     /// Texte de la note `source` où la citation relevée devient un lien vers la note `cible`.
     /// Le titre seul suffit, sauf si une note homonyme serait trouvée à sa place : le lien porte
     /// alors le chemin. `None` si la ligne ne cite plus le titre à cet endroit.
-    pub fn lier_mention(&self, espace: &str, source: &str, texte: &str, ligne: usize, debut: usize, fin: usize, cible: &str) -> Option<String> {
+    pub fn lier_mention(&self, espace: &str, source: &str, texte: &str, passage: Passage, cible: &str) -> Option<String> {
         let titre = liens::titre_de(cible);
         let notes = self.chemins(espace);
         let seul = liens::resoudre(titre, source, notes.iter().map(String::as_str)) == Some(cible);
-        lier(texte, ligne, debut, fin, titre, if seul { titre } else { liens::sans_md(cible) })
+        lier(texte, passage, titre, if seul { titre } else { liens::sans_md(cible) })
     }
 
     /// Lignes des notes des autres espaces dont un lien `[[espace:note]]` désigne `chemin`.
@@ -703,7 +718,7 @@ mod tests {
             let mentions = i.mentions("e", "Redis.md");
             assert!(!mentions.is_empty(), "{texte:?}");
             for m in mentions {
-                let apres = lier(texte, m.ligne, m.debut, m.fin, "Redis", "Redis").unwrap_or_else(|| panic!("{texte:?}"));
+                let apres = lier(texte, Passage::nouveau(m.ligne, m.debut, m.fin), "Redis", "Redis").unwrap_or_else(|| panic!("{texte:?}"));
                 let lignes = |t: &str| t.split('\n').map(str::to_string).collect::<Vec<_>>();
                 let (avant_l, apres_l) = (lignes(texte), lignes(&apres));
                 assert_eq!(avant_l.len(), apres_l.len(), "{texte:?}");
@@ -734,11 +749,11 @@ mod tests {
         }
         // Depuis la racine, « Accueil » désignerait la note de la racine : le lien porte le chemin.
         let m = i.mentions("e", "Projets/Accueil.md").into_iter().find(|m| m.chemin == "Journal.md").unwrap();
-        let apres = i.lier_mention("e", "Journal.md", journal, m.ligne, m.debut, m.fin, "Projets/Accueil.md").unwrap();
+        let apres = i.lier_mention("e", "Journal.md", journal, Passage::nouveau(m.ligne, m.debut, m.fin), "Projets/Accueil.md").unwrap();
         assert_eq!(apres, "Retour à l'[[Projets/Accueil|accueil]] du projet.\n");
         // Depuis le même dossier, le titre seul suffit.
         let m = i.mentions("e", "Projets/Accueil.md").into_iter().find(|m| m.chemin == "Projets/Suivi.md").unwrap();
-        let apres_suivi = i.lier_mention("e", "Projets/Suivi.md", "Voir accueil.\n", m.ligne, m.debut, m.fin, "Projets/Accueil.md").unwrap();
+        let apres_suivi = i.lier_mention("e", "Projets/Suivi.md", "Voir accueil.\n", Passage::nouveau(m.ligne, m.debut, m.fin), "Projets/Accueil.md").unwrap();
         assert_eq!(apres_suivi, "Voir [[Accueil|accueil]].\n");
         // Dans les deux cas, le lien écrit revient bien à la note visée, et à elle seule.
         i.definir("e", "Journal.md", &apres, 0);
@@ -747,24 +762,24 @@ mod tests {
         assert_eq!(sources("Projets/Accueil.md"), ["Journal.md", "Projets/Suivi.md"]);
         assert!(sources("Accueil.md").is_empty());
         // Le fichier a changé entre-temps : rien.
-        assert_eq!(i.lier_mention("e", "Journal.md", "autre chose\n", 1, 11, 18, "Projets/Accueil.md"), None);
+        assert_eq!(i.lier_mention("e", "Journal.md", "autre chose\n", Passage::nouveau(1, 11, 18), "Projets/Accueil.md"), None);
     }
 
     #[test]
     fn lie_une_citation() {
         let texte = "un\r\nVu postgresql 16 et PostgreSQL.\r\n| Base | Été à PostgreSQL |\n";
         assert_eq!(
-            lier(texte, 2, 3, 13, "PostgreSQL", "PostgreSQL").as_deref(),
+            lier(texte, Passage::nouveau(2, 3, 13), "PostgreSQL", "PostgreSQL").as_deref(),
             Some("un\r\nVu [[PostgreSQL|postgresql]] 16 et PostgreSQL.\r\n| Base | Été à PostgreSQL |\n")
         );
         // Même casse : lien simple. Dans un tableau, la barre du libellé est échappée.
-        let apres = lier(texte, 3, 15, 25, "PostgreSQL", "PostgreSQL").unwrap();
+        let apres = lier(texte, Passage::nouveau(3, 15, 25), "PostgreSQL", "PostgreSQL").unwrap();
         assert!(apres.ends_with("| Base | Été à [[PostgreSQL]] |\n"));
-        assert!(lier(texte, 3, 15, 25, "PostgreSQL", "Bases/PostgreSQL").unwrap().contains("[[Bases/PostgreSQL\\|PostgreSQL]]"));
+        assert!(lier(texte, Passage::nouveau(3, 15, 25), "PostgreSQL", "Bases/PostgreSQL").unwrap().contains("[[Bases/PostgreSQL\\|PostgreSQL]]"));
         // La ligne a changé depuis : rien n'est touché.
-        assert_eq!(lier(texte, 1, 0, 10, "PostgreSQL", "PostgreSQL"), None);
-        assert_eq!(lier(texte, 2, 20, 30, "PostgreSQL", "PostgreSQL"), None);
-        assert_eq!(lier(texte, 9, 0, 10, "PostgreSQL", "PostgreSQL"), None);
+        assert_eq!(lier(texte, Passage::nouveau(1, 0, 10), "PostgreSQL", "PostgreSQL"), None);
+        assert_eq!(lier(texte, Passage::nouveau(2, 20, 30), "PostgreSQL", "PostgreSQL"), None);
+        assert_eq!(lier(texte, Passage::nouveau(9, 0, 10), "PostgreSQL", "PostgreSQL"), None);
     }
 
     #[test]

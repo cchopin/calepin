@@ -311,14 +311,14 @@ fn les_citations_et_leur_liaison_acceptent_n_importe_quel_texte() {
         for mention in index.mentions("e", &cible) {
             let n: usize = mention.chemin[1..mention.chemin.len() - 3].parse().unwrap();
             let texte = format!("{}\n{titre} {} {titre}\n{}", pieges[n], pieges[n], pieges[n]);
-            let apres = index.lier_mention("e", &mention.chemin, &texte, mention.ligne, mention.debut, mention.fin, &cible);
+            let apres = index.lier_mention("e", &mention.chemin, &texte, carnet_lib::recherche::Passage::nouveau(mention.ligne, mention.debut, mention.fin), &cible);
             let apres = apres.unwrap_or_else(|| panic!("{titre:?} dans {texte:?}"));
             assert!(apres.len() > texte.len() && apres.contains("[["), "{apres:?}");
         }
         // Des positions fantaisistes ne font rien, sans paniquer.
         for (ligne, debut, fin) in [(0, 0, 0), (1, 5, 2), (1, 0, 10_000), (99, 0, 3), (2, usize::MAX - 1, usize::MAX), (2, 1, 2)] {
             for piege in pieges {
-                let _ = index.lier_mention("e", "s0.md", &format!("{piege}\n{titre}\n"), ligne, debut, fin, &cible);
+                let _ = index.lier_mention("e", "s0.md", &format!("{piege}\n{titre}\n"), carnet_lib::recherche::Passage::nouveau(ligne, debut, fin), &cible);
             }
         }
     }

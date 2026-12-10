@@ -938,7 +938,7 @@ pub fn historique(racine: &Path, chemin: &str) -> Resultat<Vec<Version>> {
             let (commit, date, auteur) = (champs.next()?, champs.next()?, champs.next()?);
             let message = champs.next().unwrap_or_default();
             // Un nom que Git a dû mettre entre guillemets est laissé de côté : le chemin actuel sert alors.
-            let ancien = lignes.filter(|l| !l.is_empty()).last().filter(|l| !l.starts_with('"')).unwrap_or(chemin);
+            let ancien = lignes.rfind(|l| !l.is_empty()).filter(|l| !l.starts_with('"')).unwrap_or(chemin);
             Some(Version {
                 commit: commit.to_string(),
                 date: date.to_string(),

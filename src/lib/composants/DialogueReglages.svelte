@@ -45,7 +45,14 @@
     enCours = true;
     erreur = null;
     try {
-      const config = await api.definirReglages(Math.round(minutes), raccourci, espaceReunions || null, lancement, rappel, versions);
+      const config = await api.definirReglages({
+        inactiviteMinutes: Math.round(minutes),
+        raccourciReunion: raccourci,
+        espaceReunions: espaceReunions || null,
+        lancementSession: lancement,
+        rappelActions: rappel,
+        verifierVersions: versions,
+      });
       etat.inactiviteMinutes = config.inactivite_minutes;
       etat.raccourciReunion = config.raccourci_reunion;
       etat.espaceReunions = config.espace_reunions;

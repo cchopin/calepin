@@ -198,7 +198,7 @@ impl Client {
         if !sortie.status.success() {
             let detail = String::from_utf8_lossy(&sortie.stderr).replace(&self.token, "***");
             let lignes = || detail.lines().map(str::trim).filter(|l| !l.is_empty());
-            let detail = lignes().find(|l| l.starts_with("fatal:")).or_else(|| lignes().last()).unwrap_or("").to_string();
+            let detail = lignes().find(|l| l.starts_with("fatal:")).or_else(|| lignes().next_back()).unwrap_or("").to_string();
             return Err(Erreur::message(format!("GitHub n'a pas accepté les images de la note ({detail})")));
         }
         Ok(String::from_utf8_lossy(&sortie.stdout).into_owned())

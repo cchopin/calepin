@@ -302,22 +302,16 @@ export const listerFavoris = (espace: string) => invoke<string[]>("lister_favori
 export const basculerFavori = (espace: string, chemin: string) =>
   invoke<string[]>("basculer_favori", { espace, chemin });
 
-export const definirReglages = (
-  inactiviteMinutes: number,
-  raccourciReunion: string,
-  espaceReunions: string | null,
-  lancementSession: boolean,
-  rappelActions: boolean,
-  verifierVersions: boolean,
-) =>
-  invoke<Config>("definir_reglages", {
-    inactiviteMinutes,
-    raccourciReunion,
-    espaceReunions,
-    lancementSession,
-    rappelActions,
-    verifierVersions,
-  });
+export interface Reglages {
+  inactiviteMinutes: number;
+  raccourciReunion: string;
+  espaceReunions: string | null;
+  lancementSession: boolean;
+  rappelActions: boolean;
+  verifierVersions: boolean;
+}
+
+export const definirReglages = (reglages: Reglages) => invoke<Config>("definir_reglages", { reglages });
 
 /** Cache la fenêtre sans quitter Carnet. */
 export const masquerFenetre = () => invoke<void>("masquer_fenetre");
@@ -380,6 +374,6 @@ export interface MiseAJour {
 /** Version plus récente publiée sur GitHub, ou `null`. */
 export const chercherMiseAJour = () => invoke<MiseAJour | null>("chercher_mise_a_jour");
 /** Télécharge, vérifie et met en place la version ; elle prend effet au prochain lancement. */
-export const installerMiseAJour = (disponible: MiseAJour) => invoke<void>("installer_mise_a_jour", { disponible });
+export const installerMiseAJour = () => invoke<void>("installer_mise_a_jour");
 /** À appeler juste avant de quitter : Carnet se rouvre une fois arrêté. */
 export const rouvrirApresArret = () => invoke<void>("rouvrir_apres_arret");

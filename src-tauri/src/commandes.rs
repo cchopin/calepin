@@ -631,20 +631,25 @@ pub fn basculer_favori(etat: State<'_, Etat>, espace: String, chemin: String) ->
 
 // --- Réglages ---
 
-/// Enregistre les réglages généraux. Le raccourci global est rebranché tout de suite ; s'il est
-/// refusé par le système, l'ancien est remis et rien n'est enregistré.
-#[tauri::command(async)]
-pub fn definir_reglages(
-    app: AppHandle,
-    etat: State<'_, Etat>,
+/// Réglages généraux, tels que le dialogue des réglages les envoie.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reglages {
     inactivite_minutes: u32,
     raccourci_reunion: String,
     espace_reunions: Option<String>,
     lancement_session: bool,
     rappel_actions: bool,
     verifier_versions: bool,
-) -> Resultat<Config> {
+}
+
+/// Enregistre les réglages généraux. Le raccourci global est rebranché tout de suite ; s'il est
+/// refusé par le système, l'ancien est remis et rien n'est enregistré.
+#[tauri::command(async)]
+pub fn definir_reglages(app: AppHandle, etat: State<'_, Etat>, reglages: Reglages) -> Resultat<Config> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let Reglages { inactivite_minutes, raccourci_reunion, espace_reunions, lancement_session, rappel_actions, verifier_versions } =
+        reglages;
     if !(1..=240).contains(&inactivite_minutes) {
         return Err(Erreur::message("le délai d'inactivité va de 1 à 240 minutes"));
     }
@@ -691,7 +696,9 @@ pub fn chercher_mise_a_jour() -> Resultat<Option<crate::maj::Disponible>> {
 
 /// Télécharge, vérifie et met en place la version. Elle prend effet au prochain lancement.
 #[tauri::command(async)]
-pub fn installer_mise_a_jour(disponible: crate::maj::Disponible) -> Resultat<()> {
+pub fn installer_mise_a_jour() -> Resultat<()> {
+    // La version à installer est redemandée à GitHub : l'interface ne choisit ni l'adresse ni l'empreinte.
+    let disponible = crate::maj::chercher()?.ok_or_else(|| Erreur::message("aucune version plus récente n'est publiée"))?;
     crate::maj::installer(&disponible).map(|_| ())
 }
 
@@ -1076,7 +1083,7 @@ pub fn lier_mention(
         .index
         .read()
         .ok()
-        .and_then(|index| index.lier_mention(&espace, &source, &texte, ligne, debut, fin, &cible))
+        .and_then(|index| index.lier_mention(&espace, &source, &texte, recherche::Passage::nouveau(ligne, debut, fin), &cible))
         .ok_or_else(|| Erreur::message("cette ligne a changé depuis, le lien n'a pas été créé"))?;
     ecrire_note(etat, espace, source, nouveau)
 }

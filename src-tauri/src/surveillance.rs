@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::mpsc;
 use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -90,11 +90,8 @@ pub fn demarrer(app: AppHandle, espaces: &[Espace], index: Arc<RwLock<Index>>) -
         while let Ok(premier) = recepteur.recv() {
             let mut lot = vec![premier];
             let fin = Instant::now() + DELAI_REGROUPEMENT;
-            loop {
-                match recepteur.recv_timeout(fin.saturating_duration_since(Instant::now())) {
-                    Ok(chemin) => lot.push(chemin),
-                    Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => break,
-                }
+            while let Ok(chemin) = recepteur.recv_timeout(fin.saturating_duration_since(Instant::now())) {
+                lot.push(chemin);
             }
             let modifications = regrouper(&racines, &lot);
             if !modifications.is_empty() {

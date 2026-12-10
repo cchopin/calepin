@@ -28,7 +28,7 @@
     enCours = true;
     erreur = null;
     try {
-      await api.installerMiseAJour(version);
+      await api.installerMiseAJour();
       installee = true;
     } catch (e) {
       erreur = message(e);
