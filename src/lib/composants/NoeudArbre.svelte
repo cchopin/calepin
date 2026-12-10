@@ -11,6 +11,7 @@
     ongletActif,
     ouvrirNote,
     renommer,
+    supprimer,
   } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import Self from "./NoeudArbre.svelte";
@@ -63,6 +64,9 @@
   onclick={(e) => {
     e.stopPropagation();
     if (!enEdition) activer();
+  }}
+  ondblclick={() => {
+    if (!enEdition && !noeud.dossier && etat.espaceActif) void ouvrirNote(etat.espaceActif, noeud.chemin, true);
   }}
   onkeydown={(e) => {
     if (enEdition) return;
@@ -125,6 +129,28 @@
     />
   {:else}
     <span class="nom" class:dossier={noeud.dossier}>{titre(noeud.nom)}</span>
+    <span class="outils">
+      <button
+        title="Renommer (F2)"
+        aria-label={`Renommer ${titre(noeud.nom)}`}
+        onclick={(e) => {
+          e.stopPropagation();
+          etat.edition = noeud.chemin;
+        }}
+      >
+        <Icone nom="crayon" taille={13} />
+      </button>
+      <button
+        title="Mettre à la corbeille"
+        aria-label={`Mettre ${titre(noeud.nom)} à la corbeille`}
+        onclick={(e) => {
+          e.stopPropagation();
+          void supprimer(noeud);
+        }}
+      >
+        <Icone nom="corbeille" taille={13} />
+      </button>
+    </span>
   {/if}
 </div>
 
@@ -176,6 +202,32 @@
   }
   .nom.dossier {
     font-weight: 600;
+  }
+  .nom {
+    flex: 1;
+    min-width: 0;
+  }
+  .outils {
+    display: none;
+    flex-shrink: 0;
+  }
+  .ligne:hover .outils {
+    display: flex;
+  }
+  .outils button {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--texte-discret);
+  }
+  .outils button:hover {
+    background: var(--fond-actif);
+    color: var(--texte);
   }
   input {
     flex: 1;

@@ -42,7 +42,7 @@ Un **espace** est un dossier de notes (par exemple `~/Carnet/pro`). Au premier l
 
 - Le nom de l'espace, en haut de la barre latérale, ouvre un menu pour changer d'espace, en ajouter un ou retirer l'espace courant de la liste (les fichiers restent sur le disque).
 - Le fil d'Ariane au-dessus de la note rappelle son emplacement ; la barre du bas indique le nombre de mots et l'état de l'enregistrement.
-- Clic sur une note pour l'ouvrir dans un onglet, clic sur un dossier pour le déplier.
+- Clic sur une note pour l'ouvrir dans un onglet, clic sur un dossier pour le déplier. Au survol d'une ligne, un crayon la renomme et une corbeille la supprime (avec confirmation).
 - Clic droit dans l'arborescence : nouvelle note, nouveau dossier, renommer, mettre à la corbeille.
 - Glisser-déposer une note ou un dossier pour le déplacer, y compris vers la racine.
 - Les notes sont enregistrées automatiquement après une courte pause de frappe, au changement d'onglet et à la fermeture.
@@ -63,8 +63,8 @@ Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, 
 - **Case à cocher au clavier** : Cmd+Entrée coche ou décoche la case de la ligne, ou en crée une si la ligne n'en a pas.
 - **Rechercher dans la note** : Cmd+F ouvre la recherche en haut de la note, avec remplacement, casse, mot entier et expression régulière. Cmd+G passe à l'occurrence suivante.
 - **Plan de la note** : Cmd+Maj+O liste les titres de la note dans l'ordre ; Entrée y conduit.
-- **Onglets** : Ctrl+Tab et Ctrl+Maj+Tab passent d'un onglet à l'autre, Cmd+1 à Cmd+8 vont à un onglet précis, Cmd+9 au dernier. Les onglets ouverts sont retrouvés au lancement suivant. Un clic droit sur un onglet propose de le fermer, de fermer les autres, ceux de droite ou tous, et de montrer la note dans la barre latérale.
-- **Affichage** : Cmd+Option+S masque ou affiche la barre latérale. Cmd+Plus, Cmd+Moins et Cmd+0 règlent la taille de l'affichage.
+- **Onglets** : Ctrl+Tab et Ctrl+Maj+Tab passent d'un onglet à l'autre, Cmd+1 à Cmd+8 vont à un onglet précis, Cmd+9 au dernier. Une note ouverte d'un simple clic s'affiche dans un onglet de passage, au titre en italique : la note suivante prend sa place. Cliquer dans la note, y écrire, double-cliquer sur la note ou sur son onglet le garde ouvert. Les onglets ouverts sont retrouvés au lancement suivant. Un clic droit sur un onglet propose de le fermer, de fermer les autres, ceux de droite ou tous, et de montrer la note dans la barre latérale.
+- **Affichage** : Cmd+Option+S masque ou affiche la barre latérale. Son bord droit se glisse pour changer sa largeur ; un double-clic dessus revient à la largeur d'origine. Cmd+Plus, Cmd+Moins et Cmd+0 règlent la taille de l'affichage.
 - **Note illisible** : un fichier `.md` qui n'est pas du texte UTF-8 n'est pas ouvert, et n'est jamais modifié.
 
 ### Tableaux
@@ -251,7 +251,7 @@ La vue « Tags » (barre latérale, ou Cmd+Maj+T) liste les tags de tous les esp
 
 Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` d'un espace, et ils servent dans tous les espaces. Si deux espaces ont un modèle du même nom, celui de l'espace affiché l'emporte, puis le premier dans l'ordre des espaces. Un modèle créé est rangé dans l'espace affiché ; il se modifie et se supprime depuis n'importe lequel. Quatre sont fournis : note simple, réunion, incident, journal.
 
-- **Section « Modèles »** : en bas de la barre latérale, la liste des modèles, communs à tous les espaces. Un clic sur un modèle crée une note à partir de lui, dans le dossier courant ; le crayon l'ouvre pour le modifier ; le « + » en crée un. Clic droit : mettre un modèle à la corbeille, ou revenir au texte d'origine d'un modèle fourni.
+- **Section « Modèles »** : en bas de la barre latérale, la liste des modèles, communs à tous les espaces. Un clic sur un modèle l'ouvre pour le lire ou le modifier, sans créer de note ; un modèle fourni s'affiche en aperçu. Au survol d'une ligne : créer une note depuis ce modèle, le renommer (crayon), le mettre à la corbeille. Renommer un modèle le garde comme modèle par défaut des dossiers qui s'en servaient. Le « + » du titre crée un modèle.
 - **Créer depuis un modèle** : la flèche à côté du bouton « Nouvelle note », le clic droit sur un dossier (« Nouvelle note depuis un modèle... »), le menu Fichier ou la palette.
 - **Modèle par défaut d'un dossier** : clic droit sur le dossier, « Modèle par défaut... ». Toute note créée dans ce dossier ou ses sous-dossiers le reçoit (par exemple le modèle d'incident pour `Incidents/`). La palette propose aussi « Modèle par défaut de l'espace... ». Ces choix sont notés dans `.carnet/reglages.json`, donc synchronisés avec l'espace.
 - **Modifier ou créer un modèle** : « Modifier un modèle... » dans la palette. Un modèle fourni est d'abord copié dans l'espace ; taper un nouveau nom crée un modèle.

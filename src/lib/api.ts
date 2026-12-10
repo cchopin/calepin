@@ -260,6 +260,9 @@ export const notesDuTag = (tag: string, espace: string | null) => invoke<NoteLis
 export const listerModeles = (espace: string) => invoke<ModelesEspace>("lister_modeles", { espace });
 export const associerModele = (espace: string, dossier: string, modele: string | null) =>
   invoke<void>("associer_modele", { espace, dossier, modele });
+export const lireModele = (espace: string, nom: string) => invoke<string>("lire_modele", { espace, nom });
+export const renommerModele = (espace: string, nom: string, nouveau: string) =>
+  invoke<{ espace: string | null; chemin: string }>("renommer_modele", { espace, nom, nouveau });
 export const preparerModele = (espace: string, nom: string) => invoke<{ espace: string | null; chemin: string }>("preparer_modele", { espace, nom });
 export const creerDossier = (espace: string, dossier: string, nom: string) =>
   invoke<string>("creer_dossier", { espace, dossier, nom });

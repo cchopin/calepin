@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ongletsAFermer } from "./onglets";
+import { borneLargeur, LARGEUR_BARRE, ongletsAFermer } from "./onglets";
 
 describe("ongletsAFermer", () => {
   const ids = [4, 9, 2, 7];
@@ -29,5 +29,27 @@ describe("ongletsAFermer", () => {
     const copie = [...ids];
     ongletsAFermer(ids, 9, "tous").pop();
     expect(ids).toEqual(copie);
+  });
+});
+
+describe("borneLargeur", () => {
+  it("garde une largeur raisonnable", () => {
+    expect(borneLargeur(300)).toBe(300);
+    expect(borneLargeur(299.6)).toBe(300);
+    expect(borneLargeur(10)).toBe(180);
+    expect(borneLargeur(-50)).toBe(180);
+    expect(borneLargeur(5000)).toBe(600);
+  });
+
+  it("ne dépasse pas la moitié de la fenêtre, sans passer sous le minimum", () => {
+    expect(borneLargeur(500, 800)).toBe(400);
+    expect(borneLargeur(500, 2000)).toBe(500);
+    expect(borneLargeur(500, 200)).toBe(180);
+  });
+
+  it("revient à la largeur d'origine pour une valeur illisible", () => {
+    expect(borneLargeur(Number.NaN)).toBe(LARGEUR_BARRE);
+    expect(borneLargeur(Number("abc"))).toBe(LARGEUR_BARRE);
+    expect(borneLargeur(Infinity)).toBe(LARGEUR_BARRE);
   });
 });

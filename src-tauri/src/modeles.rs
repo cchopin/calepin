@@ -269,6 +269,52 @@ pub fn preparer(racine: &Path, nom: &str) -> Resultat<Emplacement> {
     Ok(Emplacement { espace: None, chemin: relatif })
 }
 
+/// Renomme le fichier d'un modèle, où qu'il soit rangé. Les dossiers de tous les espaces qui
+/// l'avaient pour modèle par défaut le gardent sous son nouveau nom. Un modèle fourni ne se
+/// renomme pas. Renvoie le nouvel emplacement.
+pub fn renommer(racine: &Path, nom: &str, nouveau: &str) -> Resultat<Emplacement> {
+    let (base, chemin, espace) =
+        fichier(racine, nom).ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?;
+    if fournis().iter().any(|(n, _)| cle(n) == cle(&base)) {
+        return Err(Erreur::message("un modèle fourni ne se renomme pas"));
+    }
+    let nouveau = crate::fichiers::valider_nom(nouveau.trim())?;
+    let nouveau = nouveau.strip_suffix(".md").unwrap_or(nouveau).trim();
+    if nouveau.is_empty() {
+        return Err(Erreur::message("le nom du modèle est vide"));
+    }
+    let relatif = format!("{DOSSIER}/{nouveau}.md");
+    if nouveau == base {
+        return Ok(Emplacement { espace, chemin: relatif });
+    }
+    let pris = cle(nouveau) != cle(&base)
+        && (fournis().iter().any(|(n, _)| cle(n) == cle(nouveau)) || fichier(racine, nouveau).is_some());
+    let cible = chemin.with_file_name(format!("{nouveau}.md"));
+    // Sur un disque insensible à la casse, « audit » et « Audit » sont le même fichier.
+    if pris || (cible.exists() && cle(nouveau) != cle(&base)) {
+        return Err(Erreur::message("un modèle porte déjà ce nom"));
+    }
+    fs::rename(&chemin, &cible)?;
+    let mut racines = vec![racine.to_path_buf()];
+    racines.extend(autres_espaces(racine).into_iter().map(|(_, r)| r));
+    for r in racines {
+        // Des réglages illisibles ne sont pas écrasés.
+        if crate::favoris::reglages(&r).is_err() {
+            continue;
+        }
+        let mut reglages = lire_reglages(&r);
+        let mut change = false;
+        for valeur in reglages.modeles_par_dossier.values_mut().filter(|v| cle(v) == cle(&base)) {
+            *valeur = nouveau.to_string();
+            change = true;
+        }
+        if change {
+            ecrire_reglages(&r, &reglages)?;
+        }
+    }
+    Ok(Emplacement { espace, chemin: relatif })
+}
+
 /// Remplit un modèle pour une note ordinaire. Les variables propres aux réunions sont vides.
 pub fn remplir(modele: &str, titre: &str, maintenant: NaiveDateTime) -> String {
     crate::reunions::appliquer_modele(
@@ -340,6 +386,37 @@ mod tests {
         // Un modèle neuf est rangé dans l'espace où l'on se trouve.
         assert_eq!(preparer(c.path(), "veille").unwrap(), Emplacement { espace: None, chemin: format!("{DOSSIER}/veille.md") });
         assert!(associer(c.path(), "Tests", Some("pentest")).is_ok());
+        definir_espaces(Vec::new());
+    }
+
+    #[test]
+    fn renommer_un_modele_garde_les_dossiers_qui_s_en_servent() {
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        fs::create_dir_all(b.path().join(DOSSIER)).unwrap();
+        fs::write(b.path().join(DOSSIER).join("audit.md"), "audit").unwrap();
+        fs::write(b.path().join(DOSSIER).join("veille.md"), "veille").unwrap();
+        fs::write(b.path().join(DOSSIER).join("réunion.md"), "réunion à moi").unwrap();
+        definir_espaces(vec![("a".into(), a.path().into()), ("b".into(), b.path().into())]);
+        associer(a.path(), "Audits", Some("Audit")).unwrap();
+        associer(b.path(), "Revues", Some("audit")).unwrap();
+        associer(b.path(), "Lectures", Some("veille")).unwrap();
+        // Depuis a, le modèle rangé chez b change de nom ; les deux espaces suivent.
+        let lieu = renommer(a.path(), "Audit", " Audit de base ").unwrap();
+        assert_eq!(lieu, Emplacement { espace: Some("b".into()), chemin: format!("{DOSSIER}/Audit de base.md") });
+        assert_eq!(lire(a.path(), "audit de base").as_deref(), Some("audit"));
+        assert_eq!(lire(a.path(), "audit"), None);
+        assert_eq!(pour_dossier(a.path(), "Audits").as_deref(), Some("Audit de base"));
+        assert_eq!(pour_dossier(b.path(), "Revues").as_deref(), Some("Audit de base"));
+        assert_eq!(pour_dossier(b.path(), "Lectures").as_deref(), Some("veille"));
+        // Changer seulement la casse est permis.
+        assert!(renommer(b.path(), "audit de base", "AUDIT DE BASE").is_ok());
+        assert_eq!(lire(b.path(), "Audit de Base").as_deref(), Some("audit"));
+        // Refus : nom pris, nom d'un modèle fourni, modèle fourni, nom dangereux, modèle absent.
+        for (nom, nouveau) in [("veille", "audit de base"), ("veille", "Incident"), ("réunion", "point"), ("incident", "x"), ("veille", "../x"), ("veille", "a/b"), ("veille", "  "), ("absent", "x")] {
+            assert!(renommer(a.path(), nom, nouveau).is_err(), "{nom} -> {nouveau}");
+        }
+        assert_eq!(lire(a.path(), "veille").as_deref(), Some("veille"));
+        assert_eq!(lire(a.path(), "réunion").as_deref(), Some("réunion à moi"));
         definir_espaces(Vec::new());
     }
 

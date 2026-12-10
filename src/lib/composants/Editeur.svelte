@@ -34,8 +34,7 @@
     ouvrirTag,
     pont,
     signaler,
-    viser,
-  } from "../etat.svelte";
+    viser, garderOnglet } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import { tableauColle } from "../tableaux/coller";
   import { formater } from "../tableaux/modele";
@@ -388,7 +387,8 @@
   });
 </script>
 
-<div class="editeur" class:masque={etat.actif === null} bind:this={hote}></div>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="editeur" class:masque={etat.actif === null} bind:this={hote} onmousedown={() => garderOnglet()}></div>
 {#if etat.actif === null}
   <div class="vide">
     <span class="logo"><Icone nom="carnet" taille={30} /></span>

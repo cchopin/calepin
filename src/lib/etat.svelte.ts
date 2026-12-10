@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import * as api from "./api";
 import { arreterPartages } from "./partage-auto";
 import { dossierParent, estDansDossier, partagesOrphelins, remplacerPrefixe, titre } from "./chemins";
@@ -8,7 +8,7 @@ import { Annuaire, separerEspace } from "./editeur/liens-internes";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
 import type { EntreeMenu } from "./editeur/tableau";
 import { aplatir, compterDues, jour } from "./actions";
-import { ongletsAFermer, type Portee } from "./onglets";
+import { borneLargeur, LARGEUR_BARRE, ongletsAFermer, type Portee } from "./onglets";
 import { ajouterRecent, lireLieux, Parcours, type Lieu } from "./navigation";
 
 export interface Onglet {
@@ -18,6 +18,11 @@ export interface Onglet {
   /** Dernier contenu lu ou écrit sur le disque. */
   contenu: string;
   modifie: boolean;
+  /**
+   * Onglet de passage : la note a été ouverte pour être regardée. Il est remplacé par la
+   * prochaine note ouverte, sauf si on y clique, si on y écrit ou si on le garde.
+   */
+  provisoire?: boolean;
 }
 
 interface Menu {
@@ -37,6 +42,7 @@ export type ModePalette =
 const DELAI_SAUVEGARDE = 800;
 const CLE_RETROLIENS = "panneau-retroliens";
 const CLE_MODELES = "section-modeles";
+const CLE_LARGEUR = "largeur-barre";
 const CLE_RECENTS = "notes-recentes";
 const CLE_ONGLETS = "onglets-ouverts";
 const CLE_BARRE = "volet-lateral";
@@ -70,6 +76,10 @@ export const etat = $state({
   dialogueEspace: false,
   dialogueTableau: false,
   dialogueRenommerEspace: false,
+  /** Modèle fourni montré en aperçu (il n'a pas de fichier à ouvrir). */
+  apercuModele: null as { nom: string; texte: string } | null,
+  /** Nom du modèle en cours de renommage dans la barre latérale. */
+  modeleEdite: null as string | null,
   dialoguePartage: false,
   /** Notes partagées par un lien, pour l'espace de la note ouverte. */
   partagees: { espace: null as string | null, chemins: [] as string[] },
@@ -97,6 +107,7 @@ export const etat = $state({
   dialogueReglages: false,
   dialogueRaccourcis: false,
   barreLaterale: localStorage.getItem(CLE_BARRE) !== "non",
+  largeurBarre: borneLargeur(Number(localStorage.getItem(CLE_LARGEUR) ?? LARGEUR_BARRE)),
   /** Vrai pendant que le titre de la note ouverte se renomme dans le fil d'Ariane. */
   renommage: false,
   /** Dernières notes ouvertes, la plus récente d'abord. */
@@ -378,11 +389,16 @@ export async function retirerEspaceActif() {
 
 // --- Onglets et sauvegarde ---
 
-export async function ouvrirNote(espace: string, chemin: string) {
+/**
+ * Ouvre une note. Par défaut dans un onglet de passage, qui prend la place du précédent onglet
+ * de passage ; `garder` ouvre un onglet ordinaire (note créée, double-clic).
+ */
+export async function ouvrirNote(espace: string, chemin: string, garder = false) {
   etat.vue = "notes";
   const existant = etat.onglets.find((o) => o.espace === espace && o.chemin === chemin);
   if (existant) {
     etat.actif = existant.id;
+    if (garder) existant.provisoire = false;
     return;
   }
   const contenu = await essayer(() => api.lireNote(espace, chemin));
@@ -391,11 +407,27 @@ export async function ouvrirNote(espace: string, chemin: string) {
   const entreTemps = etat.onglets.find((o) => o.espace === espace && o.chemin === chemin);
   if (entreTemps) {
     etat.actif = entreTemps.id;
+    if (garder) entreTemps.provisoire = false;
     return;
   }
   const id = ++compteur;
-  etat.onglets.push({ id, espace, chemin, contenu, modifie: false });
+  const onglet: Onglet = { id, espace, chemin, contenu, modifie: false, provisoire: !garder };
+  // L'onglet de passage précédent cède sa place, au même endroit de la barre.
+  const passage = garder ? undefined : etat.onglets.find((o) => o.provisoire);
+  if (!passage) {
+    etat.onglets.push(onglet);
+    etat.actif = id;
+    return;
+  }
+  etat.onglets.splice(etat.onglets.indexOf(passage), 0, onglet);
   etat.actif = id;
+  await fermerOnglet(passage.id);
+}
+
+/** L'onglet de passage devient un onglet ordinaire. */
+export function garderOnglet(id: number | null = etat.actif) {
+  const onglet = etat.onglets.find((o) => o.id === id);
+  if (onglet?.provisoire) onglet.provisoire = false;
 }
 
 function retirerOnglet(id: number) {
@@ -429,6 +461,7 @@ export function menuOnglet(x: number, y: number, id: number) {
   const place = etat.onglets.indexOf(onglet);
   const seul = etat.onglets.length === 1;
   ouvrirMenu(x, y, [
+    ...(onglet.provisoire ? [{ libelle: "Garder cet onglet ouvert", action: () => garderOnglet(id) }] : []),
     { libelle: "Fermer cet onglet", action: () => void fermerOnglets(id, "celui-ci") },
     ...(seul ? [] : [{ libelle: "Fermer les autres onglets", action: () => void fermerOnglets(id, "autres") }]),
     ...(place < etat.onglets.length - 1
@@ -456,6 +489,7 @@ export function marquerModifie(id: number) {
   const onglet = etat.onglets.find((o) => o.id === id);
   if (!onglet) return;
   onglet.modifie = true;
+  onglet.provisoire = false;
   crochets.modification(onglet.espace);
   clearTimeout(minuteries.get(id));
   minuteries.set(id, setTimeout(() => void enregistrer(id), DELAI_SAUVEGARDE));
@@ -612,6 +646,12 @@ export function ongletNumero(numero: number) {
   etat.vue = "notes";
 }
 
+/** Change la largeur de la barre latérale ; `retenir` la garde pour les prochains lancements. */
+export function largeurBarre(largeur: number, retenir = false) {
+  etat.largeurBarre = borneLargeur(largeur, window.innerWidth);
+  if (retenir) localStorage.setItem(CLE_LARGEUR, String(etat.largeurBarre));
+}
+
 export function basculerBarreLaterale() {
   etat.barreLaterale = !etat.barreLaterale;
   localStorage.setItem(CLE_BARRE, etat.barreLaterale ? "oui" : "non");
@@ -628,9 +668,15 @@ $effect.root(() => {
     if (!onglet) return;
     const lieu = { espace: onglet.espace, chemin: onglet.chemin };
     parcours.visiter(lieu);
-    const recents = ajouterRecent($state.snapshot(etat.recents), lieu);
-    etat.recents = recents;
-    localStorage.setItem(CLE_RECENTS, JSON.stringify(recents));
+    // La liste est lue sans en dépendre : l'effet ne doit pas se relancer parce qu'il vient de l'écrire.
+    untrack(() => {
+      // Déjà en tête : rien à écrire.
+      const tete = etat.recents[0];
+      if (tete && tete.espace === lieu.espace && tete.chemin === lieu.chemin) return;
+      const recents = ajouterRecent($state.snapshot(etat.recents), lieu);
+      etat.recents = recents;
+      localStorage.setItem(CLE_RECENTS, JSON.stringify(recents));
+    });
   });
 });
 
@@ -690,7 +736,42 @@ export async function ouvrirModele(nom: string) {
   if (fichier === undefined) return;
   await rafraichirArbre();
   // Le modèle s'ouvre là où il est rangé, qui peut être un autre espace.
-  await ouvrirNote(fichier.espace ?? espace, fichier.chemin);
+  await ouvrirNote(fichier.espace ?? espace, fichier.chemin, true);
+}
+
+/**
+ * Montre un modèle sans rien créer : son fichier s'ouvre dans un onglet ; un modèle fourni,
+ * qui n'a pas de fichier, est montré en aperçu.
+ */
+export async function voirModele(modele: api.Modele) {
+  const espace = etat.espaceActif;
+  if (!espace) return;
+  if (modele.chemin) {
+    await ouvrirNote(modele.espace ?? espace, modele.chemin);
+    return;
+  }
+  const texte = await essayer(() => api.lireModele(espace, modele.nom));
+  if (texte !== undefined) etat.apercuModele = { nom: modele.nom, texte };
+}
+
+/** Renomme un modèle ; son onglet ouvert suit. Renvoie faux si le nom est refusé. */
+export async function renommerModele(modele: api.Modele, saisie: string) {
+  etat.modeleEdite = null;
+  const espace = etat.espaceActif;
+  const nouveau = saisie.trim();
+  if (!espace || !modele.chemin || nouveau === "" || nouveau === modele.nom) return;
+  await enregistrerTout();
+  const lieu = await essayer(() => api.renommerModele(espace, modele.nom, nouveau));
+  if (lieu === undefined) return;
+  suivreDeplacement(modele.espace ?? espace, modele.chemin, lieu.chemin);
+  await rafraichirArbre();
+}
+
+export async function supprimerModele(modele: api.Modele) {
+  if (!modele.chemin) return;
+  const noeud = { nom: `${modele.nom}.md`, chemin: modele.chemin, dossier: false, enfants: [] };
+  await supprimer(noeud, "modele", modele.espace ?? etat.espaceActif);
+  await rafraichirArbre();
 }
 
 export function basculerSectionModeles() {
@@ -698,25 +779,19 @@ export function basculerSectionModeles() {
   localStorage.setItem(CLE_MODELES, etat.sectionModeles ? "oui" : "non");
 }
 
-/** Met à la corbeille le fichier d'un modèle : un modèle fourni retrouve alors son texte d'origine. */
-async function supprimerModele(modele: api.Modele) {
-  if (!modele.chemin) return;
-  const noeud = { nom: `${modele.nom}.md`, chemin: modele.chemin, dossier: false, enfants: [] };
-  await supprimer(noeud, "modele", modele.espace ?? etat.espaceActif);
-  await rafraichirArbre();
-}
-
 /** Menu d'un modèle de la barre latérale. */
 export function menuModele(x: number, y: number, modele: api.Modele) {
   ouvrirMenu(x, y, [
     { libelle: "Nouvelle note depuis ce modèle", action: () => void nouvelleNote(etat.dossierCourant, modele.nom) },
-    { libelle: "Modifier le modèle", action: () => void ouvrirModele(modele.nom) },
+    { libelle: modele.chemin ? "Ouvrir le modèle" : "Voir le modèle", action: () => void voirModele(modele) },
+    ...(modele.chemin ? [] : [{ libelle: "Modifier une copie", action: () => void ouvrirModele(modele.nom) }]),
+    ...(modele.chemin && !modele.fourni ? [{ libelle: "Renommer", action: () => (etat.modeleEdite = modele.nom), separateur: true }] : []),
     ...(modele.chemin
       ? [
           {
             libelle: modele.fourni ? "Revenir au modèle fourni" : "Mettre à la corbeille",
             action: () => void supprimerModele(modele),
-            separateur: true,
+            separateur: modele.fourni,
           },
         ]
       : []),
@@ -836,7 +911,7 @@ export async function nouvelleNote(dossier: string = etat.dossierCourant, modele
   fraiches.add(`${espace}:${chemin}`);
   deplier(dossier);
   await rafraichirArbre();
-  await ouvrirNote(espace, chemin);
+  await ouvrirNote(espace, chemin, true);
   etat.edition = chemin;
 }
 

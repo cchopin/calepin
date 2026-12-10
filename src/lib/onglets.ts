@@ -16,3 +16,15 @@ export function ongletsAFermer(ids: number[], id: number, portee: Portee): numbe
       return [...ids];
   }
 }
+
+/** Largeur d'origine de la barre latérale, et ses limites. */
+export const LARGEUR_BARRE = 256;
+const LARGEUR_MIN = 180;
+const LARGEUR_MAX = 600;
+
+/** Largeur permise la plus proche : entre les limites, et jamais plus de la moitié de la fenêtre. */
+export function borneLargeur(largeur: number, fenetre = Infinity): number {
+  if (!Number.isFinite(largeur)) return LARGEUR_BARRE;
+  const max = Math.max(LARGEUR_MIN, Math.min(LARGEUR_MAX, Math.floor(fenetre / 2)));
+  return Math.round(Math.min(max, Math.max(LARGEUR_MIN, largeur)));
+}

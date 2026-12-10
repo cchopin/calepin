@@ -1,6 +1,6 @@
 <script lang="ts">
   import { nomDeBase, titre } from "../chemins";
-  import { etat, fermerOnglet, menuOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
+  import { etat, fermerOnglet, garderOnglet, menuOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import IndicateurSynchro from "./IndicateurSynchro.svelte";
 
@@ -31,6 +31,8 @@
       <div
         class="onglet"
         class:actif={onglet.id === etat.actif && etat.vue === "notes"}
+        class:provisoire={onglet.provisoire}
+        ondblclick={() => garderOnglet(onglet.id)}
         role="tab"
         tabindex="0"
         aria-selected={onglet.id === etat.actif}
@@ -125,6 +127,9 @@
   }
   .onglet.actif .fermer :global(svg) {
     color: inherit;
+  }
+  .onglet.provisoire .titre {
+    font-style: italic;
   }
   .titre {
     overflow: hidden;

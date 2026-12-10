@@ -1,19 +1,23 @@
 <script lang="ts">
   import { compterNotes, couleurEspace, initiale } from "../espaces";
+  import { LARGEUR_BARRE } from "../onglets";
   import { nomDeBase, titre } from "../chemins";
   import {
     commande,
     deplacer,
     etat,
     glisser,
+    largeurBarre,
     basculerSectionModeles,
     menuArbre,
     menuEspaces,
     menuFavori,
     menuModele,
     menuNouvelleNote,
-    ouvrirModele,
     ouvrirPalette,
+    renommerModele,
+    supprimerModele,
+    voirModele,
     nouveauDossier,
     nouvelleNote,
     ongletActif,
@@ -23,6 +27,13 @@
   import NoeudArbre from "./NoeudArbre.svelte";
 
   let survolRacine = $state(false);
+  let annule = false;
+
+  function preparerSaisie(champ: HTMLInputElement) {
+    annule = false;
+    champ.focus();
+    champ.select();
+  }
 
   const espace = $derived(etat.espaces.find((e) => e.id === etat.espaceActif));
   const total = $derived(compterNotes(etat.arbre));
@@ -34,6 +45,23 @@
     glisser.chemin = null;
   }
 
+  // Poignée du bord droit : glisser change la largeur, double-clic revient à la largeur d'origine.
+  let tire = $state(false);
+  function tirer(e: PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    tire = true;
+    const bouger = (m: PointerEvent) => largeurBarre(m.clientX);
+    const lacher = (m: PointerEvent) => {
+      tire = false;
+      largeurBarre(m.clientX, true);
+      window.removeEventListener("pointermove", bouger);
+      window.removeEventListener("pointerup", lacher);
+    };
+    window.addEventListener("pointermove", bouger);
+    window.addEventListener("pointerup", lacher);
+  }
+
   function ouvrirEspaces(e: MouseEvent) {
     e.stopPropagation();
     const cadre = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -41,7 +69,18 @@
   }
 </script>
 
-<aside>
+<aside style:width="{etat.largeurBarre}px">
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div
+    class="poignee"
+    class:tire
+    role="separator"
+    aria-orientation="vertical"
+    aria-label="Largeur de la barre latérale"
+    title="Glisser pour changer la largeur, double-clic pour la largeur d'origine"
+    onpointerdown={tirer}
+    ondblclick={() => largeurBarre(LARGEUR_BARRE, true)}
+  ></div>
   <!-- Zone de la barre de titre : laisse la place aux boutons de fenêtre et sert à la déplacer. -->
   <div class="titre" data-tauri-drag-region></div>
 
@@ -183,22 +222,62 @@
       {#if etat.sectionModeles}
         <div class="liste-modeles">
           {#each etat.modeles as modele (modele.nom)}
-            <div class="modele">
-              <button
-                class="raccourci"
-                title="Nouvelle note depuis ce modèle"
-                onclick={() => void nouvelleNote(etat.dossierCourant, modele.nom)}
-                oncontextmenu={(e) => {
-                  e.preventDefault();
-                  menuModele(e.clientX, e.clientY, modele);
-                }}
-              >
-                <Icone nom="note-plus" taille={15} />
-                <span class="texte">{modele.nom}</span>
-              </button>
-              <button class="outil modifier" title="Modifier le modèle" aria-label={`Modifier le modèle ${modele.nom}`} onclick={() => void ouvrirModele(modele.nom)}>
-                <Icone nom="crayon" taille={13} />
-              </button>
+            <div class="modele" class:actif={modele.chemin !== null && etat.vue === "notes" && ongletActif()?.chemin === modele.chemin}>
+              {#if etat.modeleEdite === modele.nom}
+                <span class="raccourci saisie">
+                  <Icone nom="note" taille={15} />
+                  <input
+                    type="text"
+                    aria-label="Nouveau nom du modèle"
+                    value={modele.nom}
+                    use:preparerSaisie
+                    onkeydown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                      if (e.key === "Escape") {
+                        annule = true;
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    onblur={(e) => {
+                      if (annule) etat.modeleEdite = null;
+                      else void renommerModele(modele, e.currentTarget.value);
+                    }}
+                  />
+                </span>
+              {:else}
+                <button
+                  class="raccourci"
+                  title="Voir le modèle"
+                  onclick={() => void voirModele(modele)}
+                  oncontextmenu={(e) => {
+                    e.preventDefault();
+                    menuModele(e.clientX, e.clientY, modele);
+                  }}
+                >
+                  <Icone nom="note" taille={15} />
+                  <span class="texte">{modele.nom}</span>
+                </button>
+                <span class="outils">
+                  <button class="outil" title="Nouvelle note depuis ce modèle" aria-label={`Nouvelle note depuis le modèle ${modele.nom}`} onclick={() => void nouvelleNote(etat.dossierCourant, modele.nom)}>
+                    <Icone nom="note-plus" taille={14} />
+                  </button>
+                  {#if modele.chemin && !modele.fourni}
+                    <button class="outil" title="Renommer le modèle" aria-label={`Renommer le modèle ${modele.nom}`} onclick={() => (etat.modeleEdite = modele.nom)}>
+                      <Icone nom="crayon" taille={13} />
+                    </button>
+                  {/if}
+                  {#if modele.chemin}
+                    <button
+                      class="outil"
+                      title={modele.fourni ? "Revenir au modèle fourni" : "Mettre le modèle à la corbeille"}
+                      aria-label={`Mettre à la corbeille le modèle ${modele.nom}`}
+                      onclick={() => void supprimerModele(modele)}
+                    >
+                      <Icone nom="corbeille" taille={13} />
+                    </button>
+                  {/if}
+                </span>
+              {/if}
             </div>
           {/each}
         </div>
@@ -209,12 +288,26 @@
 
 <style>
   aside {
+    position: relative;
     width: 256px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
     background: var(--fond-lateral);
     border-right: 1px solid var(--bord);
+  }
+  .poignee {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -3px;
+    width: 6px;
+    z-index: 5;
+    cursor: col-resize;
+  }
+  .poignee:hover,
+  .poignee.tire {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
   }
   .titre {
     height: var(--hauteur-titre);
@@ -383,13 +476,27 @@
   .modele .texte::first-letter {
     text-transform: uppercase;
   }
-  .modele .modifier {
-    visibility: hidden;
+  .modele .outils {
+    display: none;
     flex-shrink: 0;
   }
-  .modele:hover .modifier,
-  .modele .modifier:focus-visible {
-    visibility: visible;
+  .modele:hover .outils,
+  .modele:focus-within .outils {
+    display: flex;
+  }
+  .modele .outil {
+    width: 22px;
+    height: 22px;
+  }
+  .modele.actif .raccourci {
+    background: var(--fond-actif);
+    color: var(--texte);
+  }
+  .modele .saisie input {
+    flex: 1;
+    min-width: 0;
+    height: 22px;
+    padding: 0 4px;
   }
   .arbre {
     flex: 1;

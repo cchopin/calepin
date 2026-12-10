@@ -2,6 +2,10 @@
 
 ## 0.5.1 - 2026-12-10
 
+- Modèles : un clic sur un modèle l'ouvre sans créer de note (aperçu pour un modèle fourni). Au survol : créer une note, renommer, mettre à la corbeille.
+- Barre latérale : crayon et corbeille au survol d'une note ou d'un dossier.
+- Onglets de passage : une note ouverte d'un simple clic s'affiche dans un onglet au titre en italique, remplacé par la note suivante. Cliquer dans la note, y écrire ou double-cliquer la garde ouverte.
+- Barre latérale redimensionnable : glisser son bord droit, double-clic pour revenir à la largeur d'origine.
 - Clic droit sur un onglet : fermer cet onglet, les autres, ceux de droite ou tous, et montrer la note dans la barre latérale.
 - Ajouter un espace : dans le dépôt qui réunit vos espaces, le dialogue ne demande plus d'adresse de dépôt. Il indique le dépôt que l'espace suivra.
 
