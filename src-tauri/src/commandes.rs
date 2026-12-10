@@ -75,6 +75,7 @@ impl Etat {
     /// autorise l'affichage des images des espaces et relance leur surveillance.
     pub fn appliquer_espaces(&self, app: &AppHandle) {
         let espaces = self.config.lock().unwrap().espaces.clone();
+        modeles::definir_espaces(espaces.iter().map(|e| (e.id.clone(), e.chemin.clone())).collect());
         for espace in &espaces {
             if let Err(e) = app.asset_protocol_scope().allow_directory(&espace.chemin, true) {
                 eprintln!("images de l'espace {} inaccessibles : {e}", espace.nom);
@@ -1007,6 +1008,6 @@ pub fn associer_modele(etat: State<'_, Etat>, espace: String, dossier: String, m
 
 /// Crée au besoin le fichier du modèle dans l'espace et renvoie son chemin, pour l'ouvrir.
 #[tauri::command(async)]
-pub fn preparer_modele(etat: State<'_, Etat>, espace: String, nom: String) -> Resultat<String> {
+pub fn preparer_modele(etat: State<'_, Etat>, espace: String, nom: String) -> Resultat<modeles::Emplacement> {
     modeles::preparer(&etat.racine(&espace)?, &nom)
 }

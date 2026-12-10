@@ -648,10 +648,11 @@ export function ouvrirPalette(mode: ModePalette = { genre: "tout" }) {
 export async function ouvrirModele(nom: string) {
   const espace = etat.espaceActif;
   if (!espace) return;
-  const chemin = await essayer(() => api.preparerModele(espace, nom));
-  if (chemin === undefined) return;
+  const fichier = await essayer(() => api.preparerModele(espace, nom));
+  if (fichier === undefined) return;
   await rafraichirArbre();
-  await ouvrirNote(espace, chemin);
+  // Le modèle s'ouvre là où il est rangé, qui peut être un autre espace.
+  await ouvrirNote(fichier.espace ?? espace, fichier.chemin);
 }
 
 export function basculerSectionModeles() {
@@ -662,7 +663,8 @@ export function basculerSectionModeles() {
 /** Met à la corbeille le fichier d'un modèle : un modèle fourni retrouve alors son texte d'origine. */
 async function supprimerModele(modele: api.Modele) {
   if (!modele.chemin) return;
-  await supprimer({ nom: `${modele.nom}.md`, chemin: modele.chemin, dossier: false, enfants: [] }, "modele");
+  const noeud = { nom: `${modele.nom}.md`, chemin: modele.chemin, dossier: false, enfants: [] };
+  await supprimer(noeud, "modele", modele.espace ?? etat.espaceActif);
   await rafraichirArbre();
 }
 
@@ -871,8 +873,7 @@ export async function deplacer(chemin: string, destination: string) {
   await rafraichirArbre();
 }
 
-export async function supprimer(noeud: api.Noeud, genre: "note" | "modele" = "note") {
-  const espace = etat.espaceActif;
+export async function supprimer(noeud: api.Noeud, genre: "note" | "modele" = "note", espace = etat.espaceActif) {
   if (!espace) return;
   const accord = await ask(
     noeud.dossier
@@ -895,6 +896,7 @@ export async function supprimer(noeud: api.Noeud, genre: "note" | "modele" = "no
     ecritures.delete(o.id);
   }
   await essayer(() => api.supprimer(espace, noeud.chemin));
+  if (genre === "modele") return;
   if (remplacerPrefixe(etat.dossierCourant, noeud.chemin, "") !== null) etat.dossierCourant = "";
   await rafraichirArbre();
   // Une note supprimée ne doit pas rester lisible par son lien : son partage s'arrête avec elle.

@@ -249,9 +249,9 @@ La vue « Tags » (barre latérale, ou Cmd+Maj+T) liste les tags de tous les esp
 
 ### Modèles
 
-Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaque espace. Quatre sont fournis : note simple, réunion, incident, journal.
+Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` d'un espace, et ils servent dans tous les espaces. Si deux espaces ont un modèle du même nom, celui de l'espace affiché l'emporte, puis le premier dans l'ordre des espaces. Un modèle créé est rangé dans l'espace affiché ; il se modifie et se supprime depuis n'importe lequel. Quatre sont fournis : note simple, réunion, incident, journal.
 
-- **Section « Modèles »** : en bas de la barre latérale, la liste des modèles de l'espace. Un clic sur un modèle crée une note à partir de lui, dans le dossier courant ; le crayon l'ouvre pour le modifier ; le « + » en crée un. Clic droit : mettre un modèle à la corbeille, ou revenir au texte d'origine d'un modèle fourni.
+- **Section « Modèles »** : en bas de la barre latérale, la liste des modèles, communs à tous les espaces. Un clic sur un modèle crée une note à partir de lui, dans le dossier courant ; le crayon l'ouvre pour le modifier ; le « + » en crée un. Clic droit : mettre un modèle à la corbeille, ou revenir au texte d'origine d'un modèle fourni.
 - **Créer depuis un modèle** : la flèche à côté du bouton « Nouvelle note », le clic droit sur un dossier (« Nouvelle note depuis un modèle... »), le menu Fichier ou la palette.
 - **Modèle par défaut d'un dossier** : clic droit sur le dossier, « Modèle par défaut... ». Toute note créée dans ce dossier ou ses sous-dossiers le reçoit (par exemple le modèle d'incident pour `Incidents/`). La palette propose aussi « Modèle par défaut de l'espace... ». Ces choix sont notés dans `.carnet/reglages.json`, donc synchronisés avec l'espace.
 - **Modifier ou créer un modèle** : « Modifier un modèle... » dans la palette. Un modèle fourni est d'abord copié dans l'espace ; taper un nouveau nom crée un modèle.

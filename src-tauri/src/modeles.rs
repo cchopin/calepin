@@ -1,5 +1,6 @@
-//! Modèles de notes : fichiers Markdown de `.carnet/modeles/` dans l'espace, complétés par les
-//! modèles fournis. Un dossier peut avoir un modèle par défaut, noté dans `.carnet/reglages.json`.
+//! Modèles de notes : fichiers Markdown de `.carnet/modeles/` des espaces, complétés par les
+//! modèles fournis. Un modèle rangé dans un espace sert dans tous : à nom égal, celui de l'espace
+//! où l'on se trouve l'emporte, puis le premier dans l'ordre des espaces. Un dossier peut avoir un modèle par défaut, noté dans `.carnet/reglages.json`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,6 +13,36 @@ use crate::erreur::{Erreur, Resultat};
 use crate::liens::cle;
 
 pub const DOSSIER: &str = ".carnet/modeles";
+
+/// Espaces connus (identifiant, dossier), dans l'ordre de la configuration.
+#[cfg(not(test))]
+static ESPACES: std::sync::RwLock<Vec<(String, PathBuf)>> = std::sync::RwLock::new(Vec::new());
+// Dans les tests, chaque test a sa propre liste : ils tournent en parallèle.
+#[cfg(test)]
+thread_local! {
+    static ESPACES: std::cell::RefCell<Vec<(String, PathBuf)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn espaces() -> Vec<(String, PathBuf)> {
+    #[cfg(not(test))]
+    return ESPACES.read().map(|e| e.clone()).unwrap_or_default();
+    #[cfg(test)]
+    return ESPACES.with(|e| e.borrow().clone());
+}
+
+/// À appeler quand la liste des espaces change : leurs modèles servent dans tous.
+pub fn definir_espaces(espaces: Vec<(String, PathBuf)>) {
+    #[cfg(not(test))]
+    if let Ok(mut connus) = ESPACES.write() {
+        *connus = espaces;
+    }
+    #[cfg(test)]
+    ESPACES.with(|e| *e.borrow_mut() = espaces);
+}
+
+fn autres_espaces(racine: &Path) -> Vec<(String, PathBuf)> {
+    espaces().into_iter().filter(|(_, chemin)| chemin != racine).collect()
+}
 const REGLAGES: &str = ".carnet/reglages.json";
 
 pub const NOTE_SIMPLE: &str = "# {{titre}}\n\n";
@@ -59,6 +90,15 @@ pub struct Modele {
     pub personnalise: bool,
     /// Fichier du modèle dans l'espace, s'il en a un.
     pub chemin: Option<String>,
+    /// Espace qui range ce fichier, s'il n'est pas celui où l'on se trouve.
+    pub espace: Option<String>,
+}
+
+/// Fichier d'un modèle : son chemin dans son espace, et cet espace s'il n'est pas celui demandé.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Emplacement {
+    pub espace: Option<String>,
+    pub chemin: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -94,38 +134,56 @@ fn fichiers(racine: &Path) -> Vec<(String, PathBuf)> {
     trouves
 }
 
-fn fichier(racine: &Path, nom: &str) -> Option<(String, PathBuf)> {
+/// Fichiers de modèles de tous les espaces, ceux de `racine` d'abord, un seul par nom :
+/// (nom, chemin, espace qui le range s'il n'est pas `racine`).
+fn tous(racine: &Path) -> Vec<(String, PathBuf, Option<String>)> {
+    let mut trouves: Vec<(String, PathBuf, Option<String>)> =
+        fichiers(racine).into_iter().map(|(base, chemin)| (base, chemin, None)).collect();
+    for (id, autre) in autres_espaces(racine) {
+        for (base, chemin) in fichiers(&autre) {
+            if !trouves.iter().any(|(connu, _, _)| cle(connu) == cle(&base)) {
+                trouves.push((base, chemin, Some(id.clone())));
+            }
+        }
+    }
+    trouves
+}
+
+fn fichier(racine: &Path, nom: &str) -> Option<(String, PathBuf, Option<String>)> {
     let voulu = cle(nom);
-    fichiers(racine).into_iter().find(|(base, _)| cle(base) == voulu)
+    tous(racine).into_iter().find(|(base, _, _)| cle(base) == voulu)
 }
 
 pub fn lister(racine: &Path) -> Vec<Modele> {
-    let presents = fichiers(racine);
+    let presents = tous(racine);
     let chemin = |base: &str| format!("{DOSSIER}/{base}.md");
     let mut modeles: Vec<Modele> = fournis()
         .iter()
         .map(|(nom, _)| {
-            let fichier = presents.iter().find(|(base, _)| cle(base) == cle(nom));
+            let fichier = presents.iter().find(|(base, _, _)| cle(base) == cle(nom));
             Modele {
                 nom: nom.to_string(),
                 fourni: true,
                 personnalise: fichier.is_some(),
-                chemin: fichier.map(|(base, _)| chemin(base)),
+                chemin: fichier.map(|(base, _, _)| chemin(base)),
+                espace: fichier.and_then(|(_, _, espace)| espace.clone()),
             }
         })
         .collect();
-    for (base, _) in presents {
-        if !fournis().iter().any(|(nom, _)| cle(nom) == cle(&base)) {
-            modeles.push(Modele { chemin: Some(chemin(&base)), nom: base, fourni: false, personnalise: true });
-        }
-    }
+    let mut propres: Vec<Modele> = presents
+        .into_iter()
+        .filter(|(base, _, _)| !fournis().iter().any(|(nom, _)| cle(nom) == cle(base)))
+        .map(|(base, _, espace)| Modele { chemin: Some(chemin(&base)), nom: base, fourni: false, personnalise: true, espace })
+        .collect();
+    propres.sort_by_key(|m| cle(&m.nom));
+    modeles.extend(propres);
     modeles
 }
 
 /// Texte d'un modèle : le fichier de l'espace, sinon le modèle fourni. Le nom se compare sans
 /// casse ni accents (`reunion.md` vaut `réunion.md`).
 pub fn lire(racine: &Path, nom: &str) -> Option<String> {
-    if let Some((_, chemin)) = fichier(racine, nom) {
+    if let Some((_, chemin, _)) = fichier(racine, nom) {
         if let Ok(texte) = fs::read_to_string(chemin) {
             return Some(texte);
         }
@@ -198,9 +256,9 @@ pub fn suivre(racine: &Path, ancien: &str, nouveau: &str) -> Resultat<()> {
 
 /// Rend un modèle modifiable : crée son fichier dans l'espace s'il n'existe pas (copie du modèle
 /// fourni, ou modèle neuf) et renvoie son chemin dans l'espace.
-pub fn preparer(racine: &Path, nom: &str) -> Resultat<String> {
-    if let Some((base, _)) = fichier(racine, nom) {
-        return Ok(format!("{DOSSIER}/{base}.md"));
+pub fn preparer(racine: &Path, nom: &str) -> Resultat<Emplacement> {
+    if let Some((base, _, espace)) = fichier(racine, nom) {
+        return Ok(Emplacement { espace, chemin: format!("{DOSSIER}/{base}.md") });
     }
     let nom = crate::fichiers::valider_nom(nom)?;
     let nom = nom.strip_suffix(".md").unwrap_or(nom);
@@ -208,7 +266,7 @@ pub fn preparer(racine: &Path, nom: &str) -> Resultat<String> {
     fs::create_dir_all(racine.join(DOSSIER))?;
     let relatif = format!("{DOSSIER}/{nom}.md");
     crate::fichiers::ecrire(racine, &relatif, contenu)?;
-    Ok(relatif)
+    Ok(Emplacement { espace: None, chemin: relatif })
 }
 
 /// Remplit un modèle pour une note ordinaire. Les variables propres aux réunions sont vides.
@@ -263,6 +321,29 @@ mod tests {
     }
 
     #[test]
+    fn un_modele_d_un_espace_sert_dans_les_autres() {
+        let (a, b, c) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        for (d, nom, texte) in [(&a, "audit", "audit de a"), (&b, "Audit", "audit de b"), (&b, "pentest", "pentest de b"), (&b, "réunion", "réunion de b")] {
+            fs::create_dir_all(d.path().join(DOSSIER)).unwrap();
+            fs::write(d.path().join(DOSSIER).join(format!("{nom}.md")), texte).unwrap();
+        }
+        definir_espaces(vec![("a".into(), a.path().into()), ("b".into(), b.path().into()), ("c".into(), c.path().into())]);
+        // Depuis a : son audit l'emporte, le reste vient de b.
+        assert_eq!(lire(a.path(), "audit").as_deref(), Some("audit de a"));
+        assert_eq!(lire(a.path(), "pentest").as_deref(), Some("pentest de b"));
+        assert_eq!(lire(a.path(), "réunion").as_deref(), Some("réunion de b"));
+        let vus: Vec<(String, Option<String>)> = lister(a.path()).into_iter().filter(|m| m.personnalise).map(|m| (m.nom, m.espace)).collect();
+        assert_eq!(vus, [("réunion".into(), Some("b".into())), ("audit".into(), None), ("pentest".into(), Some("b".into()))]);
+        // Depuis c, qui n'en a aucun : le premier espace qui en a un.
+        assert_eq!(lire(c.path(), "audit").as_deref(), Some("audit de a"));
+        assert_eq!(preparer(c.path(), "Pentest").unwrap(), Emplacement { espace: Some("b".into()), chemin: format!("{DOSSIER}/pentest.md") });
+        // Un modèle neuf est rangé dans l'espace où l'on se trouve.
+        assert_eq!(preparer(c.path(), "veille").unwrap(), Emplacement { espace: None, chemin: format!("{DOSSIER}/veille.md") });
+        assert!(associer(c.path(), "Tests", Some("pentest")).is_ok());
+        definir_espaces(Vec::new());
+    }
+
+    #[test]
     fn remplit_les_variables_d_une_note_ordinaire() {
         let texte = remplir(INCIDENT, "Panne SQL", quand());
         assert!(texte.starts_with("---\ndate: 2026-12-09\ntype: incident\n"));
@@ -310,12 +391,12 @@ mod tests {
     #[test]
     fn prepare_un_modele_pour_le_modifier() {
         let d = tempfile::tempdir().unwrap();
-        assert_eq!(preparer(d.path(), "incident").unwrap(), ".carnet/modeles/incident.md");
+        assert_eq!(preparer(d.path(), "incident").unwrap().chemin, ".carnet/modeles/incident.md");
         assert_eq!(fs::read_to_string(d.path().join(".carnet/modeles/incident.md")).unwrap(), INCIDENT);
         fs::write(d.path().join(".carnet/modeles/incident.md"), "modifié").unwrap();
-        assert_eq!(preparer(d.path(), "Incident").unwrap(), ".carnet/modeles/incident.md");
+        assert_eq!(preparer(d.path(), "Incident").unwrap().chemin, ".carnet/modeles/incident.md");
         assert_eq!(lire(d.path(), "incident").as_deref(), Some("modifié"));
-        assert_eq!(preparer(d.path(), "Audit").unwrap(), ".carnet/modeles/Audit.md");
+        assert_eq!(preparer(d.path(), "Audit").unwrap().chemin, ".carnet/modeles/Audit.md");
         assert_eq!(lire(d.path(), "audit").as_deref(), Some(NOTE_SIMPLE));
         assert!(preparer(d.path(), "a/b").is_err());
     }

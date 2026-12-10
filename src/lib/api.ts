@@ -227,8 +227,10 @@ export interface Modele {
   nom: string;
   fourni: boolean;
   personnalise: boolean;
-  /** Fichier du modèle dans l'espace, s'il en a un. */
+  /** Fichier du modèle dans son espace, s'il en a un. */
   chemin: string | null;
+  /** Espace qui range ce fichier, s'il n'est pas celui demandé. */
+  espace: string | null;
 }
 
 /** Ligne d'une autre note qui cite le titre de la note sans lien. */
@@ -256,7 +258,7 @@ export const notesDuTag = (tag: string, espace: string | null) => invoke<NoteLis
 export const listerModeles = (espace: string) => invoke<ModelesEspace>("lister_modeles", { espace });
 export const associerModele = (espace: string, dossier: string, modele: string | null) =>
   invoke<void>("associer_modele", { espace, dossier, modele });
-export const preparerModele = (espace: string, nom: string) => invoke<string>("preparer_modele", { espace, nom });
+export const preparerModele = (espace: string, nom: string) => invoke<{ espace: string | null; chemin: string }>("preparer_modele", { espace, nom });
 export const creerDossier = (espace: string, dossier: string, nom: string) =>
   invoke<string>("creer_dossier", { espace, dossier, nom });
 export const renommer = (espace: string, chemin: string, nom: string) =>

@@ -173,7 +173,7 @@
     ];
   });
 
-  const origine = (m: api.Modele) => (!m.fourni ? "de l'espace" : m.personnalise ? "fourni, modifié" : "fourni");
+  const origine = (m: api.Modele) => (!m.fourni ? "personnel" : m.personnalise ? "fourni, modifié" : "fourni");
 
   const lignes = $derived.by((): Ligne[] => {
     const courant = mode;
