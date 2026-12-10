@@ -2,9 +2,9 @@
 # Sur une étiquette de version, l'application est ajoutée à la version publiée.
 name: Windows
 
+# Pour un essai sans publier : onglet Actions, « Run workflow », sur la branche voulue.
 on:
   push:
-    branches: [windows]
     tags: ["v*"]
   workflow_dispatch:
 
