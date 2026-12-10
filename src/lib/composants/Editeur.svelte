@@ -342,7 +342,8 @@
     };
     pont.insererBloc = (bloc) => {
       if (!vue || courant === null) return;
-      vue.dispatch({ ...insertionBloc(vue.state, bloc), scrollIntoView: true, userEvent: "input" });
+      // Depuis un menu, le curseur est souvent au milieu d'une phrase : elle n'est pas coupée.
+      vue.dispatch({ ...insertionBloc(vue.state, bloc, true), scrollIntoView: true, userEvent: "input" });
       vue.focus();
     };
     pont.allerALigne = (numero) => {

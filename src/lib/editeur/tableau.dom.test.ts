@@ -384,6 +384,20 @@ describe("réalignement et insertion", () => {
     }
   });
 
+  it("insère après la ligne sans la couper, à la demande", () => {
+    const cas: [string, number, string][] = [
+      ["de|but", 2, "de|but\n\nBLOC\n"],
+      ["de|but\nsuite", 2, "de|but\n\nBLOC\n\nsuite"],
+      ["de|but\n\nsuite", 2, "de|but\n\nBLOC\n\nsuite"],
+      ["texte\n\nsuite", 6, "texte\n\nBLOC\n\nsuite"],
+      ["", 0, "BLOC\n"],
+    ];
+    for (const [doc, curseur, attendu] of cas) {
+      const etat = etatDe(doc, curseur);
+      expect(appliquer(etat, insertionBloc(etat, "BLOC", true)), JSON.stringify(doc)).toBe(attendu);
+    }
+  });
+
   it("place le curseur après le bloc", () => {
     const etat = etatDe("a\n\n\nb", 3);
     const suivant = etat.update(insertionBloc(etat, "BLOC")).state;

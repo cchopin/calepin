@@ -573,10 +573,18 @@ export function reformaterTableaux(etat: EditorState): ChangeSpec[] {
   return modifications;
 }
 
-/** Texte à insérer et position du curseur pour placer un bloc sur ses propres lignes. */
-export function insertionBloc(etat: EditorState, bloc: string): { changes: ChangeSpec; selection: { anchor: number } } {
-  const { from, to } = etat.selection.main;
+/**
+ * Texte à insérer et position du curseur pour placer un bloc sur ses propres lignes.
+ * Avec `apresLaLigne`, un curseur posé au milieu d'une ligne ne la coupe pas : le bloc la suit.
+ */
+export function insertionBloc(
+  etat: EditorState,
+  bloc: string,
+  apresLaLigne = false,
+): { changes: ChangeSpec; selection: { anchor: number } } {
   const doc = etat.doc;
+  let { from, to } = etat.selection.main;
+  if (apresLaLigne && from === to && from !== doc.lineAt(from).from) from = to = doc.lineAt(from).to;
   const avant = doc.lineAt(from);
   const apres = doc.lineAt(to);
 
