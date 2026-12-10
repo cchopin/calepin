@@ -116,7 +116,7 @@ fn parcourir(racine: &Path, dossier: &Path, actions: &mut Vec<Action>) -> Result
             }
             // Une note illisible (encodage) est laissée de côté sans interrompre le relevé.
             if let Ok(texte) = fs::read_to_string(&chemin) {
-                let relatif = chemin.strip_prefix(racine).unwrap_or(&chemin).to_string_lossy().into_owned();
+                let relatif = crate::fichiers::relatif(racine, &chemin);
                 actions.extend(extraire(&relatif, &texte));
             }
         }

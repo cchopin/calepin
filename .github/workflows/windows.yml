@@ -27,7 +27,7 @@ jobs:
         run: npm test
       - name: Tests Rust
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --no-fail-fast
       - name: Compilation
         run: npm run tauri build -- --bundles nsis
       - name: Archive portable

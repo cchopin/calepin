@@ -125,7 +125,7 @@ fn expliquer(stderr: &str) -> String {
 }
 
 static URL_ADMISE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:https://|ssh://|file://|/|[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+:)[^\s]+$").unwrap());
+    LazyLock::new(|| Regex::new(r"^(?:https://|ssh://|file://|/|[A-Za-z]:[\\/]|[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+:)[^\s]+$").unwrap());
 
 /// Refuse les adresses qui pourraient être prises pour une option ou un transport exotique.
 pub fn valider_url(url: &str) -> Resultat<&str> {
@@ -292,10 +292,8 @@ pub fn depot_de(racine: &Path) -> Depot {
     let (Ok(sommet), Ok(ici)) = (sommet.canonicalize(), racine.canonicalize()) else {
         return seul();
     };
-    match ici.strip_prefix(&sommet).ok().and_then(Path::to_str) {
-        Some(prefixe) if !prefixe.is_empty() && sommet.join(".carnet").is_dir() => {
-            Depot { racine: sommet, prefixe: prefixe.to_string() }
-        }
+    match ici.strip_prefix(&sommet).ok().map(|_| crate::fichiers::relatif(&sommet, &ici)) {
+        Some(prefixe) if !prefixe.is_empty() && sommet.join(".carnet").is_dir() => Depot { racine: sommet, prefixe },
         _ => seul(),
     }
 }
@@ -887,8 +885,7 @@ fn mettre_en_clair(racine: &Path, secret: &str) -> Resultat<()> {
     // tiendrait chaque note pour modifiée. Le contenu enregistré, lui, ne change pas.
     let mut chemins = Vec::new();
     for fait in &faits {
-        let relatif = fait.strip_prefix(racine).unwrap_or(fait);
-        chemins.extend_from_slice(relatif.to_string_lossy().as_bytes());
+        chemins.extend_from_slice(crate::fichiers::relatif(racine, fait).as_bytes());
         chemins.push(0);
     }
     let ajout = git_avec_entree(racine, &["add", "--pathspec-from-file=-", "--pathspec-file-nul"], chemins)?;
@@ -1064,7 +1061,7 @@ pub fn resoudre(racine: &Path, chemin: &str, choix: Choix, horodatage: &str) -> 
             if cible.exists() {
                 let copie = chemin_copie(&cible, horodatage);
                 std::fs::copy(&cible, &copie)?;
-                let relatif = copie.strip_prefix(racine).unwrap_or(&copie).to_string_lossy().into_owned();
+                let relatif = crate::fichiers::relatif(racine, &copie);
                 git_ok(racine, &["add", "--", &relatif])?;
             }
             prendre_distante()?;
@@ -1555,7 +1552,7 @@ mod tests {
     fn range_le_token_par_l_assistant_et_le_relit() {
         let d = tempfile::tempdir().unwrap();
         let coffre = d.path().join("coffre");
-        let assistant = format!("credential.helper=store --file={}", coffre.display());
+        let assistant = format!("credential.helper=store --file={}", crate::systeme::pour_git(&coffre));
         let token = faux_token();
         enregistrer_token_avec(d.path(), "https://github.com/u/notes.git", &token, &assistant).unwrap();
         assert!(fs::read_to_string(&coffre).unwrap().contains("@github.com"));

@@ -47,7 +47,8 @@ pub fn resoudre(racine: &Path, relatif: &str) -> Resultat<PathBuf> {
     Ok(chemin)
 }
 
-fn relatif(racine: &Path, chemin: &Path) -> String {
+/// Chemin dans l'espace, toujours écrit avec des barres obliques, quel que soit le système.
+pub(crate) fn relatif(racine: &Path, chemin: &Path) -> String {
     chemin
         .strip_prefix(racine)
         .unwrap_or(chemin)
