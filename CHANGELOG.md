@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- Tableaux : le code entre accents graves, le gras, l'italique et le barré sont mis en forme dans les cellules. Les signes Markdown réapparaissent dans la cellule en cours de saisie.
 - Modèles : un modèle fourni s'ouvre dans un onglet comme les autres, au lieu d'une fenêtre d'aperçu. Au premier clic, il est copié dans l'espace.
 
 ## 0.5.3 - 2026-12-10

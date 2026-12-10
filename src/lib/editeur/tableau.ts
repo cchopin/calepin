@@ -22,6 +22,7 @@ import {
 } from "../tableaux/modele";
 import { borner, type Largeurs } from "../tableaux/largeurs";
 import { liensDeLigne } from "./liens-internes";
+import { morceaux, peutEtreMisEnForme } from "../tableaux/enligne";
 
 export interface EntreeMenu {
   libelle: string;
@@ -84,39 +85,55 @@ function creerCellule(): HTMLElement {
   return cellule;
 }
 
+const CLASSES: Record<string, string> = {
+  marque: "cm-crochet",
+  code: "cm-code-en-ligne",
+  gras: "cm-gras",
+  italique: "cm-italique",
+  barre: "cm-barre",
+};
+
+function morceau(classe: string, contenu: string, cible?: string): HTMLElement {
+  const element = document.createElement("span");
+  element.className = classe;
+  element.textContent = contenu;
+  if (cible !== undefined) element.dataset.interne = cible;
+  return element;
+}
+
+/** Code, gras, italique et barré d'un passage sans lien. */
+function miseEnForme(texte: string): (string | HTMLElement)[] {
+  if (!peutEtreMisEnForme(texte)) return texte === "" ? [] : [texte];
+  return morceaux(texte).map((m) => (m.genre === "texte" ? m.texte : morceau(CLASSES[m.genre], m.texte)));
+}
+
 /**
- * Montre les liens `[[note]]` d'une cellule comme dans le reste de la note. Les crochets restent
- * dans le texte de la cellule, seulement masqués : ce qu'on lit dans la grille est toujours le source.
+ * Montre les liens `[[note]]` et la mise en forme d'une cellule comme dans le reste de la note.
+ * Les signes Markdown restent dans le texte de la cellule, seulement masqués : ce qu'on lit dans
+ * la grille est toujours le source.
  */
 function decorer(hote: Hote, cellule: HTMLElement) {
   const texte = cellule.textContent ?? "";
   const liens = hote.liens && hote.vue && texte.includes("[[") ? liensDeLigne(texte) : [];
-  if (liens.length === 0) {
-    // Une cellule sans lien redevient du texte simple.
-    if (cellule.firstElementChild) cellule.textContent = texte;
-    return;
-  }
-  const morceaux: (string | HTMLElement)[] = [];
-  const morceau = (classe: string, contenu: string, cible?: string) => {
-    const element = document.createElement("span");
-    element.className = classe;
-    element.textContent = contenu;
-    if (cible !== undefined) element.dataset.interne = cible;
-    return element;
-  };
+  const contenu: (string | HTMLElement)[] = [];
   let position = 0;
   for (const lien of liens) {
-    if (lien.debut > position) morceaux.push(texte.slice(position, lien.debut));
+    contenu.push(...miseEnForme(texte.slice(position, lien.debut)));
     const classe = hote.liens!.existe(hote.vue!.state, lien.cible) ? "cm-lien cm-lien-interne" : "cm-lien cm-lien-interne cm-lien-absent";
-    morceaux.push(
+    contenu.push(
       morceau("cm-crochet", texte.slice(lien.debut, lien.debutTexte)),
       morceau(classe, texte.slice(lien.debutTexte, lien.finTexte), lien.cible),
       morceau("cm-crochet", texte.slice(lien.finTexte, lien.fin)),
     );
     position = lien.fin;
   }
-  if (position < texte.length) morceaux.push(texte.slice(position));
-  cellule.replaceChildren(...morceaux);
+  contenu.push(...miseEnForme(texte.slice(position)));
+  if (contenu.every((m) => typeof m === "string")) {
+    // Une cellule sans lien ni mise en forme redevient du texte simple.
+    if (cellule.firstElementChild) cellule.textContent = texte;
+    return;
+  }
+  cellule.replaceChildren(...contenu);
 }
 
 const entetesDe = (hote: Hote) => cellulesDe(hote).slice(0, hote.alignements.length).map(texteDe);
