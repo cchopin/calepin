@@ -5,7 +5,7 @@ import { yamlFrontmatter } from "@codemirror/lang-yaml";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
-import { apercu } from "./apercu";
+import { actualiserApercu, apercu } from "./apercu";
 import { type EntreeMenu, insertionBloc, reformaterTableaux } from "./tableau";
 
 const TABLEAU = ["| Base   | Taille |", "| ------ | -----: |", "| ventes |    120 |", "| rh     |      8 |"].join("\n");
@@ -16,6 +16,10 @@ let menu: EntreeMenu[] = [];
 
 const langage = () => yamlFrontmatter({ content: markdown({ base: markdownLanguage }) });
 
+let ouverts: string[] = [];
+let absentes = ["Absente"];
+const lienInterne = { existe: (_e: EditorState, cible: string) => !absentes.includes(cible), ouvrir: (_e: EditorState, cible: string) => void ouverts.push(cible) };
+
 function monter(doc = DOC) {
   const parent = document.body.appendChild(document.createElement("div"));
   vue = new EditorView({
@@ -25,7 +29,7 @@ function monter(doc = DOC) {
       extensions: [
         history(),
         langage(),
-        apercu({ urlImage: () => null, ouvrirLien: () => {}, menu: (_x, _y, entrees) => (menu = entrees), exporter: async () => {}, signaler: () => {} }),
+        apercu({ urlImage: () => null, ouvrirLien: () => {}, menu: (_x, _y, entrees) => (menu = entrees), exporter: async () => {}, signaler: () => {}, lienInterne }),
       ],
     }),
   });
@@ -58,6 +62,8 @@ afterEach(() => {
   vue?.destroy();
   document.body.innerHTML = "";
   menu = [];
+  ouverts = [];
+  absentes = ["Absente"];
 });
 
 describe("grille de tableau", () => {
@@ -214,6 +220,66 @@ describe("grille de tableau", () => {
     expect(v.state.doc.toString().startsWith("Un titre plus long\n\n| Base")).toBe(true);
   });
 });
+
+describe("liens internes dans un tableau", () => {
+  const AVEC_LIENS = ["| Sujet | Notes |", "| --- | --- |", "| Infra | [[Réseau]], [[Plan\\|le plan]] et [[Absente]] |"].join("\n");
+  const clic = (cible: Element, options: MouseEventInit = {}) =>
+    cible.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...options }));
+
+  it("montre les liens sans leurs crochets, et garde le source intact", () => {
+    const v = monter(`${AVEC_LIENS}\n`);
+    const cellule = cellules(v)[3];
+    const liens = [...cellule.querySelectorAll<HTMLElement>(".cm-lien-interne")];
+    expect(liens.map((l) => l.textContent)).toEqual(["Réseau", "le plan", "Absente"]);
+    expect(liens.map((l) => l.dataset.interne)).toEqual(["Réseau", "Plan", "Absente"]);
+    expect(liens.map((l) => l.classList.contains("cm-lien-absent"))).toEqual([false, false, true]);
+    // Les crochets sont masqués, pas retirés : la cellule contient toujours le source.
+    expect(cellule.textContent).toBe("[[Réseau]], [[Plan|le plan]] et [[Absente]]");
+    expect([...cellule.querySelectorAll(".cm-crochet")].map((c) => c.textContent)).toEqual(["[[", "]]", "[[Plan|", "]]", "[[", "]]"]);
+    expect(cellules(v)[2].firstElementChild).toBeNull();
+  });
+
+  it("reprend l'existence des notes quand la liste des notes arrive ou change", () => {
+    absentes = ["Absente", "Réseau"];
+    const v = monter(`${AVEC_LIENS}\n`);
+    const absents = () => [...cellules(v)[3].querySelectorAll(".cm-lien-interne")].map((l) => l.classList.contains("cm-lien-absent"));
+    expect(absents()).toEqual([true, false, true]);
+    absentes = [];
+    v.dispatch({ effects: actualiserApercu.of(null) });
+    expect(absents()).toEqual([false, false, false]);
+  });
+
+  it("ouvre la note au clic, mais pas dans la cellule en cours de saisie", () => {
+    const v = monter(`${AVEC_LIENS}\n`);
+    const cellule = cellules(v)[3];
+    clic(cellule.querySelectorAll(".cm-lien-interne")[1]);
+    expect(ouverts).toEqual(["Plan"]);
+    cellule.focus();
+    clic(cellule.querySelectorAll(".cm-lien-interne")[0]);
+    expect(ouverts).toEqual(["Plan"]);
+    clic(cellule.querySelectorAll(".cm-lien-interne")[0], { metaKey: true });
+    expect(ouverts).toEqual(["Plan", "Réseau"]);
+  });
+
+  it("suit la saisie : un lien tapé apparaît en quittant la cellule, un lien effacé disparaît", () => {
+    const v = monter(`${AVEC_LIENS}\n`);
+    const [, , sujet, notes] = cellules(v);
+    saisir(sujet, "Voir [[Réseau]]");
+    expect(tableauDeLiens(v)).toContain("| Voir [[Réseau]] |");
+    expect(sujet.querySelector(".cm-lien-interne")).toBeNull();
+    sujet.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    expect(sujet.querySelector(".cm-lien-interne")?.textContent).toBe("Réseau");
+
+    saisir(notes, "plus de lien");
+    notes.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    expect(notes.firstElementChild).toBeNull();
+    expect(tableauDeLiens(v)).toContain("| plus de lien");
+    // La grille relue donne toujours le même source.
+    expect(textes(v)).toEqual(["Sujet", "Notes", "Voir [[Réseau]]", "plus de lien"]);
+  });
+});
+
+const tableauDeLiens = (v: EditorView) => v.state.doc.toString();
 
 describe("réalignement et insertion", () => {
   const etatDe = (doc: string, curseur = 0) =>

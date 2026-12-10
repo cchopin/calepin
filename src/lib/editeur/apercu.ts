@@ -308,7 +308,14 @@ export function construire(etat: EditorState, arbre: Tree, options: OptionsAperc
             const source = doc.sliceString(from, to);
             if (analyser(source)) {
               decos.push(
-                Decoration.replace({ widget: new TableauWidget(source, options.menu), block: true }).range(from, to),
+                Decoration.replace({ widget: new TableauWidget(
+                  source,
+                  options.menu,
+                  options.lienInterne,
+                  options.lienInterne && source.includes("[[")
+                    ? liensDeLigne(source.replace(/\n/g, " ")).map((l) => (options.lienInterne!.existe(etat, l.cible) ? "1" : "0")).join("")
+                    : "",
+                ), block: true }).range(from, to),
               );
             }
           }

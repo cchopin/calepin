@@ -152,6 +152,7 @@ pub fn ajouter_espace(
         }
         Ok(())
     })?;
+    declarer_espaces(&config, espaces::depot_partage(&dossier));
     etat.appliquer_espaces(&app);
     Ok(config)
 }
@@ -175,9 +176,38 @@ pub fn creer_espaces_par_defaut(app: AppHandle, etat: State<'_, Etat>) -> Result
 
 #[tauri::command]
 pub fn retirer_espace(app: AppHandle, etat: State<'_, Etat>, id: String) -> Resultat<Config> {
+    let partage = etat.config.lock().unwrap().espace(&id).ok().and_then(|e| espaces::depot_partage(&e.chemin));
     let config = etat.modifier(|c| espaces::retirer(c, &id))?;
+    declarer_espaces(&config, partage);
     etat.appliquer_espaces(&app);
     Ok(config)
+}
+
+/// Après un changement voulu de la liste des espaces : le dépôt partagé concerné la déclare,
+/// pour que les autres Mac la retrouvent.
+fn declarer_espaces(config: &Config, partage: Option<std::path::PathBuf>) {
+    if let Some(racine) = partage {
+        if let Err(e) = espaces::declarer(config, &racine) {
+            eprintln!("espaces du dépôt {} non déclarés : {e}", racine.display());
+        }
+    }
+}
+
+/// Met la liste des espaces en accord avec ce que déclarent les dépôts partagés (au lancement
+/// et après une synchronisation). Renvoie la configuration si elle a changé.
+#[tauri::command(async)]
+pub fn rapprocher_espaces(app: AppHandle, etat: State<'_, Etat>) -> Resultat<Option<Config>> {
+    espaces::declarer_les_absentes(&etat.config.lock().unwrap());
+    let mut essai = etat.config.lock().unwrap().clone();
+    if !espaces::rapprocher(&mut essai) {
+        return Ok(None);
+    }
+    let config = etat.modifier(|c| {
+        espaces::rapprocher(c);
+        Ok(())
+    })?;
+    etat.appliquer_espaces(&app);
+    Ok(Some(config))
 }
 
 /// Renomme un espace et corrige, dans tous les espaces, les liens `[[ancien nom:note]]`.
@@ -194,6 +224,7 @@ pub fn renommer_espace(etat: State<'_, Etat>, id: String, nom: String) -> Result
         let _garde = verrou.lock();
         liens::corriger_espace(&espace.chemin, &notes, &id, &avant, &apres);
     }
+    declarer_espaces(&config, config.espace(&id).ok().and_then(|e| espaces::depot_partage(&e.chemin)));
     Ok(config)
 }
 

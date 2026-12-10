@@ -2,7 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { tick } from "svelte";
 import * as api from "./api";
 import { nomDeBase, titre } from "./chemins";
-import { crochets, enregistrerTout, etat, informer, ouvrirNote, pont } from "./etat.svelte";
+import { crochets, enregistrerTout, etat, informer, ouvrirNote, pont, rapprocherEspaces } from "./etat.svelte";
 import { titreDocument } from "./export";
 import { preparerPartage } from "./partage-note";
 import { actualiserPartages } from "./partage-auto";
@@ -85,6 +85,8 @@ export async function synchroniser(espace: string, manuel = false): Promise<void
     // Avant le commit : la liste des partages, datée, part dans la même synchronisation.
     await mettreAJourLesLiens(espace);
     appliquerBilan(espace, await api.synchroniser(espace), manuel);
+    // La synchronisation peut avoir apporté des espaces créés ou renommés sur un autre Mac.
+    void rapprocherEspaces();
   } catch (e) {
     s.erreur = texteErreur(e);
     // Nouvel essai après le délai habituel, par exemple au retour du réseau.

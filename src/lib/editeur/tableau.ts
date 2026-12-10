@@ -19,6 +19,7 @@ import {
   type Tableau,
   trier,
 } from "../tableaux/modele";
+import { liensDeLigne } from "./liens-internes";
 
 export interface EntreeMenu {
   libelle: string;
@@ -31,7 +32,15 @@ export interface EntreeMenu {
 
 export type OuvrirMenu = (x: number, y: number, entrees: EntreeMenu[]) => void;
 
+/** Liens internes `[[note]]` dans les cellules : la note existe-t-elle, et comment l'ouvrir. */
+export interface LiensTableau {
+  existe: (etat: EditorState, cible: string) => boolean;
+  ouvrir: (etat: EditorState, cible: string) => void;
+}
+
 interface Hote extends HTMLElement {
+  vue?: EditorView;
+  liens?: LiensTableau;
   /** Source Markdown actuellement représenté par la grille. */
   source: string;
   alignements: Alignement[];
@@ -64,6 +73,41 @@ function creerCellule(): HTMLElement {
   cellule.setAttribute("contenteditable", "plaintext-only");
   cellule.spellcheck = false;
   return cellule;
+}
+
+/**
+ * Montre les liens `[[note]]` d'une cellule comme dans le reste de la note. Les crochets restent
+ * dans le texte de la cellule, seulement masqués : ce qu'on lit dans la grille est toujours le source.
+ */
+function decorer(hote: Hote, cellule: HTMLElement) {
+  const texte = cellule.textContent ?? "";
+  const liens = hote.liens && hote.vue && texte.includes("[[") ? liensDeLigne(texte) : [];
+  if (liens.length === 0) {
+    // Une cellule sans lien redevient du texte simple.
+    if (cellule.firstElementChild) cellule.textContent = texte;
+    return;
+  }
+  const morceaux: (string | HTMLElement)[] = [];
+  const morceau = (classe: string, contenu: string, cible?: string) => {
+    const element = document.createElement("span");
+    element.className = classe;
+    element.textContent = contenu;
+    if (cible !== undefined) element.dataset.interne = cible;
+    return element;
+  };
+  let position = 0;
+  for (const lien of liens) {
+    if (lien.debut > position) morceaux.push(texte.slice(position, lien.debut));
+    const classe = hote.liens!.existe(hote.vue!.state, lien.cible) ? "cm-lien cm-lien-interne" : "cm-lien cm-lien-interne cm-lien-absent";
+    morceaux.push(
+      morceau("cm-crochet", texte.slice(lien.debut, lien.debutTexte)),
+      morceau(classe, texte.slice(lien.debutTexte, lien.finTexte), lien.cible),
+      morceau("cm-crochet", texte.slice(lien.finTexte, lien.fin)),
+    );
+    position = lien.fin;
+  }
+  if (position < texte.length) morceaux.push(texte.slice(position));
+  cellule.replaceChildren(...morceaux);
 }
 
 function indicateurTri(hote: Hote, colonne: number): string {
@@ -107,6 +151,8 @@ function rendre(hote: Hote, tableau: Tableau, source: string) {
     if (texteDe(cellule) !== valeur || (cellule !== actif && cellule.textContent !== valeur)) {
       cellule.textContent = valeur;
     }
+    // La cellule en cours de saisie garde son texte tel quel : ses liens sont montrés quand on la quitte.
+    if (cellule !== actif) decorer(hote, cellule);
     const alignement = tableau.alignements[i % n];
     cellule.style.textAlign = alignement ? ALIGNEMENT_CSS[alignement] : "";
   });
@@ -330,10 +376,22 @@ function installer(hote: Hote, vue: EditorView, menu: OuvrirMenu) {
     if (ecrire(hote, vue, formater(trie)) !== null) rendre(hote, trie, formater(trie));
   });
 
+  hote.addEventListener("focusout", (e) => {
+    const cellule = celluleDe(e.target);
+    if (cellule) decorer(hote, cellule);
+  });
+
   hote.addEventListener("mousedown", (e) => {
     // Un clic dans la marge d'une case place le curseur dans sa cellule.
     if (e.target instanceof Element && e.target.closest(".cm-tri")) {
       e.preventDefault();
+      return;
+    }
+    // Un lien s'ouvre au clic ; dans la cellule en cours de saisie, le clic place le curseur et Cmd+clic ouvre.
+    const lien = e.button === 0 && e.target instanceof Element ? e.target.closest<HTMLElement>(".cm-lien-interne") : null;
+    if (lien?.dataset.interne && (e.metaKey || lien.closest(".cm-cellule") !== document.activeElement)) {
+      e.preventDefault();
+      hote.liens?.ouvrir(vue.state, lien.dataset.interne);
       return;
     }
     const cellule = celluleDe(e.target);
@@ -356,12 +414,15 @@ export class TableauWidget extends WidgetType {
   constructor(
     readonly source: string,
     readonly menu: OuvrirMenu,
+    readonly liens?: LiensTableau,
+    /** Lesquelles des notes liées existent : la grille est redessinée quand cela change. */
+    readonly existences = "",
   ) {
     super();
   }
 
   eq(autre: TableauWidget) {
-    return autre.source === this.source;
+    return autre.source === this.source && autre.existences === this.existences;
   }
 
   toDOM(vue: EditorView) {
@@ -370,6 +431,8 @@ export class TableauWidget extends WidgetType {
     hote.setAttribute("contenteditable", "false");
     hote.append(document.createElement("table"));
     hote.alignements = [];
+    hote.vue = vue;
+    hote.liens = this.liens;
     installer(hote, vue, this.menu);
     rendre(hote, analyser(this.source)!, this.source);
     return hote;
@@ -378,6 +441,7 @@ export class TableauWidget extends WidgetType {
   updateDOM(dom: HTMLElement) {
     const tableau = analyser(this.source);
     if (!tableau || !dom.classList.contains("cm-tableau")) return false;
+    (dom as Hote).liens = this.liens;
     rendre(dom as Hote, tableau, this.source);
     return true;
   }
@@ -472,6 +536,10 @@ export const stylesTableau = EditorView.baseTheme({
     "-webkit-user-select": "text",
   },
   ".cm-tableau th .cm-cellule": { paddingRight: "24px" },
+  // Les crochets d'un lien ne se voient que dans la cellule en cours de saisie.
+  ".cm-cellule .cm-crochet": { display: "none" },
+  ".cm-cellule:focus .cm-crochet": { display: "inline", color: "var(--texte-discret)" },
+  ".cm-cellule:not(:focus) .cm-lien-interne": { cursor: "pointer" },
   ".cm-tableau th:focus-within, .cm-tableau td:focus-within": {
     boxShadow: "inset 0 0 0 2px var(--accent)",
   },

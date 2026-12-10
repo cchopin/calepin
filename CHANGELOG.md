@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.4.0 - 2026-12-10
+
+- Plusieurs espaces dans un même dépôt : le dépôt déclare ses espaces (`.carnet/espaces.json`). Un autre Mac qui le clone les retrouve tous, avec leurs noms ; un espace ajouté, renommé ou retiré sur un Mac suit sur les autres.
+- Les liens `[[note]]` s'affichent et s'ouvrent aussi dans les tableaux.
+
 ## 0.3.1 - 2026-12-10
 
 - Supprimer une note partagée, ou un dossier qui en contient, arrête son partage : le lien et ses images disparaissent de GitHub. Si GitHub est injoignable ou le token absent, Carnet le signale et le lien reste listé pour être arrêté.

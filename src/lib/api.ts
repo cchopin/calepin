@@ -101,6 +101,7 @@ export interface Modification {
 }
 
 export const lireConfig = () => invoke<Config>("lire_config");
+export const rapprocherEspaces = () => invoke<Config | null>("rapprocher_espaces");
 export const ajouterEspace = (nom: string, chemin: string, distant: string | null, token: string | null) =>
   invoke<Config>("ajouter_espace", { nom, chemin, distant, token });
 

@@ -12,7 +12,9 @@ Trois façons de s'organiser :
 - **Plusieurs espaces dans un même dépôt** : le dépôt est cloné dans `~/Carnet`, et chaque espace est un de ses dossiers (`~/Carnet/pro`, `~/Carnet/perso`). Vous gardez la bascule entre espaces, avec une seule synchronisation et une seule clé de chiffrement. Carnet reconnaît son dépôt au dossier `.carnet` placé à sa racine ; il ne touche jamais au dépôt d'un autre projet. Chaque synchronisation envoie les notes de tous les espaces du dépôt.
 - **Un dépôt par espace** : utile si une partie seulement doit être chiffrée, partagée avec un autre compte, ou absente de certains Mac.
 
-Pour la deuxième façon : clonez le dépôt (`git clone git@github.com:vous/carnet.git ~/Carnet`), créez `~/Carnet/.carnet` s'il n'existe pas, puis ajoutez dans Carnet un espace par dossier, sans indiquer de dépôt distant.
+Pour la deuxième façon, sur le premier Mac : clonez le dépôt (`git clone git@github.com:vous/carnet.git ~/Carnet`), créez `~/Carnet/.carnet` s'il n'existe pas, puis ajoutez dans Carnet un espace par dossier, sans indiquer de dépôt distant. Carnet note la liste de ces espaces dans le dépôt (`.carnet/espaces.json` à sa racine).
+
+Sur les autres Mac, un seul geste suffit : ajoutez un espace, de n'importe quel nom, dans un dossier vide (par exemple `~/Carnet`) avec l'adresse du dépôt. Après le clonage, Carnet lit la liste et remplace cet espace par ceux du dépôt, avec leurs noms. Par la suite, un espace ajouté, renommé ou retiré sur un Mac l'est sur les autres à leur synchronisation suivante ; retirer un espace ne supprime jamais ses fichiers.
 
 ## Ce qu'il faut
 
@@ -92,7 +94,7 @@ Rien n'est écrasé. Si les modifications portent sur des passages différents, 
 
 | Suit l'espace sur tous les Mac | Reste propre à chaque Mac |
 | --- | --- |
-| Les notes, images et pièces jointes | La liste des espaces et leur dossier sur le disque |
+| Les notes, images et pièces jointes | La liste des espaces et leur dossier sur le disque (sauf les espaces d'un même dépôt, que le dépôt déclare) |
 | L'historique des versions | Les réglages (délai, raccourci de réunion, lancement à l'ouverture de session) |
 | Les favoris et les modèles (dossier `.carnet/`) | Les onglets ouverts et les notes récentes |
 | Les secrets que vous avez choisi d'ignorer (leur empreinte seulement) | La clé de chiffrement, rangée dans le Trousseau de chaque Mac |

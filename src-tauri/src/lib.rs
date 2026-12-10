@@ -90,6 +90,7 @@ pub fn run() {
             commandes::ajouter_espace,
             commandes::creer_espaces_par_defaut,
             commandes::retirer_espace,
+            commandes::rapprocher_espaces,
             commandes::renommer_espace,
             commandes::etat_partage,
             commandes::notes_partagees,

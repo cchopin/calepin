@@ -234,6 +234,23 @@ function appliquerConfig(config: api.Config) {
   etat.dossierCourant = "";
 }
 
+/**
+ * Reprend les espaces que déclarent les dépôts partagés : un espace ajouté ou renommé sur un
+ * autre Mac apparaît ici. Les onglets d'un espace qui n'est plus dans la liste sont fermés.
+ */
+export async function rapprocherEspaces() {
+  const config = await api.rapprocherEspaces().catch(() => null);
+  if (!config) return;
+  await enregistrerTout();
+  const connus = new Set(config.espaces.map((e) => e.id));
+  for (const o of etat.onglets.filter((o) => !connus.has(o.espace))) retirerOnglet(o.id);
+  const actif = etat.espaceActif;
+  appliquerConfig(config);
+  // L'espace affiché ne change pas sous les yeux de l'utilisateur s'il existe toujours.
+  if (actif && connus.has(actif)) etat.espaceActif = actif;
+  await rafraichirArbre();
+}
+
 export async function rafraichirArbre() {
   const espace = etat.espaceActif;
   if (!espace) {
@@ -964,6 +981,7 @@ function surMenu(identifiant: string) {
 export async function initialiser() {
   const config = await essayer(() => api.lireConfig());
   if (config) appliquerConfig(config);
+  await rapprocherEspaces();
   await Promise.all([rafraichirArbre(), rouvrirOnglets()]);
   etat.pret = true;
 
