@@ -154,7 +154,6 @@ pub fn run() {
             commandes::lister_modeles,
             commandes::associer_modele,
             commandes::preparer_modele,
-            commandes::lire_modele,
             commandes::renommer_modele,
             commandes::lister_notes,
             commandes::ouvrir_journal,

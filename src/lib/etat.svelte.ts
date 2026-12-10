@@ -77,7 +77,6 @@ export const etat = $state({
   dialogueTableau: false,
   dialogueRenommerEspace: false,
   /** Modèle fourni montré en aperçu (il n'a pas de fichier à ouvrir). */
-  apercuModele: null as { nom: string; texte: string } | null,
   /** Nom du modèle en cours de renommage dans la barre latérale. */
   modeleEdite: null as string | null,
   dialoguePartage: false,
@@ -729,29 +728,25 @@ export function ouvrirPalette(mode: ModePalette = { genre: "tout" }) {
 }
 
 /** Ouvre le fichier d'un modèle pour le modifier ; il est créé dans l'espace s'il n'y est pas encore. */
-export async function ouvrirModele(nom: string) {
+export async function ouvrirModele(nom: string, garder = true) {
   const espace = etat.espaceActif;
   if (!espace) return;
   const fichier = await essayer(() => api.preparerModele(espace, nom));
   if (fichier === undefined) return;
   await rafraichirArbre();
   // Le modèle s'ouvre là où il est rangé, qui peut être un autre espace.
-  await ouvrirNote(fichier.espace ?? espace, fichier.chemin, true);
+  await ouvrirNote(fichier.espace ?? espace, fichier.chemin, garder);
 }
 
 /**
- * Montre un modèle sans rien créer : son fichier s'ouvre dans un onglet ; un modèle fourni,
- * qui n'a pas de fichier, est montré en aperçu.
+ * Ouvre un modèle dans un onglet, sans créer de note. Un modèle fourni n'a pas de fichier :
+ * il est d'abord copié dans l'espace, et s'ouvre alors comme les autres.
  */
 export async function voirModele(modele: api.Modele) {
   const espace = etat.espaceActif;
   if (!espace) return;
-  if (modele.chemin) {
-    await ouvrirNote(modele.espace ?? espace, modele.chemin);
-    return;
-  }
-  const texte = await essayer(() => api.lireModele(espace, modele.nom));
-  if (texte !== undefined) etat.apercuModele = { nom: modele.nom, texte };
+  if (modele.chemin) await ouvrirNote(modele.espace ?? espace, modele.chemin);
+  else await ouvrirModele(modele.nom, false);
 }
 
 /** Renomme un modèle ; son onglet ouvert suit. Renvoie faux si le nom est refusé. */
@@ -783,8 +778,7 @@ export function basculerSectionModeles() {
 export function menuModele(x: number, y: number, modele: api.Modele) {
   ouvrirMenu(x, y, [
     { libelle: "Nouvelle note depuis ce modèle", action: () => void nouvelleNote(etat.dossierCourant, modele.nom) },
-    { libelle: modele.chemin ? "Ouvrir le modèle" : "Voir le modèle", action: () => void voirModele(modele) },
-    ...(modele.chemin ? [] : [{ libelle: "Modifier une copie", action: () => void ouvrirModele(modele.nom) }]),
+    { libelle: "Ouvrir le modèle", action: () => void voirModele(modele) },
     ...(modele.chemin && !modele.fourni ? [{ libelle: "Renommer", action: () => (etat.modeleEdite = modele.nom), separateur: true }] : []),
     ...(modele.chemin
       ? [
