@@ -42,6 +42,7 @@ export type ModePalette =
 const DELAI_SAUVEGARDE = 800;
 const CLE_RETROLIENS = "panneau-retroliens";
 const CLE_MODELES = "section-modeles";
+const CLE_FAVORIS = "section-favoris";
 const CLE_LARGEUR = "largeur-barre";
 const CLE_RECENTS = "notes-recentes";
 const CLE_ONGLETS = "onglets-ouverts";
@@ -98,6 +99,7 @@ export const etat = $state({
   /** Modèles de l'espace affiché, pour la barre latérale et les menus. */
   modeles: [] as api.Modele[],
   sectionModeles: localStorage.getItem(CLE_MODELES) !== "non",
+  sectionFavoris: localStorage.getItem(CLE_FAVORIS) !== "non",
   modePalette: { genre: "tout" } as ModePalette,
   /** Réunions parmi lesquelles choisir pour la note de réunion. */
   dialogueReunion: null as api.Evenement[] | null,
@@ -767,6 +769,11 @@ export async function supprimerModele(modele: api.Modele) {
   const noeud = { nom: `${modele.nom}.md`, chemin: modele.chemin, dossier: false, enfants: [] };
   await supprimer(noeud, "modele", modele.espace ?? etat.espaceActif);
   await rafraichirArbre();
+}
+
+export function basculerSectionFavoris() {
+  etat.sectionFavoris = !etat.sectionFavoris;
+  localStorage.setItem(CLE_FAVORIS, etat.sectionFavoris ? "oui" : "non");
 }
 
 export function basculerSectionModeles() {

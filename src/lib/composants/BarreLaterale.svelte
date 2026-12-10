@@ -9,6 +9,7 @@
     etat,
     glisser,
     largeurBarre,
+    basculerSectionFavoris,
     basculerSectionModeles,
     menuArbre,
     menuEspaces,
@@ -127,9 +128,18 @@
 
   {#if etat.favoris.length > 0}
     <div class="section">
-      <span class="libelle">Favoris</span>
+      <button
+        class="repli"
+        aria-expanded={etat.sectionFavoris}
+        title={etat.sectionFavoris ? "Replier les favoris" : "Déplier les favoris"}
+        onclick={basculerSectionFavoris}
+      >
+        <Icone nom={etat.sectionFavoris ? "chevron-bas" : "chevron-droit"} taille={11} />
+        <span class="libelle">Favoris</span>
+      </button>
+      <span class="compte">{etat.favoris.length}</span>
     </div>
-    {#each etat.favoris as chemin (chemin)}
+    {#each etat.sectionFavoris ? etat.favoris : [] as chemin (chemin)}
       <button
         class="raccourci favori"
         class:actif={etat.vue === "notes" && ongletActif()?.chemin === chemin && ongletActif()?.espace === etat.espaceActif}
@@ -140,7 +150,7 @@
           menuFavori(e.clientX, e.clientY, chemin);
         }}
       >
-        <Icone nom="etoile" taille={15} />
+        <Icone nom="note" taille={15} />
         <span class="texte">{titre(nomDeBase(chemin))}</span>
       </button>
     {/each}
