@@ -2,6 +2,7 @@
 
 ## 0.5.1 - 2026-12-10
 
+- Clic droit sur un onglet : fermer cet onglet, les autres, ceux de droite ou tous, et montrer la note dans la barre latérale.
 - Ajouter un espace : dans le dépôt qui réunit vos espaces, le dialogue ne demande plus d'adresse de dépôt. Il indique le dépôt que l'espace suivra.
 
 ## 0.5.0 - 2026-12-10

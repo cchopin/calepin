@@ -1,6 +1,6 @@
 <script lang="ts">
   import { nomDeBase, titre } from "../chemins";
-  import { etat, fermerOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
+  import { etat, fermerOnglet, menuOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
   import IndicateurSynchro from "./IndicateurSynchro.svelte";
 
@@ -38,6 +38,10 @@
         onclick={() => activer(onglet.id)}
         onkeydown={(e) => {
           if (e.key === "Enter") activer(onglet.id);
+        }}
+        oncontextmenu={(e) => {
+          e.preventDefault();
+          menuOnglet(e.clientX, e.clientY, onglet.id);
         }}
         onauxclick={(e) => {
           if (e.button === 1) void fermerOnglet(onglet.id);

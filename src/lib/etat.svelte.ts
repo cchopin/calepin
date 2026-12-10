@@ -8,6 +8,7 @@ import { Annuaire, separerEspace } from "./editeur/liens-internes";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
 import type { EntreeMenu } from "./editeur/tableau";
 import { aplatir, compterDues, jour } from "./actions";
+import { ongletsAFermer, type Portee } from "./onglets";
 import { ajouterRecent, lireLieux, Parcours, type Lieu } from "./navigation";
 
 export interface Onglet {
@@ -411,6 +412,43 @@ export async function fermerOnglet(id: number) {
   await enregistrer(id);
   retirerOnglet(id);
   ecritures.delete(id);
+}
+
+/** Ferme plusieurs onglets d'un coup ; chacun est enregistré avant de se fermer. */
+export async function fermerOnglets(id: number, portee: Portee) {
+  const garde = portee === "autres" || portee === "a-droite" ? id : null;
+  for (const aFermer of ongletsAFermer(etat.onglets.map((o) => o.id), id, portee)) await fermerOnglet(aFermer);
+  // L'onglet d'où part la commande devient l'onglet affiché si celui qui l'était a été fermé.
+  if (garde !== null && etat.onglets.some((o) => o.id === garde) && !etat.onglets.some((o) => o.id === etat.actif)) etat.actif = garde;
+}
+
+/** Menu d'un onglet. */
+export function menuOnglet(x: number, y: number, id: number) {
+  const onglet = etat.onglets.find((o) => o.id === id);
+  if (!onglet) return;
+  const place = etat.onglets.indexOf(onglet);
+  const seul = etat.onglets.length === 1;
+  ouvrirMenu(x, y, [
+    { libelle: "Fermer cet onglet", action: () => void fermerOnglets(id, "celui-ci") },
+    ...(seul ? [] : [{ libelle: "Fermer les autres onglets", action: () => void fermerOnglets(id, "autres") }]),
+    ...(place < etat.onglets.length - 1
+      ? [{ libelle: "Fermer les onglets à droite", action: () => void fermerOnglets(id, "a-droite") }]
+      : []),
+    ...(seul ? [] : [{ libelle: "Fermer tous les onglets", action: () => void fermerOnglets(id, "tous") }]),
+    {
+      libelle: "Montrer dans la barre latérale",
+      action: () => void montrerDansArbre(onglet.espace, onglet.chemin),
+      separateur: true,
+    },
+  ]);
+}
+
+/** Affiche l'espace de la note et déplie ses dossiers, pour la retrouver dans l'arborescence. */
+async function montrerDansArbre(espace: string, chemin: string) {
+  if (etat.espaceActif !== espace) await changerEspace(espace);
+  deplier(dossierParent(chemin));
+  etat.dossierCourant = dossierParent(chemin);
+  await ouvrirNote(espace, chemin);
 }
 
 /** Appelé par l'éditeur à chaque modification : planifie la sauvegarde automatique. */
