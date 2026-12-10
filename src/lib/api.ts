@@ -135,6 +135,7 @@ export interface Publication {
 }
 export const etatPartage = (espace: string, chemin: string | null) =>
   invoke<EtatPartage>("etat_partage", { espace, chemin });
+export const notesPartagees = (espace: string) => invoke<string[]>("notes_partagees", { espace });
 export const definirTokenPartage = (token: string) => invoke<string>("definir_token_partage", { token });
 export const retirerTokenPartage = () => invoke<void>("retirer_token_partage");
 export const partagerNote = (espace: string, chemin: string, titre: string, contenu: string) =>

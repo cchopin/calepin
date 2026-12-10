@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.2.1 - 2026-12-10
+
+- Bouton de partage en haut de la note ouverte : « Partager » crée le lien, « Partagée » signale qu'un lien existe et ouvre de quoi le copier, le mettre à jour ou l'arrêter.
+
 ## 0.2.0 - 2026-12-09
 
 - Partage d'une note par un lien : Fichier > « Partager par un lien... » publie la note dans un gist secret de GitHub, donne son adresse, et permet de la mettre à jour ou d'arrêter le partage. Token GitHub limité au droit « gist », rangé dans le Trousseau. Une note qui contient un secret détecté n'est pas publiée.

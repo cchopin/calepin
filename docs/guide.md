@@ -277,8 +277,9 @@ Fichier > « Exporter en HTML... », « Exporter en PDF... » et « Exporter en 
 
 ### Partage par un lien
 
-Fichier > « Partager par un lien... » (aussi dans la palette) publie une copie de la note ouverte dans un gist secret de votre compte GitHub et vous en donne l'adresse. GitHub l'affiche mise en forme : titres, tableaux, cases à cocher, code, diagrammes Mermaid.
+Le bouton « Partager », en haut à droite de la note ouverte (ou Fichier > « Partager par un lien... », ou la palette), publie une copie de la note ouverte dans un gist secret de votre compte GitHub et vous en donne l'adresse. GitHub l'affiche mise en forme : titres, tableaux, cases à cocher, code, diagrammes Mermaid.
 
+- **Savoir si une note est partagée** : le bouton devient « Partagée », en couleur. Un clic ouvre le dialogue qui copie le lien, le met à jour ou arrête le partage.
 - **Qui peut lire** : toute personne qui a l'adresse, sans compte GitHub. Un gist secret n'est pas répertorié, mais il n'est pas privé.
 - **Ce qui part** : le texte de la note, en clair, hors du chiffrement de l'espace. Les liens `[[...]]` deviennent leur texte. Les images de l'espace ne sont pas jointes, une mention les remplace ; les images du web restent.
 - **Secrets** : si la note contient ce que la détection de secrets reconnaît, elle n'est pas publiée.

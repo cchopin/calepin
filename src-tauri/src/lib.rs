@@ -92,6 +92,7 @@ pub fn run() {
             commandes::retirer_espace,
             commandes::renommer_espace,
             commandes::etat_partage,
+            commandes::notes_partagees,
             commandes::definir_token_partage,
             commandes::retirer_token_partage,
             commandes::partager_note,

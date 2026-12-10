@@ -1,7 +1,8 @@
 <script lang="ts">
   import { titre } from "../chemins";
   import { couleurEspace } from "../espaces";
-  import { basculerFavori, etat, ongletActif, renommerChemin } from "../etat.svelte";
+  import { actualiserPartagees, basculerFavori, estPartagee, etat, ongletActif, renommerChemin } from "../etat.svelte";
+  import { synchro } from "../synchro.svelte";
   import Icone from "./Icone.svelte";
 
   const onglet = $derived(ongletActif());
@@ -11,6 +12,17 @@
   const reunion = $derived(/^---\r?\n(?:.*\r?\n)*?type:\s*["']?r[ée]union\b/.test(onglet?.contenu ?? ""));
 
   const favori = $derived(!!onglet && onglet.espace === etat.espaceActif && etat.favoris.includes(onglet.chemin));
+
+  const partagee = $derived(!!onglet && estPartagee(onglet.espace, onglet.chemin));
+
+  // La liste est relue quand la note change, quand le dialogue de partage se ferme,
+  // et après une synchronisation, qui peut apporter les partages faits sur un autre Mac.
+  $effect(() => {
+    const espace = onglet?.espace;
+    void onglet?.chemin;
+    if (!espace || etat.dialoguePartage || synchro.suivis[espace]?.enCours) return;
+    void actualiserPartagees(espace);
+  });
 
   let annule = false;
 
@@ -79,12 +91,23 @@
         <Icone nom="etoile" taille={13} />
       </button>
     {/if}
+    <span class="pousse"></span>
     {#if reunion}
-      <span class="pousse"></span>
       <button title="Préparer un mail avec les décisions et les actions" onclick={() => (etat.dialogueCompteRendu = true)}>
         Compte rendu par mail
       </button>
     {/if}
+    <button
+      class="partage"
+      class:partagee
+      title={partagee
+        ? "Cette note est lisible par un lien : le copier, le mettre à jour ou arrêter le partage"
+        : "Partager cette note par un lien"}
+      onclick={() => (etat.dialoguePartage = true)}
+    >
+      <Icone nom="lien" taille={12} />
+      {partagee ? "Partagée" : "Partager"}
+    </button>
   </nav>
 {/if}
 
@@ -141,5 +164,14 @@
     padding: 2px 9px;
     font-size: 11.5px;
     color: var(--texte);
+  }
+  .partage {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .partage.partagee {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 </style>

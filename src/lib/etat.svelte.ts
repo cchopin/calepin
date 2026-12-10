@@ -68,6 +68,8 @@ export const etat = $state({
   dialogueTableau: false,
   dialogueRenommerEspace: false,
   dialoguePartage: false,
+  /** Notes partagées par un lien, pour l'espace de la note ouverte. */
+  partagees: { espace: null as string | null, chemins: [] as string[] },
   /** Zone principale : les notes, ou la vue des actions ouvertes. */
   vue: "notes" as "notes" | "actions" | "tags",
   /** Tag affiché dans la vue par tag. */
@@ -246,6 +248,19 @@ export async function rafraichirArbre() {
   if (arbre) etat.arbre = arbre;
   etat.favoris = favoris;
 }
+
+// --- Notes partagées ---
+
+/** Relit la liste des notes partagées de l'espace ; une réponse dépassée par une demande plus récente est ignorée. */
+export async function actualiserPartagees(espace: string) {
+  const demande = ++demandePartagees;
+  const chemins = await api.notesPartagees(espace).catch(() => [] as string[]);
+  if (demande === demandePartagees) etat.partagees = { espace, chemins };
+}
+let demandePartagees = 0;
+
+export const estPartagee = (espace: string, chemin: string) =>
+  etat.partagees.espace === espace && etat.partagees.chemins.includes(chemin);
 
 // --- Favoris ---
 

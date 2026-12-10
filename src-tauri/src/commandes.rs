@@ -734,6 +734,13 @@ pub fn etat_partage(etat: State<'_, Etat>, espace: String, chemin: Option<String
     })
 }
 
+/// Chemins des notes partagées de l'espace, sans toucher au Trousseau : sert au bouton de la note ouverte.
+#[tauri::command(async)]
+pub fn notes_partagees(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<String>> {
+    let racine = etat.racine(&espace)?;
+    Ok(partage::lister(&racine)?.into_iter().map(|i| i.chemin).collect())
+}
+
 /// Vérifie le token auprès de GitHub puis le range dans le Trousseau. Renvoie le nom du compte.
 #[tauri::command(async)]
 pub fn definir_token_partage(token: String) -> Resultat<String> {
