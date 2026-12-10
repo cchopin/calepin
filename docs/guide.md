@@ -172,7 +172,7 @@ Cmd+Maj+M, même quand Carnet est en arrière-plan, ou menu Fichier > Note de r�
 - Carnet lit dans le Calendrier de macOS (où votre compte Exchange ou Outlook est configuré) la réunion en cours et celles qui commencent dans l'heure. Une seule : la note est créée aussitôt. Plusieurs : vous choisissez. Aucune : la note est vierge.
 - La note est créée dans `Réunions/AAAA-MM-JJ - <titre>.md`, avec la date, l'heure et les participants dans l'en-tête, le lien Teams de l'invitation, et les sections Ordre du jour, Notes, Décisions, Actions. Refaire le raccourci pour la même réunion rouvre la note existante.
 - Si une note du même titre existe à une date antérieure, un lien « Réunion précédente » y conduit.
-- **Espace** : l'espace nommé « pro », sinon l'espace affiché. Les réglages (Cmd+,) permettent d'en imposer un autre.
+- **Espace** : l'espace nommé « pro » (ou « work »), sinon l'espace affiché. Les réglages (Cmd+,) permettent d'en imposer un autre.
 - **Raccourci** : il se change ou se retire dans les réglages (Cmd+,), avec effet immédiat. Attention : Cmd+Maj+M est aussi le raccourci du micro dans Teams ; tant que Carnet est ouvert, c'est Carnet qui le reçoit.
 - **Modèle** : un fichier `.carnet/modeles/réunion.md` dans l'espace remplace le modèle fourni. Variables : `{{date}}`, `{{heure}}`, `{{titre}}`, `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.
 - **Accès au Calendrier** : macOS le demande au premier usage. En cas de refus, la note est vierge ; l'accès se rétablit dans Réglages Système > Confidentialité et sécurité > Calendriers. Carnet ne fait que lire, et seulement les événements du moment.
@@ -236,6 +236,7 @@ Menu Carnet > « Réglages... » (Cmd+,) :
 Carnet est publié en deux versions, française et anglaise : interface, menus, messages d'erreur, modèles fournis et espace d'exemple. Sur la page des versions, les fichiers dont le nom finit par `-en` sont la version anglaise. La langue est d'abord celle de la version installée ; les réglages (Cmd+,) permettent ensuite de choisir « Français » ou « English », et le choix prend effet au prochain lancement.
 
 - Chaque version se met à jour avec l'archive de sa langue, quel que soit le réglage.
+- En anglais, les espaces par défaut s'appellent `work`, `personal` et `other` au lieu de `pro`, `perso` et `autres`. Les espaces déjà créés gardent leur nom.
 - Pour compiler la version anglaise : `CARNET_LANGUE=en npm run tauri build`.
 
 - Les notes ne sont jamais traduites : seuls les textes de l'application changent.

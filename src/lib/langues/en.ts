@@ -64,7 +64,7 @@ export const EN: Record<string, string> = {
   "Créer les espaces par défaut": "Create the default spaces",
   "Choisir un dossier": "Choose a folder",
   "Les espaces par défaut sont pro, perso et autres, rangés dans ~/Carnet.":
-    "The default spaces are pro, perso and autres, kept in ~/Carnet.",
+    "The default spaces are work, personal and other, kept in ~/Carnet.",
   "Pour découvrir l'application :": "To get to know the app:",
   "ouvrir l'espace d'exemple": "open the example space",
   ", un mode d'emploi fait de notes.": ", a user guide made of notes.",
@@ -473,7 +473,7 @@ export const EN: Record<string, string> = {
   "Il fonctionne même quand Carnet est en arrière-plan, et passe alors avant celui des autres applications.":
     "It works even when Carnet is in the background, and then takes precedence over that of other apps.",
   "Espace des notes de réunion": "Space for meeting notes",
-  "Automatique (espace pro, sinon l'espace affiché)": "Automatic (the pro space, otherwise the displayed space)",
+  "Automatique (espace pro, sinon l'espace affiché)": "Automatic (the work space, otherwise the displayed space)",
   "Lancer Carnet à l'ouverture de session": "Launch Carnet at login",
   "Carnet démarre alors sans fenêtre et reste dans la barre de menus : la capture rapide est toujours disponible. Fermer la fenêtre ne quitte plus Carnet, Cmd+Q le quitte.":
     "Carnet then starts without a window and stays in the menu bar: quick capture is always available. Closing the window no longer quits Carnet, Cmd+Q quits it.",

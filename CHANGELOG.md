@@ -2,6 +2,7 @@
 
 ## À venir
 
+- Anglais : les espaces par défaut s'appellent `work`, `personal` et `other`. Sans réglage, les notes de réunion vont dans l'espace nommé « pro » ou « work ». Les espaces déjà créés ne changent pas.
 - Sécurité : dans une note exportée en HTML ou en PDF, un lien `javascript:` ou `data:` écrit dans la note n'est plus cliquable. Seuls les liens vers le web, le mail ou une adresse relative sont gardés.
 - Sécurité : Git n'accepte plus que les transports `https`, `ssh` et `file`, même si un dépôt reçu en demandait un autre.
 - Sécurité : la bibliothèque `p521`, utilisée par le chiffrement, passe à la version qui corrige l'avis RUSTSEC-2026-0662.

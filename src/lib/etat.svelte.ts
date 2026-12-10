@@ -588,10 +588,10 @@ export async function enregistrerTout() {
 
 // --- Notes de réunion ---
 
-/** Espace qui reçoit les notes de réunion : celui de la configuration, sinon « pro », sinon l'espace affiché. */
+/** Espace qui reçoit les notes de réunion : celui de la configuration, sinon « pro » ou « work », sinon l'espace affiché. */
 function espaceDesReunions(): string | null {
   const choisi =
-    etat.espaces.find((e) => e.id === etat.espaceReunions) ?? etat.espaces.find((e) => e.nom.toLowerCase() === "pro");
+    etat.espaces.find((e) => e.id === etat.espaceReunions) ?? etat.espaces.find((e) => ["pro", "work"].includes(e.nom.toLowerCase()));
   return choisi?.id ?? etat.espaceActif;
 }
 

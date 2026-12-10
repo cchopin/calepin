@@ -170,7 +170,7 @@ pub fn ajouter_espace(
 pub fn creer_espaces_par_defaut(app: AppHandle, etat: State<'_, Etat>) -> Resultat<Config> {
     let domicile = config::domicile()?;
     let config = etat.modifier(|c| {
-        for nom in espaces::ESPACES_PAR_DEFAUT {
+        for nom in espaces::par_defaut(crate::langue::actuelle()) {
             let chemin = domicile.join("Carnet").join(nom);
             if c.espaces.iter().any(|e| e.chemin == chemin || e.nom == nom) {
                 continue;

@@ -6,7 +6,19 @@ use std::path::{Path, PathBuf};
 use crate::config::{Config, Espace};
 use crate::erreur::{Erreur, Resultat};
 
-pub const ESPACES_PAR_DEFAUT: [&str; 3] = ["pro", "perso", "autres"];
+/// Espaces proposés au premier lancement, dans la langue de l'interface.
+pub fn par_defaut(langue: crate::langue::Langue) -> [&'static str; 3] {
+    match langue {
+        crate::langue::Langue::Fr => ["pro", "perso", "autres"],
+        crate::langue::Langue::En => ["work", "personal", "other"],
+    }
+}
+
+/// Vrai pour l'espace du travail des espaces par défaut, « pro » ou « work » : sans réglage, les
+/// notes de réunion y vont. Les deux noms valent dans les deux langues, la langue pouvant changer.
+pub fn est_espace_de_travail(nom: &str) -> bool {
+    nom.eq_ignore_ascii_case("pro") || nom.eq_ignore_ascii_case("work")
+}
 
 const GITIGNORE: &str = "\
 # Fichiers système macOS
@@ -120,8 +132,8 @@ pub fn renommer(config: &mut Config, id: &str, nom: &str) -> Resultat<String> {
     if config.espaces.iter().any(|e| e.id != id && (crate::liens::cle(&e.nom) == cle || crate::liens::cle(&e.id) == cle)) {
         return Err(Erreur::message("un autre espace porte déjà ce nom"));
     }
-    // Les notes de réunion allaient d'office dans l'espace nommé « pro » : elles y restent.
-    if config.espace_reunions.is_none() && ancien.eq_ignore_ascii_case("pro") && !nom.eq_ignore_ascii_case("pro") {
+    // Les notes de réunion allaient d'office dans l'espace nommé « pro » ou « work » : elles y restent.
+    if config.espace_reunions.is_none() && est_espace_de_travail(&ancien) && !est_espace_de_travail(nom) {
         config.espace_reunions = Some(id.to_string());
     }
     config.espaces.iter_mut().find(|e| e.id == id).expect("espace vérifié").nom = nom.to_string();
@@ -553,5 +565,24 @@ mod tests {
         declarer(&mac_a, &racine).unwrap();
         assert!(rapprocher(&mut mac_b));
         assert_eq!(mac_b.espace("pro").unwrap().icone, None);
+    }
+
+    #[test]
+    fn les_espaces_par_defaut_suivent_la_langue() {
+        use crate::langue::Langue;
+        assert_eq!(par_defaut(Langue::Fr), ["pro", "perso", "autres"]);
+        assert_eq!(par_defaut(Langue::En), ["work", "personal", "other"]);
+        // Dans chaque langue, le premier espace est celui des notes de réunion.
+        assert!(est_espace_de_travail(par_defaut(Langue::Fr)[0]) && est_espace_de_travail(par_defaut(Langue::En)[0]));
+        assert!(est_espace_de_travail("Work") && !est_espace_de_travail("perso") && !est_espace_de_travail("personal"));
+    }
+
+    #[test]
+    fn renommer_l_espace_work_y_garde_les_notes_de_reunion() {
+        let d = tempfile::tempdir().unwrap();
+        let mut config = Config::default();
+        ajouter(&mut config, "work", &d.path().join("work").to_string_lossy(), d.path()).unwrap();
+        renommer(&mut config, "work", "Job").unwrap();
+        assert_eq!(config.espace_reunions.as_deref(), Some("work"));
     }
 }
