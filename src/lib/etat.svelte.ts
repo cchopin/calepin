@@ -63,7 +63,7 @@ export const etat = $state({
   /** Envoyer le matin une notification des actions du jour et en retard. */
   rappelActions: true,
   verifierVersions: true,
-  /** Réglage de langue : « fr », « en », ou `null` pour suivre le système. */
+  /** Réglage de langue : « fr », « en », ou `null` tant que rien n'a été choisi. */
   langue: null as string | null,
   /** Version plus récente trouvée sur GitHub. */
   miseAJour: null as api.MiseAJour | null,

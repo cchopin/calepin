@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { touches, tr } from "../langue";
+  import { langueActuelle, touches, tr } from "../langue";
   import { s } from "../plateforme";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
@@ -11,7 +11,7 @@
   let lancement = $state(etat.lancementSession);
   let rappel = $state(etat.rappelActions);
   let versions = $state(etat.verifierVersions);
-  let langue = $state(etat.langue ?? "");
+  let langue = $state(etat.langue ?? langueActuelle());
   /** Vrai pendant qu'on attend la frappe du nouveau raccourci. */
   let saisie = $state(false);
   let enCours = $state(false);
@@ -54,7 +54,7 @@
         lancementSession: lancement,
         rappelActions: rappel,
         verifierVersions: versions,
-        langue: langue || null,
+        langue,
       });
       etat.inactiviteMinutes = config.inactivite_minutes;
       etat.raccourciReunion = config.raccourci_reunion;
@@ -140,7 +140,6 @@
     <label>
       {tr("Langue")}
       <select bind:value={langue}>
-        <option value="">{tr("Celle du système")}</option>
         <option value="fr">Français</option>
         <option value="en">English</option>
       </select>

@@ -8,7 +8,7 @@ Carnet is a macOS note-taking app designed for technical jobs: database administ
 
 ![Carnet in English: the example space, its folders and its home note](docs/captures/accueil-en.png)
 
-The interface is available in French and in English. It follows the language of the system, and can be set in the settings. The other screenshots on this page show the French interface.
+Carnet comes in two versions, French and English: download the one you want, and change the language later in the settings if you wish. The other screenshots on this page show the French version.
 
 ## Why Carnet
 
@@ -78,7 +78,7 @@ At first launch, open the **example space** (link on the welcome screen, or the 
 
 You need an Apple Silicon Mac running macOS 12 or later.
 
-1. Download the archive of the [latest version](https://github.com/cchopin/calepin/releases/latest).
+1. Download the archive of the [latest version](https://github.com/cchopin/calepin/releases/latest): `Carnet-<version>-macos-arm64-en.zip` for the English version, `Carnet-<version>-macos-arm64.zip` for the French one.
 2. Unzip it and drag `Carnet.app` into Applications.
 3. At first launch, macOS refuses to open the app, because it is not signed by an identified developer. Allow it in System Settings > Privacy & Security > "Open Anyway".
 
@@ -89,7 +89,7 @@ Carnet then offers to create your first spaces, to open an existing folder of no
 A first port exists for Windows 10 and 11 (64-bit). It passes the automated tests on Windows, but it is young: expect visual flaws.
 
 1. Install [Git for Windows](https://git-scm.com/download/win), which Carnet uses to sync.
-2. Download the portable archive (`Carnet.exe`, nothing to install) or the installer.
+2. Download the portable archive (`Carnet.exe`, nothing to install) or the installer. The files whose name ends with `-en` are the English version.
 3. At first launch, Windows warns that the publisher is unknown: "More info", then "Run anyway".
 
 Still missing on Windows: PDF export and reading the Calendar. Details are in the [guide](docs/guide.md#carnet-sous-windows) (in French).
@@ -101,7 +101,8 @@ You need Rust, Node.js 20 or later and the Xcode command line tools.
 ```sh
 npm install
 npm run tauri dev      # run in development
-npm run tauri build    # produce Carnet.app
+CARNET_LANGUE=en npm run tauri build    # produce Carnet.app, in English
+npm run tauri build                     # the French version
 ```
 
 ## Going further

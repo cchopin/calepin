@@ -25,7 +25,7 @@ export interface Config {
   lancement_session: boolean;
   rappel_actions: boolean;
   verifier_versions: boolean;
-  /** « fr », « en », ou absent : la langue du système. */
+  /** « fr », « en », ou absent : la langue de la version installée. */
   langue?: string | null;
 }
 
@@ -318,12 +318,10 @@ export interface Reglages {
   lancementSession: boolean;
   rappelActions: boolean;
   verifierVersions: boolean;
-  /** « fr », « en », ou `null` pour suivre le système. Prend effet au prochain lancement. */
+  /** « fr » ou « en ». Prend effet au prochain lancement. */
   langue: string | null;
 }
 
-/** Langue de l'interface, « fr » ou « en », d'après le réglage et la langue du système. */
-export const langueInterface = (systeme: string) => appeler<string>("langue_interface", { systeme });
 
 export const definirReglages = (reglages: Reglages) => invoke<Config>("definir_reglages", { reglages });
 

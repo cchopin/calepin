@@ -12,7 +12,7 @@ if (estWindows) document.documentElement.classList.add("windows");
 // La langue est fixée avant de charger l'interface : ses textes sont calculés dès le chargement.
 async function demarrer() {
   try {
-    definirLangue((await invoke<string>("langue_interface", { systeme: navigator.language })) === "en" ? "en" : "fr");
+    definirLangue((await invoke<string>("langue_interface")) === "en" ? "en" : "fr");
   } catch {
     // Sans réponse, l'interface reste en français.
   }

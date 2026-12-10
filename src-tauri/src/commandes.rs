@@ -111,26 +111,10 @@ pub fn lire_config(etat: State<'_, Etat>) -> Config {
     etat.config.lock().unwrap().clone()
 }
 
-/// Met les menus dans la langue voulue, si elle a changé.
-fn appliquer_langue(app: &AppHandle, langue: crate::langue::Langue) {
-    if langue == crate::langue::actuelle() {
-        return;
-    }
-    crate::langue::definir(langue);
-    let menus = crate::menu::construire(app).and_then(|menu| app.set_menu(menu)).and_then(|_| crate::barre_menus::traduire(app));
-    if let Err(e) = menus {
-        eprintln!("menus non traduits : {e}");
-    }
-}
-
-/// Langue de l'interface (« fr » ou « en ») : celle du réglage, sinon celle du système, que
-/// l'interface annonce. Les menus sont mis dans cette langue.
+/// Langue de l'interface pour cette exécution : « fr » ou « en ».
 #[tauri::command]
-pub fn langue_interface(app: AppHandle, etat: State<'_, Etat>, systeme: String) -> String {
-    let reglage = etat.config.lock().unwrap().langue.clone();
-    let langue = crate::langue::voulue(reglage.as_deref(), &systeme);
-    appliquer_langue(&app, langue);
-    langue.code().to_string()
+pub fn langue_interface() -> &'static str {
+    crate::langue::actuelle().code()
 }
 
 fn non_vide(valeur: Option<String>) -> Option<String> {
@@ -664,7 +648,7 @@ pub struct Reglages {
     lancement_session: bool,
     rappel_actions: bool,
     verifier_versions: bool,
-    /// « fr », « en », ou rien pour suivre la langue du système.
+    /// « fr », « en », ou rien pour garder la langue de la version installée.
     langue: Option<String>,
 }
 

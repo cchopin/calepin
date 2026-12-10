@@ -2,7 +2,7 @@
 
 ## À venir
 
-- Anglais : l'interface, les menus, les messages d'erreur, les modèles fournis et l'espace d'exemple existent en anglais. Carnet suit la langue du système (le français s'il est en français, l'anglais sinon) ; les réglages permettent de choisir, et le choix prend effet au lancement suivant. En anglais, les notes de réunion vont dans `Meetings` et la note d'accueil d'un dossier peut s'appeler `Home`. Un README en anglais accompagne le README français.
+- Anglais : Carnet est publié en deux versions, française et anglaise, à télécharger au choix (les fichiers de la version anglaise finissent par `-en`). En anglais : l'interface, les menus, les messages d'erreur, les modèles fournis et l'espace d'exemple. La langue se change ensuite dans les réglages, avec effet au lancement suivant, et chaque version se met à jour avec l'archive de sa langue. En anglais, les notes de réunion vont dans `Meetings` et la note d'accueil d'un dossier peut s'appeler `Home`. Un README en anglais accompagne le README français.
 - Nouvelles versions : à l'installation, la version est redemandée à GitHub au lieu d'être reprise de ce que l'interface avait reçu.
 - Espaces : une icône au trait peut remplacer l'initiale dans la pastille d'un espace (menu de l'espace > « Nom et icône de l'espace... »).
 

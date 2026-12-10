@@ -44,7 +44,7 @@ pub struct Config {
     /// Au lancement, Carnet demande à GitHub s'il existe une version plus récente.
     #[serde(default = "oui")]
     pub verifier_versions: bool,
-    /// Langue de l'interface : « fr » ou « en ». Absente : celle du système.
+    /// Langue de l'interface : « fr » ou « en ». Absente : celle de la version installée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub langue: Option<String>,
 }

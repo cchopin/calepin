@@ -16,12 +16,6 @@ export function definirLangue(nouvelle: Langue) {
   if (typeof document !== "undefined") document.documentElement.lang = nouvelle;
 }
 
-/** Langue à retenir pour un réglage (« fr », « en », ou absent : celle du système). */
-export function langueVoulue(reglage: string | null | undefined, systeme: string): Langue {
-  if (reglage === "fr" || reglage === "en") return reglage;
-  return systeme.toLowerCase().startsWith("fr") ? "fr" : "en";
-}
-
 /** Remplace `{0}`, `{1}`... par les valeurs données. */
 export function remplir(modele: string, valeurs: unknown[]): string {
   if (valeurs.length === 0) return modele;

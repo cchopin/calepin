@@ -485,7 +485,6 @@ export const EN: Record<string, string> = {
     "Carnet then asks GitHub, sending nothing but the request, and offers the installation. Nothing is installed without your consent. The Help menu also lets you check on demand.",
   "Le délai va de 1 à 240 minutes.": "The delay goes from 1 to 240 minutes.",
   Langue: "Language",
-  "Celle du système": "Same as the system",
   "La langue change au prochain lancement de Carnet.": "The language changes the next time Carnet starts.",
 
   // --- Note de réunion ---

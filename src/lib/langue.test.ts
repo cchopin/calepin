@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { definirLangue, langueVoulue, remplir, touches, tr, traduireErreur } from "./langue";
+import { definirLangue, remplir, touches, tr, traduireErreur } from "./langue";
 import { EN } from "./langues/en";
 import { ERREURS_EN } from "./langues/erreurs-en";
 
@@ -23,13 +23,6 @@ function textesDuCode(): Set<string> {
 }
 
 describe("langue de l'interface", () => {
-  it("suit le réglage, sinon le système", () => {
-    expect(langueVoulue("en", "fr-FR")).toBe("en");
-    expect(langueVoulue("fr", "en-US")).toBe("fr");
-    expect(langueVoulue(null, "fr-CA")).toBe("fr");
-    expect(langueVoulue(undefined, "de-DE")).toBe("en");
-  });
-
   it("laisse le français tel quel et remplit les valeurs", () => {
     expect(tr("Version {0} disponible", "0.6.0")).toBe("Version 0.6.0 disponible");
     expect(remplir("{0} sur {1}", [1, 3])).toBe("1 sur 3");

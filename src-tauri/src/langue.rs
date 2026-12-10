@@ -28,19 +28,28 @@ impl Langue {
     }
 }
 
-/// Réglage de langue valide : « fr », « en », ou rien pour suivre le système.
+/// Langue d'origine de cette version de Carnet. Carnet est publié en deux versions, française
+/// et anglaise : la seconde est compilée avec `CARNET_LANGUE=en`.
+pub const ORIGINE: Langue = origine(option_env!("CARNET_LANGUE"));
+
+const fn origine(variable: Option<&str>) -> Langue {
+    match variable {
+        Some(v) if matches!(v.as_bytes(), b"en") => Langue::En,
+        _ => Langue::Fr,
+    }
+}
+
+/// Réglage de langue valide : « fr » ou « en ».
 pub fn reglage_valide(reglage: &str) -> bool {
     matches!(reglage, "fr" | "en")
 }
 
-/// Langue à retenir : celle du réglage, sinon celle du système (le français s'il est en
-/// français, l'anglais pour toute autre langue).
-pub fn voulue(reglage: Option<&str>, systeme: &str) -> Langue {
+/// Langue à retenir : celle du réglage s'il y en a un, sinon `origine`, celle de la version installée.
+pub fn voulue(reglage: Option<&str>, origine: Langue) -> Langue {
     match reglage {
         Some("fr") => Langue::Fr,
         Some("en") => Langue::En,
-        _ if systeme.to_lowercase().starts_with("fr") => Langue::Fr,
-        _ => Langue::En,
+        _ => origine,
     }
 }
 
@@ -145,18 +154,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn le_reglage_prime_sur_le_systeme() {
-        assert_eq!(voulue(Some("en"), "fr-FR"), Langue::En);
-        assert_eq!(voulue(Some("fr"), "en-US"), Langue::Fr);
+    fn le_reglage_prime_sur_la_version_installee() {
+        assert_eq!(voulue(Some("en"), Langue::Fr), Langue::En);
+        assert_eq!(voulue(Some("fr"), Langue::En), Langue::Fr);
     }
 
     #[test]
-    fn sans_reglage_la_langue_suit_le_systeme() {
-        assert_eq!(voulue(None, "fr-CA"), Langue::Fr);
-        assert_eq!(voulue(None, "FR"), Langue::Fr);
-        assert_eq!(voulue(None, "en-GB"), Langue::En);
-        assert_eq!(voulue(None, "de-DE"), Langue::En);
-        assert_eq!(voulue(Some("xx"), "fr"), Langue::Fr);
+    fn sans_reglage_la_langue_est_celle_de_la_version() {
+        assert_eq!(voulue(None, Langue::Fr), Langue::Fr);
+        assert_eq!(voulue(None, Langue::En), Langue::En);
+        assert_eq!(voulue(Some("xx"), Langue::En), Langue::En);
+        assert_eq!(origine(Some("en")), Langue::En);
+        assert_eq!(origine(Some("fr")), Langue::Fr);
+        assert_eq!(origine(None), Langue::Fr);
     }
 
     #[test]

@@ -233,7 +233,10 @@ Menu Carnet > « Réglages... » (Cmd+,) :
 
 ### Langue
 
-Carnet existe en français et en anglais : interface, menus, messages d'erreur, modèles fournis et espace d'exemple. Sans réglage, il suit la langue du système : le français si le système est en français, l'anglais pour toute autre langue. Les réglages (Cmd+,) permettent de choisir « Français » ou « English » ; le choix prend effet au prochain lancement.
+Carnet est publié en deux versions, française et anglaise : interface, menus, messages d'erreur, modèles fournis et espace d'exemple. Sur la page des versions, les fichiers dont le nom finit par `-en` sont la version anglaise. La langue est d'abord celle de la version installée ; les réglages (Cmd+,) permettent ensuite de choisir « Français » ou « English », et le choix prend effet au prochain lancement.
+
+- Chaque version se met à jour avec l'archive de sa langue, quel que soit le réglage.
+- Pour compiler la version anglaise : `CARNET_LANGUE=en npm run tauri build`.
 
 - Les notes ne sont jamais traduites : seuls les textes de l'application changent.
 - Les modèles fournis portent un nom par langue (« réunion » et « meeting », par exemple). Un modèle que vous avez modifié reste tel quel dans son espace.

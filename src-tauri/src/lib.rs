@@ -51,10 +51,8 @@ pub fn run() {
         .setup(|app| {
             let dossier_config = config::dossier_config()?;
             let (config, ecartee) = config::charger_ou_ecarter(&dossier_config);
-            // Langue du réglage dès le lancement ; sans réglage, l'interface annonce celle du système.
-            if let Some(reglage) = config.langue.as_deref() {
-                langue::definir(langue::voulue(Some(reglage), ""));
-            }
+            // Langue de l'interface : celle du réglage, sinon celle de la version installée.
+            langue::definir(langue::voulue(config.langue.as_deref(), langue::ORIGINE));
             if let Some(ecartee) = ecartee {
                 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
                 app.dialog()

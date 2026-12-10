@@ -14,7 +14,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 - **Git fait la synchronisation.** Chaque espace est un dépôt : historique complet, retour en arrière, plusieurs Mac, sans service tiers.
 - **Rien ne sort sans vous.** Aucune télémétrie, aucun serveur. Les seuls accès réseau sont celui de Git vers le dépôt que vous avez choisi, celui de GitHub quand vous décidez de partager une note par un lien, et la recherche d'une nouvelle version sur GitHub au lancement, qui se désactive dans les réglages.
 - **Tout au clavier.** Une palette de commandes, des raccourcis pour chaque geste, et l'aide qui les rappelle.
-- **En français ou en anglais.** L'interface, les menus, les modèles et l'espace d'exemple suivent la langue du système, ou celle choisie dans les réglages.
+- **En français ou en anglais.** Carnet se télécharge dans l'une ou l'autre langue : interface, menus, modèles et espace d'exemple. La langue se change ensuite dans les réglages.
 
 ## Ce que vous pouvez faire
 
@@ -77,7 +77,7 @@ Au premier lancement, ouvrez l'**espace d'exemple** (lien de l'écran de bienven
 
 Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
 
-1. Téléchargez l'archive de la [dernière version](https://github.com/cchopin/calepin/releases/latest).
+1. Téléchargez l'archive de la [dernière version](https://github.com/cchopin/calepin/releases/latest) : `Carnet-<version>-macos-arm64.zip` pour la version française, `Carnet-<version>-macos-arm64-en.zip` pour la version anglaise.
 2. Décompressez-la et glissez `Carnet.app` dans Applications.
 3. Au premier lancement, macOS refuse d'ouvrir l'application, car elle n'est pas signée par un développeur identifié. Autorisez-la dans Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
 
@@ -88,7 +88,7 @@ Carnet propose ensuite de créer vos premiers espaces, d'ouvrir un dossier de no
 Un premier portage existe pour Windows 10 et 11 (64 bits). Il passe les tests automatiques sur Windows, mais il est jeune : attendez-vous à des défauts d'aspect.
 
 1. Installez [Git pour Windows](https://git-scm.com/download/win), dont Carnet se sert pour synchroniser.
-2. Téléchargez l'archive portable (`Carnet.exe`, rien à installer) ou l'installateur.
+2. Téléchargez l'archive portable (`Carnet.exe`, rien à installer) ou l'installateur. Les fichiers dont le nom finit par `-en` sont la version anglaise.
 3. Au premier lancement, Windows prévient que l'éditeur est inconnu : « Informations complémentaires », puis « Exécuter quand même ».
 
 Ce qui manque encore sous Windows : l'export PDF et la lecture du Calendrier. Le détail est dans le [guide](docs/guide.md#carnet-sous-windows).
@@ -100,7 +100,8 @@ Il faut Rust, Node.js 20 ou plus récent et les outils en ligne de commande Xcod
 ```sh
 npm install
 npm run tauri dev      # lancer en développement
-npm run tauri build    # produire Carnet.app
+npm run tauri build    # produire Carnet.app, en français
+CARNET_LANGUE=en npm run tauri build    # la version anglaise
 ```
 
 ## Aller plus loin
