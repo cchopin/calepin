@@ -81,7 +81,9 @@ Un tableau Markdown s'affiche comme une grille éditable. Chaque modification r�
 - **Largeur des colonnes** : glisser le bord droit d'un en-tête ; un double-clic sur ce bord rend à la colonne sa largeur naturelle. Les largeurs sont gardées sur ce Mac, par note et par tableau (reconnu à ses en-têtes) : elles ne sont pas écrites dans le Markdown et ne suivent donc pas la note sur un autre Mac.
 - Un tableau écrit à la main ou venu d'un autre éditeur est réaligné à l'enregistrement.
 
-Limites connues : le contenu des cellules est affiché en texte brut (pas de gras ni de liens rendus), et un tableau imbriqué dans une liste reste en Markdown brut.
+Dans une cellule, les liens `[[note]]`, le code entre accents graves, le gras, l'italique et le barré sont mis en forme ; les signes Markdown réapparaissent dans la cellule où l'on écrit.
+
+Limites connues : les liens Markdown `[texte](adresse)` et les images restent en texte brut dans les cellules, et un tableau imbriqué dans une liste reste en Markdown brut.
 
 ### Diagrammes Mermaid
 
