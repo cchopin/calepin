@@ -31,17 +31,12 @@ pub struct Surveillance {
 
 fn chemin_relatif(racines: &[PathBuf], chemin: &Path) -> Option<String> {
     let relatif = racines.iter().find_map(|r| chemin.strip_prefix(r).ok())?;
-    let parties: Vec<String> = relatif
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-        .collect();
+    let parties: Vec<String> =
+        relatif.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
     if parties.first().is_some_and(|p| p == ".git") {
         return None;
     }
-    if parties
-        .last()
-        .is_some_and(|p| p.ends_with(SUFFIXE_TEMPORAIRE))
-    {
+    if parties.last().is_some_and(|p| p.ends_with(SUFFIXE_TEMPORAIRE)) {
         return None;
     }
     Some(parties.join("/"))
@@ -53,41 +48,29 @@ pub fn regrouper(racines: &[(String, Vec<PathBuf>)], chemins: &[PathBuf]) -> Vec
     racines
         .iter()
         .filter_map(|(espace, formes)| {
-            let relatifs: BTreeSet<String> = chemins
-                .iter()
-                .filter_map(|c| chemin_relatif(formes, c))
-                .collect();
-            (!relatifs.is_empty()).then(|| Modification {
-                espace: espace.clone(),
-                chemins: relatifs.into_iter().collect(),
-            })
+            let relatifs: BTreeSet<String> =
+                chemins.iter().filter_map(|c| chemin_relatif(formes, c)).collect();
+            (!relatifs.is_empty())
+                .then(|| Modification { espace: espace.clone(), chemins: relatifs.into_iter().collect() })
         })
         .collect()
 }
 
-pub fn demarrer(
-    app: AppHandle,
-    espaces: &[Espace],
-    index: Arc<RwLock<Index>>,
-) -> notify::Result<Surveillance> {
+pub fn demarrer(app: AppHandle, espaces: &[Espace], index: Arc<RwLock<Index>>) -> notify::Result<Surveillance> {
     let (emetteur, recepteur) = mpsc::channel::<PathBuf>();
-    let mut surveillant =
-        notify::recommended_watcher(move |resultat: notify::Result<notify::Event>| {
-            if let Ok(evenement) = resultat {
-                if matches!(evenement.kind, EventKind::Access(_)) {
-                    return;
-                }
-                for chemin in evenement.paths {
-                    let _ = emetteur.send(chemin);
-                }
+    let mut surveillant = notify::recommended_watcher(move |resultat: notify::Result<notify::Event>| {
+        if let Ok(evenement) = resultat {
+            if matches!(evenement.kind, EventKind::Access(_)) {
+                return;
             }
-        })?;
+            for chemin in evenement.paths {
+                let _ = emetteur.send(chemin);
+            }
+        }
+    })?;
 
     let mut racines = Vec::new();
-    let dossiers: Vec<(String, PathBuf)> = espaces
-        .iter()
-        .map(|e| (e.id.clone(), e.chemin.clone()))
-        .collect();
+    let dossiers: Vec<(String, PathBuf)> = espaces.iter().map(|e| (e.id.clone(), e.chemin.clone())).collect();
     for espace in espaces {
         if !espace.chemin.is_dir() {
             continue;
@@ -118,9 +101,7 @@ pub fn demarrer(
                 // L'index de recherche suit les fichiers avant que l'interface soit prévenue.
                 if let Ok(mut index) = index.write() {
                     for modification in &modifications {
-                        let Some((_, racine)) =
-                            dossiers.iter().find(|(id, _)| *id == modification.espace)
-                        else {
+                        let Some((_, racine)) = dossiers.iter().find(|(id, _)| *id == modification.espace) else {
                             continue;
                         };
                         for chemin in &modification.chemins {
@@ -133,9 +114,7 @@ pub fn demarrer(
         }
     });
 
-    Ok(Surveillance {
-        _surveillant: surveillant,
-    })
+    Ok(Surveillance { _surveillant: surveillant })
 }
 
 #[cfg(test)]
@@ -145,10 +124,7 @@ mod tests {
     #[test]
     fn regroupe_par_espace_et_filtre() {
         let racines = vec![
-            (
-                "pro".to_string(),
-                vec![PathBuf::from("/c/pro"), PathBuf::from("/private/c/pro")],
-            ),
+            ("pro".to_string(), vec![PathBuf::from("/c/pro"), PathBuf::from("/private/c/pro")]),
             ("perso".to_string(), vec![PathBuf::from("/c/perso")]),
         ];
         let chemins = [
@@ -162,14 +138,8 @@ mod tests {
         assert_eq!(
             regrouper(&racines, &chemins),
             vec![
-                Modification {
-                    espace: "pro".into(),
-                    chemins: vec!["Réunions/a.md".into()]
-                },
-                Modification {
-                    espace: "perso".into(),
-                    chemins: vec!["b.md".into()]
-                },
+                Modification { espace: "pro".into(), chemins: vec!["Réunions/a.md".into()] },
+                Modification { espace: "perso".into(), chemins: vec!["b.md".into()] },
             ]
         );
     }

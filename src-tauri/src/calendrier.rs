@@ -19,10 +19,7 @@ pub struct Reponse {
 const VARIABLE_ESSAI: &str = "CARNET_EVENEMENTS_ESSAI";
 
 fn maintenant() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 /// Réunion en cours et réunions qui commencent dans l'heure.
@@ -30,20 +27,11 @@ pub fn evenements_proches() -> Resultat<Reponse> {
     let instant = maintenant();
     if let Some(fichier) = std::env::var_os(VARIABLE_ESSAI) {
         let bruts: Vec<Brut> = serde_json::from_str(&std::fs::read_to_string(fichier)?)?;
-        return Ok(Reponse {
-            acces: true,
-            evenements: reunions::proches(&bruts, instant),
-        });
+        return Ok(Reponse { acces: true, evenements: reunions::proches(&bruts, instant) });
     }
     Ok(match systeme::lire(instant)? {
-        Some(bruts) => Reponse {
-            acces: true,
-            evenements: reunions::proches(&bruts, instant),
-        },
-        None => Reponse {
-            acces: false,
-            evenements: Vec::new(),
-        },
+        Some(bruts) => Reponse { acces: true, evenements: reunions::proches(&bruts, instant) },
+        None => Reponse { acces: false, evenements: Vec::new() },
     })
 }
 
@@ -67,10 +55,7 @@ mod systeme {
 
     fn autorise() -> bool {
         // `FullAccess` vaut aussi pour l'ancien statut « autorisé » des systèmes antérieurs à macOS 14.
-        unsafe {
-            EKEventStore::authorizationStatusForEntityType(EKEntityType::Event)
-                == EKAuthorizationStatus::FullAccess
-        }
+        unsafe { EKEventStore::authorizationStatusForEntityType(EKEntityType::Event) == EKAuthorizationStatus::FullAccess }
     }
 
     /// Demande l'accès au Calendrier si la question n'a jamais été posée, et attend la réponse.
@@ -95,9 +80,7 @@ mod systeme {
         recepteur
             .recv_timeout(Duration::from_secs(120))
             .map(|_| ())
-            .map_err(|_| {
-                Erreur::message("la demande d'accès au Calendrier est restée sans réponse")
-            })
+            .map_err(|_| Erreur::message("la demande d'accès au Calendrier est restée sans réponse"))
     }
 
     /// Événements autour de `maintenant`, ou `None` si l'accès au Calendrier est refusé.
@@ -112,8 +95,7 @@ mod systeme {
         unsafe {
             let debut = NSDate::dateWithTimeIntervalSince1970((maintenant - DUREE_MAX) as f64);
             let fin = NSDate::dateWithTimeIntervalSince1970((maintenant + HORIZON) as f64);
-            let filtre =
-                magasin.predicateForEventsWithStartDate_endDate_calendars(&debut, &fin, None);
+            let filtre = magasin.predicateForEventsWithStartDate_endDate_calendars(&debut, &fin, None);
             for evenement in magasin.eventsMatchingPredicate(&filtre).iter() {
                 if evenement.status() == EKEventStatus::Canceled {
                     continue;
@@ -137,10 +119,7 @@ mod systeme {
                     journee: evenement.isAllDay(),
                     lieu: evenement.location().map(|l| l.to_string()),
                     notes: evenement.notes().map(|n| n.to_string()),
-                    url: evenement
-                        .URL()
-                        .and_then(|u| u.absoluteString())
-                        .map(|u| u.to_string()),
+                    url: evenement.URL().and_then(|u| u.absoluteString()).map(|u| u.to_string()),
                     participants,
                 });
             }
@@ -184,10 +163,7 @@ mod tests {
         assert_eq!(reponse.evenements.len(), 1);
         let e = &reponse.evenements[0];
         assert_eq!((e.titre.as_str(), e.en_cours), ("En cours", true));
-        assert_eq!(
-            e.lien_teams.as_deref(),
-            Some("https://teams.microsoft.com/l/x")
-        );
+        assert_eq!(e.lien_teams.as_deref(), Some("https://teams.microsoft.com/l/x"));
         assert_eq!(e.participants, ["Alice"]);
     }
 }

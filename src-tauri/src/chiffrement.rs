@@ -46,34 +46,25 @@ pub fn est_chiffre(octets: &[u8]) -> bool {
 }
 
 fn identite(secret: &str) -> Resultat<age::pq::Identity> {
-    secret.trim().parse().map_err(|_| {
-        Erreur::message("clé de chiffrement invalide : elle commence par AGE-SECRET-KEY-PQ-1")
-    })
+    secret
+        .trim()
+        .parse()
+        .map_err(|_| Erreur::message("clé de chiffrement invalide : elle commence par AGE-SECRET-KEY-PQ-1"))
 }
 
 fn destinataire_valide(texte: &str) -> Resultat<age::pq::Recipient> {
-    texte
-        .trim()
-        .parse()
-        .map_err(|_| Erreur::message("clé publique de chiffrement invalide"))
+    texte.trim().parse().map_err(|_| Erreur::message("clé publique de chiffrement invalide"))
 }
 
 /// Nouvelle paire de clés : (secrète, publique).
 pub fn generer() -> (String, String) {
     let identite = age::pq::Identity::generate();
-    (
-        identite.to_string().expose_secret().to_string(),
-        identite.to_public().to_string(),
-    )
+    (identite.to_string().expose_secret().to_string(), identite.to_public().to_string())
 }
 
 /// Empreinte courte d'une clé publique : nom de la clé secrète dans le Trousseau.
 pub fn empreinte(destinataire: &str) -> String {
-    Sha256::digest(destinataire.trim().as_bytes())
-        .iter()
-        .take(16)
-        .map(|o| format!("{o:02x}"))
-        .collect()
+    Sha256::digest(destinataire.trim().as_bytes()).iter().take(16).map(|o| format!("{o:02x}")).collect()
 }
 
 pub fn public_de(secret: &str) -> Resultat<String> {
@@ -86,17 +77,12 @@ pub fn chiffrer(clair: &[u8], destinataire: &str) -> Resultat<Vec<u8>> {
 }
 
 pub fn dechiffrer(chiffre: &[u8], secret: &str) -> Resultat<Vec<u8>> {
-    age::decrypt(&identite(secret)?, chiffre)
-        .map_err(|e| Erreur::message(format!("déchiffrement impossible : {e}")))
+    age::decrypt(&identite(secret)?, chiffre).map_err(|e| Erreur::message(format!("déchiffrement impossible : {e}")))
 }
 
 /// Clé secrète contenue dans un texte collé ou un fichier d'export (les autres lignes sont ignorées).
 pub fn extraire_cle(texte: &str) -> Option<String> {
-    texte
-        .lines()
-        .map(str::trim)
-        .find(|l| l.starts_with("AGE-SECRET-KEY-"))
-        .map(str::to_string)
+    texte.lines().map(str::trim).find(|l| l.starts_with("AGE-SECRET-KEY-")).map(str::to_string)
 }
 
 /// Fichier de sauvegarde de la clé, utilisable tel quel par l'outil `age` (`age -d -i`).
@@ -115,18 +101,14 @@ pub mod trousseau {
     use super::*;
 
     fn dossier_essai() -> Option<PathBuf> {
-        std::env::var_os(VARIABLE_TROUSSEAU)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
+        std::env::var_os(VARIABLE_TROUSSEAU).filter(|v| !v.is_empty()).map(PathBuf::from)
     }
 
     /// Clé secrète rangée sous cette clé publique, si elle est dans le Trousseau.
     pub fn lire(destinataire: &str) -> Resultat<Option<String>> {
         destinataire_valide(destinataire)?;
         if let Some(dossier) = dossier_essai() {
-            return Ok(fs::read_to_string(dossier.join(empreinte(destinataire)))
-                .ok()
-                .map(|s| s.trim().to_string()));
+            return Ok(fs::read_to_string(dossier.join(empreinte(destinataire))).ok().map(|s| s.trim().to_string()));
         }
         crate::systeme::coffre::lire(SERVICE, &empreinte(destinataire))
     }
@@ -134,16 +116,11 @@ pub mod trousseau {
     pub fn ecrire(destinataire: &str, secret: &str) -> Resultat<()> {
         let secret = secret.trim();
         if public_de(secret)? != destinataire {
-            return Err(Erreur::message(
-                "cette clé secrète ne correspond pas à la clé publique",
-            ));
+            return Err(Erreur::message("cette clé secrète ne correspond pas à la clé publique"));
         }
         // La clé passe dans une ligne de commande lue par `security` : rien d'autre que des
         // lettres, des chiffres et des tirets ne doit s'y trouver.
-        if !secret
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-')
-        {
+        if !secret.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
             return Err(Erreur::message("clé de chiffrement au format inattendu"));
         }
         let compte = empreinte(destinataire);
@@ -154,10 +131,7 @@ pub mod trousseau {
             crate::systeme::coffre::ecrire(SERVICE, &compte, secret)?;
         }
         if lire(destinataire)?.as_deref() != Some(secret) {
-            return Err(Erreur::message(format!(
-                "la clé n'a pas pu être enregistrée dans le {}",
-                crate::systeme::coffre::NOM
-            )));
+            return Err(Erreur::message(format!("la clé n'a pas pu être enregistrée dans le {}", crate::systeme::coffre::NOM)));
         }
         PRESENTES.lock().unwrap().insert(destinataire.to_string());
         Ok(())
@@ -212,21 +186,13 @@ pub fn reglage(racine: &Path) -> Option<Reglage> {
 static ANNONCES: Mutex<Option<HashMap<PathBuf, String>>> = Mutex::new(None);
 
 pub fn annoncer(racine: &Path, destinataire: &str) {
-    ANNONCES
-        .lock()
-        .unwrap()
-        .get_or_insert_with(HashMap::new)
-        .insert(racine.to_path_buf(), destinataire.to_string());
+    ANNONCES.lock().unwrap().get_or_insert_with(HashMap::new).insert(racine.to_path_buf(), destinataire.to_string());
 }
 
 pub fn destinataire(racine: &Path) -> Option<String> {
-    reglage(racine).map(|r| r.destinataire).or_else(|| {
-        ANNONCES
-            .lock()
-            .unwrap()
-            .as_ref()
-            .and_then(|a| a.get(racine).cloned())
-    })
+    reglage(racine)
+        .map(|r| r.destinataire)
+        .or_else(|| ANNONCES.lock().unwrap().as_ref().and_then(|a| a.get(racine).cloned()))
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Default)]
@@ -259,47 +225,21 @@ pub fn definir_binaire(chemin: PathBuf) {
 }
 
 fn binaire() -> Option<PathBuf> {
-    BINAIRE
-        .get()
-        .cloned()
-        .or_else(|| std::env::current_exe().ok())
+    BINAIRE.get().cloned().or_else(|| std::env::current_exe().ok())
 }
 
 /// Réglages Git du filtre : (nom, valeur).
 pub fn configuration() -> Vec<(&'static str, String)> {
-    let Some(binaire) = binaire() else {
-        return Vec::new();
-    };
-    let programme = format!(
-        "'{}'",
-        crate::systeme::pour_git(&binaire).replace('\'', "'\\''")
-    );
+    let Some(binaire) = binaire() else { return Vec::new() };
+    let programme = format!("'{}'", crate::systeme::pour_git(&binaire).replace('\'', "'\\''"));
     vec![
-        (
-            "filter.carnet.process",
-            format!("{programme} filtre process"),
-        ),
-        (
-            "filter.carnet.clean",
-            format!("{programme} filtre clean %f"),
-        ),
-        (
-            "filter.carnet.smudge",
-            format!("{programme} filtre smudge %f"),
-        ),
+        ("filter.carnet.process", format!("{programme} filtre process")),
+        ("filter.carnet.clean", format!("{programme} filtre clean %f")),
+        ("filter.carnet.smudge", format!("{programme} filtre smudge %f")),
         ("filter.carnet.required", "true".to_string()),
-        (
-            "diff.carnet.textconv",
-            format!("{programme} filtre textconv"),
-        ),
-        (
-            "merge.carnet.name",
-            "fusion des notes chiffrées".to_string(),
-        ),
-        (
-            "merge.carnet.driver",
-            format!("{programme} filtre fusion %O %A %B %P"),
-        ),
+        ("diff.carnet.textconv", format!("{programme} filtre textconv")),
+        ("merge.carnet.name", "fusion des notes chiffrées".to_string()),
+        ("merge.carnet.driver", format!("{programme} filtre fusion %O %A %B %P")),
     ]
 }
 
@@ -315,18 +255,14 @@ pub fn dechiffrer_sur_place(racine: &Path, secret: &str) -> Resultat<Vec<PathBuf
     fn parcourir(dossier: &Path, secret: &str, faits: &mut Vec<PathBuf>) -> Resultat<()> {
         for entree in fs::read_dir(dossier)?.filter_map(Result::ok) {
             let chemin = entree.path();
-            let Ok(genre) = entree.file_type() else {
-                continue;
-            };
+            let Ok(genre) = entree.file_type() else { continue };
             if genre.is_dir() {
                 if entree.file_name() != ".git" {
                     parcourir(&chemin, secret, faits)?;
                 }
             } else if genre.is_file() {
                 let mut debut = [0u8; 22];
-                let lu = fs::File::open(&chemin)
-                    .and_then(|mut f| f.read(&mut debut))
-                    .unwrap_or(0);
+                let lu = fs::File::open(&chemin).and_then(|mut f| f.read(&mut debut)).unwrap_or(0);
                 if !est_chiffre(&debut[..lu]) {
                     continue;
                 }
@@ -368,11 +304,7 @@ pub mod filtre {
                 .ok()?;
             let entree = enfant.stdin.take()?;
             let sortie = BufReader::new(enfant.stdout.take()?);
-            Some(Lecteur {
-                _enfant: enfant,
-                entree,
-                sortie,
-            })
+            Some(Lecteur { _enfant: enfant, entree, sortie })
         }
 
         /// Contenu d'un objet : `:chemin` pour la version de l'index, ou un identifiant.
@@ -432,20 +364,13 @@ pub mod filtre {
             }
             // Le fichier ne fait que s'allonger : il est réécrit quand il a trop de lignes périmées.
             if lues > 2 * connus.len() + 1000 {
-                let contenu: String = connus
-                    .iter()
-                    .map(|(cle, objet)| format!("{cle} {objet}\n"))
-                    .collect();
+                let contenu: String = connus.iter().map(|(cle, objet)| format!("{cle} {objet}\n")).collect();
                 let temporaire = dossier.join(format!("chiffres.{}", std::process::id()));
                 if fs::write(&temporaire, contenu).is_ok() {
                     let _ = fs::rename(&temporaire, &fichier);
                 }
             }
-            Some(Memoire {
-                fichier,
-                sha256,
-                connus,
-            })
+            Some(Memoire { fichier, sha256, connus })
         }
 
         fn cle(destinataire: &str, chemin: &str, clair: &[u8]) -> String {
@@ -462,19 +387,9 @@ pub mod filtre {
         fn objet(&self, contenu: &[u8]) -> String {
             let entete = format!("blob {}\0", contenu.len());
             if self.sha256 {
-                hexa(
-                    &Sha256::new()
-                        .chain_update(&entete)
-                        .chain_update(contenu)
-                        .finalize(),
-                )
+                hexa(&Sha256::new().chain_update(&entete).chain_update(contenu).finalize())
             } else {
-                hexa(
-                    &sha1::Sha1::new()
-                        .chain_update(&entete)
-                        .chain_update(contenu)
-                        .finalize(),
-                )
+                hexa(&sha1::Sha1::new().chain_update(&entete).chain_update(contenu).finalize())
             }
         }
 
@@ -484,11 +399,7 @@ pub mod filtre {
                 return;
             }
             // Une ligne courte ajoutée d'un seul appel : plusieurs filtres peuvent écrire à la fois.
-            if let Ok(mut f) = fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&self.fichier)
-            {
+            if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&self.fichier) {
                 let _ = f.write_all(format!("{cle} {objet}\n").as_bytes());
             }
             self.connus.insert(cle, objet);
@@ -512,16 +423,9 @@ pub mod filtre {
                 .ok()
                 .filter(|d| !d.is_empty())
                 .or_else(|| reglage(Path::new(".")).map(|r| r.destinataire))
-                .ok_or_else(|| {
-                    Erreur::message("espace sans réglage de chiffrement (.carnet/chiffrement.json)")
-                })?;
+                .ok_or_else(|| Erreur::message("espace sans réglage de chiffrement (.carnet/chiffrement.json)"))?;
             let secret = trousseau::lire(&destinataire)?;
-            Ok(Contexte {
-                destinataire,
-                secret,
-                lecteur: Lecteur::ouvrir(),
-                memoire: Memoire::ouvrir(),
-            })
+            Ok(Contexte { destinataire, secret, lecteur: Lecteur::ouvrir(), memoire: Memoire::ouvrir() })
         }
 
         fn secret(&self) -> Resultat<&str> {
@@ -543,16 +447,10 @@ pub mod filtre {
             let cle = Memoire::cle(&self.destinataire, chemin, &clair);
             if let (Some(secret), Some(lecteur)) = (self.secret.as_deref(), self.lecteur.as_mut()) {
                 // D'abord la mémoire, puis la version de l'index (dépôt récupéré sans la clé).
-                let retenu = self
-                    .memoire
-                    .as_ref()
-                    .and_then(|m| m.connus.get(&cle).cloned());
+                let retenu = self.memoire.as_ref().and_then(|m| m.connus.get(&cle).cloned());
                 for objet in retenu.into_iter().chain([format!(":{chemin}")]) {
-                    let Some(ancien) = lecteur.lire(&objet) else {
-                        continue;
-                    };
-                    if est_chiffre(&ancien) && dechiffrer(&ancien, secret).is_ok_and(|c| c == clair)
-                    {
+                    let Some(ancien) = lecteur.lire(&objet) else { continue };
+                    if est_chiffre(&ancien) && dechiffrer(&ancien, secret).is_ok_and(|c| c == clair) {
                         if let Some(memoire) = self.memoire.as_mut() {
                             memoire.retenir(cle, &ancien);
                         }
@@ -587,8 +485,7 @@ pub mod filtre {
         let mut taille = [0u8; 4];
         entree.read_exact(&mut taille)?;
         let invalide = || io::Error::new(io::ErrorKind::InvalidData, "paquet Git invalide");
-        let n = usize::from_str_radix(std::str::from_utf8(&taille).map_err(|_| invalide())?, 16)
-            .map_err(|_| invalide())?;
+        let n = usize::from_str_radix(std::str::from_utf8(&taille).map_err(|_| invalide())?, 16).map_err(|_| invalide())?;
         if n == 0 {
             return Ok(None);
         }
@@ -613,11 +510,7 @@ pub mod filtre {
     fn lire_lignes(entree: &mut impl Read) -> io::Result<Vec<String>> {
         let mut lignes = Vec::new();
         while let Some(paquet) = lire_paquet(entree)? {
-            lignes.push(
-                String::from_utf8_lossy(&paquet)
-                    .trim_end_matches('\n')
-                    .to_string(),
-            );
+            lignes.push(String::from_utf8_lossy(&paquet).trim_end_matches('\n').to_string());
         }
         Ok(lignes)
     }
@@ -640,9 +533,7 @@ pub mod filtre {
     /// Sert les demandes de Git jusqu'à la fermeture de l'entrée.
     pub fn servir(entree: &mut impl Read, sortie: &mut impl Write) -> Resultat<()> {
         let accueil = lire_lignes(entree)?;
-        if accueil.first().map(String::as_str) != Some("git-filter-client")
-            || !accueil.iter().any(|l| l == "version=2")
-        {
+        if accueil.first().map(String::as_str) != Some("git-filter-client") || !accueil.iter().any(|l| l == "version=2") {
             return Err(Erreur::message("dialogue de filtre Git inattendu"));
         }
         ecrire_paquet(sortie, b"git-filter-server\n")?;
@@ -660,11 +551,7 @@ pub mod filtre {
                 Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(()),
                 Err(e) => return Err(e.into()),
             };
-            let valeur = |cle: &str| {
-                demande
-                    .iter()
-                    .find_map(|l| l.strip_prefix(cle).map(str::to_string))
-            };
+            let valeur = |cle: &str| demande.iter().find_map(|l| l.strip_prefix(cle).map(str::to_string));
             let commande = valeur("command=").unwrap_or_default();
             let chemin = valeur("pathname=").unwrap_or_default();
             let contenu = lire_contenu(entree)?;
@@ -676,9 +563,7 @@ pub mod filtre {
                 match commande.as_str() {
                     "clean" => contexte.nettoyer(&chemin, contenu),
                     "smudge" => contexte.salir(&chemin, contenu),
-                    autre => Err(Erreur::message(format!(
-                        "commande de filtre inconnue : {autre}"
-                    ))),
+                    autre => Err(Erreur::message(format!("commande de filtre inconnue : {autre}"))),
                 }
             })();
             match resultat {
@@ -710,13 +595,8 @@ pub mod filtre {
             }
             // Pour `git diff` et `git log -p` dans un terminal : montre le texte en clair.
             "textconv" => {
-                let contenu =
-                    fs::read(argument.ok_or_else(|| Erreur::message("fichier manquant"))?)?;
-                if est_chiffre(&contenu) {
-                    dechiffrer(&contenu, Contexte::nouveau()?.secret()?)?
-                } else {
-                    contenu
-                }
+                let contenu = fs::read(argument.ok_or_else(|| Erreur::message("fichier manquant"))?)?;
+                if est_chiffre(&contenu) { dechiffrer(&contenu, Contexte::nouveau()?.secret()?)? } else { contenu }
             }
             autre => return Err(Erreur::message(format!("mode de filtre inconnu : {autre}"))),
         };
@@ -737,21 +617,13 @@ pub mod filtre {
         let secret = contexte.secret()?.to_string();
         let clair = |fichier: &String| -> Resultat<Vec<u8>> {
             let contenu = fs::read(fichier)?;
-            if est_chiffre(&contenu) {
-                dechiffrer(&contenu, &secret)
-            } else {
-                Ok(contenu)
-            }
+            if est_chiffre(&contenu) { dechiffrer(&contenu, &secret) } else { Ok(contenu) }
         };
         let versions = [clair(notre)?, clair(ancetre)?, clair(leur)?];
 
         // Les versions en clair ne quittent pas un dossier temporaire réservé à l'utilisateur.
-        let horloge = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dossier =
-            std::env::temp_dir().join(format!("carnet-fusion-{}-{horloge}", std::process::id()));
+        let horloge = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let dossier = std::env::temp_dir().join(format!("carnet-fusion-{}-{horloge}", std::process::id()));
         {
             crate::systeme::creer_dossier_prive(&dossier)?;
         }
@@ -762,11 +634,7 @@ pub mod filtre {
                 fs::write(&fichier, contenu)?;
                 fichiers.push(fichier);
             }
-            let sortie = crate::systeme::commande("git")
-                .args(["merge-file", "-p", "--"])
-                .args(&fichiers)
-                .stderr(Stdio::null())
-                .output()?;
+            let sortie = crate::systeme::commande("git").args(["merge-file", "-p", "--"]).args(&fichiers).stderr(Stdio::null()).output()?;
             Ok((sortie.status.code() == Some(0)).then_some(sortie.stdout))
         })();
         let _ = fs::remove_dir_all(&dossier);
@@ -788,10 +656,7 @@ pub mod filtre {
         }
         let mode = arguments.get(2).map(String::as_str).unwrap_or("");
         let resultat = if mode == "process" {
-            servir(
-                &mut io::stdin().lock(),
-                &mut io::BufWriter::new(io::stdout().lock()),
-            )
+            servir(&mut io::stdin().lock(), &mut io::BufWriter::new(io::stdout().lock()))
         } else if mode == "fusion" {
             // Code 1 : conflit, à régler dans Carnet.
             match fusionner(&arguments[3..]) {
@@ -827,10 +692,7 @@ mod tests {
         let chiffre = chiffrer("note secrète\n".as_bytes(), &public).unwrap();
         assert!(est_chiffre(&chiffre));
         assert!(!chiffre.windows(6).any(|f| f == b"secret"));
-        assert_eq!(
-            dechiffrer(&chiffre, &secret).unwrap(),
-            "note secrète\n".as_bytes()
-        );
+        assert_eq!(dechiffrer(&chiffre, &secret).unwrap(), "note secrète\n".as_bytes());
         // Un fichier vide donne tout de même un fichier chiffré.
         assert!(est_chiffre(&chiffrer(b"", &public).unwrap()));
     }
@@ -843,11 +705,7 @@ mod tests {
         assert!(dechiffrer(&chiffre, &autre).is_err());
         assert!(dechiffrer(&chiffre, "pas une clé").is_err());
         assert!(chiffrer(b"x", "age1faux").is_err());
-        assert!(public_de(&format!(
-            "{}; rm -rf",
-            ["AGE", "SECRET", "KEY", "PQ", "1"].join("-")
-        ))
-        .is_err());
+        assert!(public_de(&format!("{}; rm -rf", ["AGE", "SECRET", "KEY", "PQ", "1"].join("-"))).is_err());
     }
 
     #[test]
@@ -864,17 +722,8 @@ mod tests {
     fn lit_le_reglage_et_ecarte_un_destinataire_invalide() {
         let (_, public) = generer();
         let texte = format!(r#"{{"version":1,"destinataire":"{public}"}}"#);
-        assert_eq!(
-            lire_reglage(&texte),
-            Some(Reglage {
-                version: 1,
-                destinataire: public
-            })
-        );
-        assert_eq!(
-            lire_reglage(r#"{"version":1,"destinataire":"n'importe quoi"}"#),
-            None
-        );
+        assert_eq!(lire_reglage(&texte), Some(Reglage { version: 1, destinataire: public }));
+        assert_eq!(lire_reglage(r#"{"version":1,"destinataire":"n'importe quoi"}"#), None);
         assert_eq!(lire_reglage("pas du json"), None);
     }
 
@@ -884,29 +733,15 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         fs::create_dir_all(d.path().join("Projets/assets")).unwrap();
         fs::create_dir_all(d.path().join(".git")).unwrap();
-        fs::write(
-            d.path().join("Projets/a.md"),
-            chiffrer(b"alpha", &public).unwrap(),
-        )
-        .unwrap();
-        fs::write(
-            d.path().join("Projets/assets/i.png"),
-            chiffrer(&[0, 159, 146, 150], &public).unwrap(),
-        )
-        .unwrap();
+        fs::write(d.path().join("Projets/a.md"), chiffrer(b"alpha", &public).unwrap()).unwrap();
+        fs::write(d.path().join("Projets/assets/i.png"), chiffrer(&[0, 159, 146, 150], &public).unwrap()).unwrap();
         fs::write(d.path().join("clair.md"), "déjà lisible").unwrap();
         let dans_git = chiffrer(b"objet", &public).unwrap();
         fs::write(d.path().join(".git/x"), &dans_git).unwrap();
         assert_eq!(dechiffrer_sur_place(d.path(), &secret).unwrap().len(), 2);
         assert_eq!(fs::read(d.path().join("Projets/a.md")).unwrap(), b"alpha");
-        assert_eq!(
-            fs::read(d.path().join("Projets/assets/i.png")).unwrap(),
-            [0, 159, 146, 150]
-        );
-        assert_eq!(
-            fs::read_to_string(d.path().join("clair.md")).unwrap(),
-            "déjà lisible"
-        );
+        assert_eq!(fs::read(d.path().join("Projets/assets/i.png")).unwrap(), [0, 159, 146, 150]);
+        assert_eq!(fs::read_to_string(d.path().join("clair.md")).unwrap(), "déjà lisible");
         assert_eq!(fs::read(d.path().join(".git/x")).unwrap(), dans_git);
         // Avec une autre clé, rien n'est touché.
         let (autre, _) = generer();

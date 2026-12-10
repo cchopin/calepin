@@ -34,8 +34,7 @@ mod natif {
             let info: Retained<AnyObject> = msg_send![partage, copy];
             let reglages: *mut AnyObject = msg_send![&*info, dictionary];
             let url = NSURL::fileURLWithPath(&NSString::from_str(chemin));
-            let _: () =
-                msg_send![reglages, setObject: NSPrintSaveJob, forKey: NSPrintJobDisposition];
+            let _: () = msg_send![reglages, setObject: NSPrintSaveJob, forKey: NSPrintJobDisposition];
             let _: () = msg_send![reglages, setObject: &*url, forKey: NSPrintJobSavingURL];
             let _: () = msg_send![&*info, setTopMargin: MARGE];
             let _: () = msg_send![&*info, setBottomMargin: MARGE];
@@ -77,9 +76,7 @@ pub fn imprimer(fenetre: &WebviewWindow, chemin: &Path) -> Resultat<()> {
     #[cfg(not(target_os = "macos"))]
     if true {
         let _ = fenetre;
-        return Err(Erreur::message(
-            "l'export PDF n'est pas encore disponible sur ce système",
-        ));
+        return Err(Erreur::message("l'export PDF n'est pas encore disponible sur ce système"));
     }
 
     // L'impression se termine en arrière-plan : le fichier est prêt quand sa taille ne bouge plus.

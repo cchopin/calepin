@@ -10,21 +10,13 @@ use regex::Regex;
 
 use crate::recherche::plier;
 
-static LIEN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\[\[([^\[\]|\n]+)(?:\|[^\[\]\n]*)?\]\]").unwrap());
-static TAG: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:^|[\s(])#(\p{L}[\p{L}\d_/-]*)").unwrap());
-static NOM_DE_TAG: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[\p{L}\d][\p{L}\d_/-]*$").unwrap());
+static LIEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[([^\[\]|\n]+)(?:\|[^\[\]\n]*)?\]\]").unwrap());
+static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s(])#(\p{L}[\p{L}\d_/-]*)").unwrap());
+static NOM_DE_TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\p{L}\d][\p{L}\d_/-]*$").unwrap());
 
 /// Forme de comparaison d'un titre ou d'un chemin : sans casse ni accents, composés ou non.
 pub fn cle(texte: &str) -> String {
-    plier(texte)
-        .chars()
-        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
-        .collect::<String>()
-        .trim()
-        .to_string()
+    plier(texte).chars().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).collect::<String>().trim().to_string()
 }
 
 pub fn sans_md(chemin: &str) -> &str {
@@ -58,11 +50,7 @@ fn lignes(texte: &str) -> Vec<(Genre, &str)> {
     let nue = |l: &str| l.trim_end_matches(['\n', '\r']).to_string();
     let mut debut = 0;
     if brutes.first().is_some_and(|l| nue(l) == "---") {
-        if let Some(fin) = brutes
-            .iter()
-            .skip(1)
-            .position(|l| matches!(nue(l).as_str(), "---" | "..."))
-        {
+        if let Some(fin) = brutes.iter().skip(1).position(|l| matches!(nue(l).as_str(), "---" | "...")) {
             debut = fin + 2;
             sortie.extend(brutes[..debut].iter().map(|l| (Genre::Entete, *l)));
         }
@@ -70,9 +58,7 @@ fn lignes(texte: &str) -> Vec<(Genre, &str)> {
     let mut cloture: Option<char> = None;
     for ligne in &brutes[debut..] {
         let marque = ligne.trim_start();
-        let ouvre = ['`', '~']
-            .into_iter()
-            .find(|c| marque.starts_with(&c.to_string().repeat(3)));
+        let ouvre = ['`', '~'].into_iter().find(|c| marque.starts_with(&c.to_string().repeat(3)));
         match (cloture, ouvre) {
             (None, Some(c)) => {
                 cloture = Some(c);
@@ -156,10 +142,7 @@ pub fn extraire(texte: &str) -> Vec<Lien> {
         for trouve in LIEN.captures_iter(&sans_code(ligne)) {
             let (cible, _) = separer(trouve.get(1).unwrap().as_str());
             if !cible.is_empty() {
-                liens.push(Lien {
-                    ligne: i + 1,
-                    cible: cible.to_string(),
-                });
+                liens.push(Lien { ligne: i + 1, cible: cible.to_string() });
             }
         }
     }
@@ -167,12 +150,7 @@ pub fn extraire(texte: &str) -> Vec<Lien> {
 }
 
 fn nettoyer_tag(brut: &str) -> Option<String> {
-    let tag = brut
-        .trim()
-        .trim_matches(['"', '\''])
-        .trim()
-        .trim_start_matches('#')
-        .trim_end_matches(['/', '-']);
+    let tag = brut.trim().trim_matches(['"', '\'']).trim().trim_start_matches('#').trim_end_matches(['/', '-']);
     NOM_DE_TAG.is_match(tag).then(|| tag.to_lowercase())
 }
 
@@ -180,33 +158,20 @@ fn nettoyer_tag(brut: &str) -> Option<String> {
 pub fn tags(texte: &str) -> Vec<String> {
     let mut trouves = BTreeSet::new();
     let toutes = lignes(texte);
-    let entete: Vec<&str> = toutes
-        .iter()
-        .filter(|(g, _)| *g == Genre::Entete)
-        .map(|(_, l)| l.trim_end())
-        .collect();
+    let entete: Vec<&str> = toutes.iter().filter(|(g, _)| *g == Genre::Entete).map(|(_, l)| l.trim_end()).collect();
     for (i, ligne) in entete.iter().enumerate() {
-        let Some(valeur) = ligne.strip_prefix("tags:") else {
-            continue;
-        };
+        let Some(valeur) = ligne.strip_prefix("tags:") else { continue };
         let valeur = valeur.trim();
         if valeur.is_empty() {
             // Liste YAML sur les lignes suivantes.
-            for suivante in entete[i + 1..]
-                .iter()
-                .take_while(|l| l.starts_with([' ', '\t', '-']))
-            {
+            for suivante in entete[i + 1..].iter().take_while(|l| l.starts_with([' ', '\t', '-'])) {
                 if let Some(element) = suivante.trim_start().strip_prefix('-') {
                     trouves.extend(nettoyer_tag(element));
                 }
             }
         } else {
             let interieur = valeur.trim_start_matches('[').trim_end_matches(']');
-            let separateur: &[char] = if valeur.contains(',') || valeur.starts_with('[') {
-                &[',']
-            } else {
-                &[' ']
-            };
+            let separateur: &[char] = if valeur.contains(',') || valeur.starts_with('[') { &[','] } else { &[' '] };
             trouves.extend(interieur.split(separateur).filter_map(nettoyer_tag));
         }
     }
@@ -224,11 +189,7 @@ pub fn tags(texte: &str) -> Vec<String> {
 /// Note visée par `[[cible]]` écrit dans la note `depuis`, parmi les notes de l'espace.
 /// Un titre seul désigne la note de ce titre ; s'il y en a plusieurs, celle du même dossier,
 /// puis la plus proche de la racine. Avec un `/`, la cible est une fin de chemin.
-pub fn resoudre<'a>(
-    cible: &str,
-    depuis: &str,
-    notes: impl IntoIterator<Item = &'a str>,
-) -> Option<&'a str> {
+pub fn resoudre<'a>(cible: &str, depuis: &str, notes: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let voulue = cle(sans_md(cible.trim().trim_start_matches('/')));
     if voulue.is_empty() {
         return None;
@@ -246,13 +207,7 @@ pub fn resoudre<'a>(
                 cle(titre_de(note)) == voulue
             }
         })
-        .min_by_key(|note| {
-            (
-                dossier_de(note) != dossier,
-                note.matches('/').count(),
-                note.to_string(),
-            )
-        })
+        .min_by_key(|note| (dossier_de(note) != dossier, note.matches('/').count(), note.to_string()))
 }
 
 /// Réécrit les cibles des liens : `nouvelle(cible)` donne la cible de remplacement, ou `None` pour
@@ -288,28 +243,13 @@ pub fn reecrire(texte: &str, nouvelle: impl Fn(&str) -> Option<String>) -> Optio
 /// Après le renommage ou le déplacement d'une note (`ancien` vers `nouveau`, déjà fait sur le
 /// disque), corrige dans `sources` les liens qui ne la désigneraient plus. `notes_avant` est la
 /// liste des notes de l'espace avant l'opération. Renvoie les notes réécrites.
-pub fn corriger(
-    racine: &Path,
-    sources: &[String],
-    notes_avant: &[String],
-    ancien: &str,
-    nouveau: &str,
-) -> Vec<String> {
-    let apres: Vec<&str> = notes_avant
-        .iter()
-        .map(|n| if n == ancien { nouveau } else { n.as_str() })
-        .collect();
+pub fn corriger(racine: &Path, sources: &[String], notes_avant: &[String], ancien: &str, nouveau: &str) -> Vec<String> {
+    let apres: Vec<&str> = notes_avant.iter().map(|n| if n == ancien { nouveau } else { n.as_str() }).collect();
     let avant: Vec<&str> = notes_avant.iter().map(String::as_str).collect();
     let mut reecrites = Vec::new();
     for source in sources {
-        let ici = if source == ancien {
-            nouveau
-        } else {
-            source.as_str()
-        };
-        let Ok(texte) = fs::read_to_string(racine.join(ici)) else {
-            continue;
-        };
+        let ici = if source == ancien { nouveau } else { source.as_str() };
+        let Ok(texte) = fs::read_to_string(racine.join(ici)) else { continue };
         let corrige = reecrire(&texte, |cible| {
             if resoudre(cible, source, avant.iter().copied()) != Some(ancien) {
                 return None;
@@ -319,11 +259,7 @@ pub fn corriger(
             }
             let titre = titre_de(nouveau);
             let suffit = resoudre(titre, ici, apres.iter().copied()) == Some(nouveau);
-            Some(if suffit {
-                titre.to_string()
-            } else {
-                sans_md(nouveau).to_string()
-            })
+            Some(if suffit { titre.to_string() } else { sans_md(nouveau).to_string() })
         });
         if let Some(corrige) = corrige {
             if crate::fichiers::ecrire(racine, ici, &corrige).is_ok() {
@@ -362,18 +298,12 @@ pub fn corriger_espace(
     avant: &[(String, String)],
     apres: &[(String, String)],
 ) -> Vec<String> {
-    let Some(nouveau) = apres
-        .iter()
-        .find(|(i, _)| i == id)
-        .map(|(_, nom)| nom.as_str())
-    else {
+    let Some(nouveau) = apres.iter().find(|(i, _)| i == id).map(|(_, nom)| nom.as_str()) else {
         return Vec::new();
     };
     let mut reecrites = Vec::new();
     for note in notes {
-        let Ok(texte) = fs::read_to_string(racine.join(note)) else {
-            continue;
-        };
+        let Ok(texte) = fs::read_to_string(racine.join(note)) else { continue };
         let corrige = reecrire(&texte, |cible| {
             let (prefixe, reste) = separer_espace(cible)?;
             (espace_vise(prefixe, avant) == Some(id) && espace_vise(prefixe, apres) != Some(id))
@@ -392,12 +322,7 @@ pub fn corriger_espace(
 /// disque), corrige dans toutes les notes de l'espace les liens que l'opération a détournés :
 /// ceux qui visent une note du dossier, et ceux des notes du dossier dont le voisinage a changé.
 /// `notes_avant` est la liste des notes avant l'opération. Renvoie les notes réécrites.
-pub fn corriger_dossier(
-    racine: &Path,
-    notes_avant: &[String],
-    ancien: &str,
-    nouveau: &str,
-) -> Vec<String> {
+pub fn corriger_dossier(racine: &Path, notes_avant: &[String], ancien: &str, nouveau: &str) -> Vec<String> {
     let prefixe = format!("{ancien}/");
     let deplace = |chemin: &str| match chemin.strip_prefix(&prefixe) {
         Some(reste) => format!("{nouveau}/{reste}"),
@@ -407,26 +332,15 @@ pub fn corriger_dossier(
     let mut reecrites = Vec::new();
     for source in notes_avant {
         let ici = deplace(source);
-        let Ok(texte) = fs::read_to_string(racine.join(&ici)) else {
-            continue;
-        };
+        let Ok(texte) = fs::read_to_string(racine.join(&ici)) else { continue };
         let corrige = reecrire(&texte, |cible| {
-            let visee = deplace(resoudre(
-                cible,
-                source,
-                notes_avant.iter().map(String::as_str),
-            )?);
+            let visee = deplace(resoudre(cible, source, notes_avant.iter().map(String::as_str))?);
             if resoudre(cible, &ici, apres.iter().map(String::as_str)) == Some(visee.as_str()) {
                 return None;
             }
             let titre = titre_de(&visee);
-            let suffit =
-                resoudre(titre, &ici, apres.iter().map(String::as_str)) == Some(visee.as_str());
-            Some(if suffit {
-                titre.to_string()
-            } else {
-                sans_md(&visee).to_string()
-            })
+            let suffit = resoudre(titre, &ici, apres.iter().map(String::as_str)) == Some(visee.as_str());
+            Some(if suffit { titre.to_string() } else { sans_md(&visee).to_string() })
         });
         if let Some(corrige) = corrige {
             if crate::fichiers::ecrire(racine, &ici, &corrige).is_ok() {
@@ -444,16 +358,8 @@ mod tests {
     #[test]
     fn un_lien_a_libelle_dans_un_tableau_garde_sa_cible() {
         let texte = "| a | [[Plan\\|le plan]] |\n";
-        assert_eq!(
-            extraire(texte),
-            [Lien {
-                ligne: 1,
-                cible: "Plan".into()
-            }]
-        );
-        let apres = reecrire(texte, |cible| {
-            (cible == "Plan").then(|| "Projet".to_string())
-        });
+        assert_eq!(extraire(texte), [Lien { ligne: 1, cible: "Plan".into() }]);
+        let apres = reecrire(texte, |cible| (cible == "Plan").then(|| "Projet".to_string()));
         assert_eq!(apres.as_deref(), Some("| a | [[Projet\\|le plan]] |\n"));
     }
 
@@ -464,20 +370,12 @@ mod tests {
         let texte = "[[Boulot:Plan]] [[boulot:Plan#partie|le plan]] [[pro:Plan]] [[Maison:Liste]] [[Plan]]\n`[[Boulot:Code]]`\n";
         fs::write(racine.join("a.md"), texte).unwrap();
         fs::write(racine.join("b.md"), "rien [[Maison:Liste]]\n").unwrap();
-        let paires =
-            |noms: [(&str, &str); 2]| noms.map(|(a, b)| (a.to_string(), b.to_string())).to_vec();
+        let paires = |noms: [(&str, &str); 2]| noms.map(|(a, b)| (a.to_string(), b.to_string())).to_vec();
         let avant = paires([("pro", "Boulot"), ("perso", "Maison")]);
         let apres = paires([("pro", "Travail"), ("perso", "Maison")]);
-        let notes = vec![
-            "a.md".to_string(),
-            "b.md".to_string(),
-            "absente.md".to_string(),
-        ];
+        let notes = vec!["a.md".to_string(), "b.md".to_string(), "absente.md".to_string()];
 
-        assert_eq!(
-            corriger_espace(racine, &notes, "pro", &avant, &apres),
-            ["a.md"]
-        );
+        assert_eq!(corriger_espace(racine, &notes, "pro", &avant, &apres), ["a.md"]);
         // Le lien par identifiant marche toujours : il n'est pas touché. Le code non plus.
         assert_eq!(
             fs::read_to_string(racine.join("a.md")).unwrap(),
@@ -494,63 +392,32 @@ mod tests {
         fs::create_dir_all(racine.join("Chantiers")).unwrap();
         fs::create_dir_all(racine.join("Archives")).unwrap();
         // Après le renommage de « Projets » en « Chantiers ».
-        fs::write(
-            racine.join("index.md"),
-            "[[Projets/Plan]] [[Plan]] [[Projets/Plan|le plan]] [[Coffre]] [[Absente]]\n",
-        )
-        .unwrap();
-        fs::write(
-            racine.join("Chantiers/Plan.md"),
-            "Voir [[Notes]] et [[Projets/Notes#partie]]\n",
-        )
-        .unwrap();
+        fs::write(racine.join("index.md"), "[[Projets/Plan]] [[Plan]] [[Projets/Plan|le plan]] [[Coffre]] [[Absente]]\n").unwrap();
+        fs::write(racine.join("Chantiers/Plan.md"), "Voir [[Notes]] et [[Projets/Notes#partie]]\n").unwrap();
         fs::write(racine.join("Chantiers/Notes.md"), "rien\n").unwrap();
         fs::write(racine.join("Archives/Plan.md"), "vieux\n").unwrap();
         fs::write(racine.join("Coffre.md"), "x\n").unwrap();
-        let avant: Vec<String> = [
-            "index.md",
-            "Projets/Plan.md",
-            "Projets/Notes.md",
-            "Archives/Plan.md",
-            "Coffre.md",
-        ]
-        .map(String::from)
-        .to_vec();
+        let avant: Vec<String> =
+            ["index.md", "Projets/Plan.md", "Projets/Notes.md", "Archives/Plan.md", "Coffre.md"].map(String::from).to_vec();
 
         let mut reecrites = corriger_dossier(racine, &avant, "Projets", "Chantiers");
         reecrites.sort();
         assert_eq!(reecrites, ["Chantiers/Plan.md", "index.md"]);
         let index = fs::read_to_string(racine.join("index.md")).unwrap();
         // Le lien par chemin suit le dossier ; les autres n'avaient pas besoin de changer.
-        assert!(
-            index.contains("[[Chantiers/Plan]]") && index.contains("[[Chantiers/Plan|le plan]]"),
-            "{index}"
-        );
+        assert!(index.contains("[[Chantiers/Plan]]") && index.contains("[[Chantiers/Plan|le plan]]"), "{index}");
         assert!(index.contains("[[Coffre]]") && index.contains("[[Absente]]"));
         assert!(!index.contains("Projets/"));
         let plan = fs::read_to_string(racine.join("Chantiers/Plan.md")).unwrap();
-        assert!(
-            plan.contains("[[Notes]]") && !plan.contains("Projets/"),
-            "{plan}"
-        );
+        assert!(plan.contains("[[Notes]]") && !plan.contains("Projets/"), "{plan}");
         // Rien à refaire au second passage.
-        let apres: Vec<String> = [
-            "index.md",
-            "Chantiers/Plan.md",
-            "Chantiers/Notes.md",
-            "Archives/Plan.md",
-            "Coffre.md",
-        ]
-        .map(String::from)
-        .to_vec();
+        let apres: Vec<String> =
+            ["index.md", "Chantiers/Plan.md", "Chantiers/Notes.md", "Archives/Plan.md", "Coffre.md"].map(String::from).to_vec();
         assert!(corriger_dossier(racine, &apres, "Vide", "Autre").is_empty());
     }
 
     fn cibles(texte: &str) -> Vec<(usize, String)> {
-        extraire(texte)
-            .into_iter()
-            .map(|l| (l.ligne, l.cible))
-            .collect()
+        extraire(texte).into_iter().map(|l| (l.ligne, l.cible)).collect()
     }
 
     #[test]
@@ -564,14 +431,7 @@ mod tests {
     #[test]
     fn extrait_les_liens_avec_libelle_et_ancre() {
         let texte = "Voir [[Sauvegardes]] et [[mssql/Index|les index]].\n\n[[ Plan #Étapes ]] puis [[#ici]] et [[]].\n";
-        assert_eq!(
-            cibles(texte),
-            [
-                (1, "Sauvegardes".into()),
-                (1, "mssql/Index".into()),
-                (3, "Plan".into())
-            ]
-        );
+        assert_eq!(cibles(texte), [(1, "Sauvegardes".into()), (1, "mssql/Index".into()), (3, "Plan".into())]);
     }
 
     #[test]
@@ -583,25 +443,12 @@ mod tests {
     #[test]
     fn releve_les_tags_de_l_entete_et_du_texte() {
         let texte = "---\ntags: [MSSQL, \"sécurité\", #prod]\n---\n# Titre\n\nUn #Incident (#p1) et #projet/alpha-, pas #123 ni a#b ni http://x/#ancre ni `#code`.\n";
-        assert_eq!(
-            tags(texte),
-            [
-                "incident",
-                "mssql",
-                "p1",
-                "prod",
-                "projet/alpha",
-                "sécurité"
-            ]
-        );
+        assert_eq!(tags(texte), ["incident", "mssql", "p1", "prod", "projet/alpha", "sécurité"]);
     }
 
     #[test]
     fn lit_les_autres_ecritures_de_tags() {
-        assert_eq!(
-            tags("---\ntags:\n  - a\n  - \"b c\"\n  - d\ndate: x\n---\n"),
-            ["a", "d"]
-        );
+        assert_eq!(tags("---\ntags:\n  - a\n  - \"b c\"\n  - d\ndate: x\n---\n"), ["a", "d"]);
         assert_eq!(tags("---\ntags: un deux\n---\n"), ["deux", "un"]);
         assert_eq!(tags("---\ntags: seul\n---\n"), ["seul"]);
         assert!(tags("tags: [a]\n\n# Titre sans tag\n").is_empty());
@@ -609,25 +456,11 @@ mod tests {
 
     #[test]
     fn resout_par_titre_puis_par_proximite() {
-        let notes = [
-            "Plan.md",
-            "Projets/Plan.md",
-            "Projets/Alpha/Plan.md",
-            "Réunions/Comité sécurité.md",
-        ];
-        assert_eq!(
-            resoudre("comite securite", "a.md", notes),
-            Some("Réunions/Comité sécurité.md")
-        );
+        let notes = ["Plan.md", "Projets/Plan.md", "Projets/Alpha/Plan.md", "Réunions/Comité sécurité.md"];
+        assert_eq!(resoudre("comite securite", "a.md", notes), Some("Réunions/Comité sécurité.md"));
         assert_eq!(resoudre("Plan", "a.md", notes), Some("Plan.md"));
-        assert_eq!(
-            resoudre("Plan", "Projets/b.md", notes),
-            Some("Projets/Plan.md")
-        );
-        assert_eq!(
-            resoudre("plan.md", "Projets/Alpha/c.md", notes),
-            Some("Projets/Alpha/Plan.md")
-        );
+        assert_eq!(resoudre("Plan", "Projets/b.md", notes), Some("Projets/Plan.md"));
+        assert_eq!(resoudre("plan.md", "Projets/Alpha/c.md", notes), Some("Projets/Alpha/Plan.md"));
         assert_eq!(resoudre("Absent", "a.md", notes), None);
         assert_eq!(resoudre("  ", "a.md", notes), None);
     }
@@ -635,14 +468,8 @@ mod tests {
     #[test]
     fn resout_par_fin_de_chemin() {
         let notes = ["Plan.md", "Projets/Plan.md", "Projets/Alpha/Plan.md"];
-        assert_eq!(
-            resoudre("alpha/plan", "a.md", notes),
-            Some("Projets/Alpha/Plan.md")
-        );
-        assert_eq!(
-            resoudre("/Projets/Plan", "a.md", notes),
-            Some("Projets/Plan.md")
-        );
+        assert_eq!(resoudre("alpha/plan", "a.md", notes), Some("Projets/Alpha/Plan.md"));
+        assert_eq!(resoudre("/Projets/Plan", "a.md", notes), Some("Projets/Plan.md"));
         assert_eq!(resoudre("ha/Plan", "a.md", notes), None);
     }
 
@@ -658,39 +485,15 @@ mod tests {
     fn corrige_les_liens_apres_un_renommage() {
         let d = tempfile::tempdir().unwrap();
         fs::create_dir_all(d.path().join("Projets")).unwrap();
-        fs::write(
-            d.path().join("a.md"),
-            "[[Vieux]] et [[Projets/Vieux|ici]] et [[Autre]]\n",
-        )
-        .unwrap();
+        fs::write(d.path().join("a.md"), "[[Vieux]] et [[Projets/Vieux|ici]] et [[Autre]]\n").unwrap();
         fs::write(d.path().join("Projets/Neuf.md"), "moi : [[vieux]]\n").unwrap();
         fs::write(d.path().join("Autre.md"), "rien\n").unwrap();
-        let avant = [
-            "a.md".to_string(),
-            "Projets/Vieux.md".to_string(),
-            "Autre.md".to_string(),
-        ];
-        let sources = [
-            "a.md".to_string(),
-            "Projets/Vieux.md".to_string(),
-            "Autre.md".to_string(),
-        ];
-        let reecrites = corriger(
-            d.path(),
-            &sources,
-            &avant,
-            "Projets/Vieux.md",
-            "Projets/Neuf.md",
-        );
+        let avant = ["a.md".to_string(), "Projets/Vieux.md".to_string(), "Autre.md".to_string()];
+        let sources = ["a.md".to_string(), "Projets/Vieux.md".to_string(), "Autre.md".to_string()];
+        let reecrites = corriger(d.path(), &sources, &avant, "Projets/Vieux.md", "Projets/Neuf.md");
         assert_eq!(reecrites, ["a.md", "Projets/Neuf.md"]);
-        assert_eq!(
-            fs::read_to_string(d.path().join("a.md")).unwrap(),
-            "[[Neuf]] et [[Neuf|ici]] et [[Autre]]\n"
-        );
-        assert_eq!(
-            fs::read_to_string(d.path().join("Projets/Neuf.md")).unwrap(),
-            "moi : [[Neuf]]\n"
-        );
+        assert_eq!(fs::read_to_string(d.path().join("a.md")).unwrap(), "[[Neuf]] et [[Neuf|ici]] et [[Autre]]\n");
+        assert_eq!(fs::read_to_string(d.path().join("Projets/Neuf.md")).unwrap(), "moi : [[Neuf]]\n");
     }
 
     #[test]
@@ -700,22 +503,9 @@ mod tests {
         fs::write(d.path().join("a.md"), "[[Plan]] et [[Projets/Plan]]\n").unwrap();
         fs::write(d.path().join("Plan.md"), "").unwrap();
         // Deux notes « Plan » après le déplacement : le titre seul désignerait l'autre.
-        let avant = [
-            "a.md".to_string(),
-            "Plan.md".to_string(),
-            "Projets/Plan.md".to_string(),
-        ];
-        let reecrites = corriger(
-            d.path(),
-            &["a.md".to_string()],
-            &avant,
-            "Projets/Plan.md",
-            "Archives/Plan.md",
-        );
+        let avant = ["a.md".to_string(), "Plan.md".to_string(), "Projets/Plan.md".to_string()];
+        let reecrites = corriger(d.path(), &["a.md".to_string()], &avant, "Projets/Plan.md", "Archives/Plan.md");
         assert_eq!(reecrites, ["a.md"]);
-        assert_eq!(
-            fs::read_to_string(d.path().join("a.md")).unwrap(),
-            "[[Plan]] et [[Archives/Plan]]\n"
-        );
+        assert_eq!(fs::read_to_string(d.path().join("a.md")).unwrap(), "[[Plan]] et [[Archives/Plan]]\n");
     }
 }

@@ -67,9 +67,7 @@ pub fn valider_nom(nom: &str) -> Resultat<&str> {
         return Err(Erreur::message("le nom ne peut pas commencer par un point"));
     }
     if nom.contains(['/', ':', '\0']) {
-        return Err(Erreur::message(
-            "le nom ne peut pas contenir « / » ni « : »",
-        ));
+        return Err(Erreur::message("le nom ne peut pas contenir « / » ni « : »"));
     }
     if cfg!(windows) {
         nom_valide_sous_windows(nom)?;
@@ -84,9 +82,7 @@ pub fn valider_nom(nom: &str) -> Resultat<&str> {
 /// Windows refuse d'autres caractères, les noms finissant par un point et quelques noms réservés.
 pub fn nom_valide_sous_windows(nom: &str) -> Resultat<()> {
     if nom.contains(['\\', '<', '>', '"', '|', '?', '*']) || nom.chars().any(|c| c.is_control()) {
-        return Err(Erreur::message(
-            "le nom ne peut pas contenir \\ < > \" | ? ni *",
-        ));
+        return Err(Erreur::message("le nom ne peut pas contenir \\ < > \" | ? ni *"));
     }
     if nom.ends_with('.') {
         return Err(Erreur::message("le nom ne peut pas finir par un point"));
@@ -139,12 +135,7 @@ fn lister_dossier(racine: &Path, dossier: &Path) -> Resultat<Vec<Noeud>> {
                 dossier: true,
             });
         } else if genre.is_file() && est_note(&nom) {
-            noeuds.push(Noeud {
-                chemin: relatif(racine, &chemin),
-                nom,
-                dossier: false,
-                enfants: vec![],
-            });
+            noeuds.push(Noeud { chemin: relatif(racine, &chemin), nom, dossier: false, enfants: vec![] });
         }
     }
     noeuds.sort_by(|a, b| {
@@ -168,11 +159,8 @@ pub fn lire(racine: &Path, chemin: &str) -> Resultat<String> {
 /// Écriture atomique : fichier temporaire dans le même dossier, puis renommage.
 pub fn ecrire(racine: &Path, chemin: &str, contenu: &str) -> Resultat<()> {
     let cible = resoudre(racine, chemin)?;
-    let nom = cible
-        .file_name()
-        .ok_or_else(|| Erreur::message("chemin de note invalide"))?;
-    let temporaire =
-        cible.with_file_name(format!(".{}{SUFFIXE_TEMPORAIRE}", nom.to_string_lossy()));
+    let nom = cible.file_name().ok_or_else(|| Erreur::message("chemin de note invalide"))?;
+    let temporaire = cible.with_file_name(format!(".{}{SUFFIXE_TEMPORAIRE}", nom.to_string_lossy()));
     let resultat = (|| -> std::io::Result<()> {
         let mut f = fs::File::create(&temporaire)?;
         f.write_all(contenu.as_bytes())?;
@@ -209,16 +197,9 @@ fn dossier_existant(racine: &Path, dossier: &str) -> Resultat<PathBuf> {
 pub fn creer_note(racine: &Path, dossier: &str, titre: &str) -> Resultat<String> {
     let parent = dossier_existant(racine, dossier)?;
     let titre = valider_nom(titre)?;
-    let base = if est_note(titre) {
-        &titre[..titre.len() - 3]
-    } else {
-        titre
-    };
+    let base = if est_note(titre) { &titre[..titre.len() - 3] } else { titre };
     let chemin = chemin_libre(&parent, base, ".md");
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&chemin)?;
+    fs::OpenOptions::new().write(true).create_new(true).open(&chemin)?;
     Ok(relatif(racine, &chemin))
 }
 
@@ -236,9 +217,7 @@ fn meme_fichier(a: &Path, b: &Path) -> bool {
 fn deplacer_vers(racine: &Path, source: &Path, cible: &Path) -> Resultat<String> {
     // Sur un volume insensible à la casse, « a.md » vers « A.md » désigne le même fichier.
     if cible.exists() && !meme_fichier(source, cible) {
-        return Err(Erreur::message(
-            "un élément porte déjà ce nom à cet endroit",
-        ));
+        return Err(Erreur::message("un élément porte déjà ce nom à cet endroit"));
     }
     fs::rename(source, cible)?;
     Ok(relatif(racine, cible))
@@ -267,21 +246,16 @@ pub fn deplacer(racine: &Path, chemin: &str, destination: &str) -> Resultat<Stri
     let source = source_existante(racine, chemin)?;
     let dossier = dossier_existant(racine, destination)?;
     if dossier.starts_with(&source) {
-        return Err(Erreur::message(
-            "impossible de déplacer un dossier dans lui-même",
-        ));
+        return Err(Erreur::message("impossible de déplacer un dossier dans lui-même"));
     }
-    let nom = source
-        .file_name()
-        .ok_or_else(|| Erreur::message("chemin invalide"))?;
+    let nom = source.file_name().ok_or_else(|| Erreur::message("chemin invalide"))?;
     deplacer_vers(racine, &source, &dossier.join(nom))
 }
 
 /// Envoie la note ou le dossier dans la corbeille macOS.
 pub fn supprimer(racine: &Path, chemin: &str) -> Resultat<()> {
     let source = source_existante(racine, chemin)?;
-    trash::delete(&source)
-        .map_err(|e| Erreur::message(format!("mise à la corbeille impossible : {e}")))
+    trash::delete(&source).map_err(|e| Erreur::message(format!("mise à la corbeille impossible : {e}")))
 }
 
 const EXTENSIONS_IMAGE: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
@@ -289,22 +263,13 @@ const TAILLE_MAX_IMAGE: usize = 50 * 1024 * 1024;
 
 /// Enregistre une image dans le dossier `assets/` voisin de la note, sans jamais écraser
 /// un fichier existant. Renvoie le chemin relatif au dossier de la note (`assets/nom.png`).
-pub fn enregistrer_image(
-    racine: &Path,
-    dossier: &str,
-    nom: &str,
-    donnees: &[u8],
-) -> Resultat<String> {
+pub fn enregistrer_image(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]) -> Resultat<String> {
     let parent = dossier_existant(racine, dossier)?;
     let nom = valider_nom(nom)?;
-    let (base, extension) = nom
-        .rsplit_once('.')
-        .ok_or_else(|| Erreur::message("image sans extension"))?;
+    let (base, extension) = nom.rsplit_once('.').ok_or_else(|| Erreur::message("image sans extension"))?;
     let extension = extension.to_lowercase();
     if base.is_empty() || !EXTENSIONS_IMAGE.contains(&extension.as_str()) {
-        return Err(Erreur::message(format!(
-            "format d'image non pris en charge : {nom}"
-        )));
+        return Err(Erreur::message(format!("format d'image non pris en charge : {nom}")));
     }
     if donnees.is_empty() || donnees.len() > TAILLE_MAX_IMAGE {
         return Err(Erreur::message("image vide ou trop volumineuse"));
@@ -315,26 +280,16 @@ pub fn enregistrer_image(
 /// Enregistre une pièce jointe (script SQL, PDF, archive...) dans le dossier `assets/` voisin
 /// de la note, sans jamais écraser un fichier existant. Renvoie le chemin relatif au dossier
 /// de la note.
-pub fn enregistrer_piece(
-    racine: &Path,
-    dossier: &str,
-    nom: &str,
-    donnees: &[u8],
-) -> Resultat<String> {
+pub fn enregistrer_piece(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]) -> Resultat<String> {
     let parent = dossier_existant(racine, dossier)?;
     let nom = valider_nom(nom)?;
     if donnees.len() > TAILLE_MAX_IMAGE {
-        return Err(Erreur::message(
-            "pièce jointe trop volumineuse (50 Mo au plus)",
-        ));
+        return Err(Erreur::message("pièce jointe trop volumineuse (50 Mo au plus)"));
     }
     match nom.rsplit_once('.') {
-        Some((base, extension)) if !base.is_empty() && !extension.is_empty() => deposer(
-            &parent,
-            base,
-            &format!(".{}", extension.to_lowercase()),
-            donnees,
-        ),
+        Some((base, extension)) if !base.is_empty() && !extension.is_empty() => {
+            deposer(&parent, base, &format!(".{}", extension.to_lowercase()), donnees)
+        }
         _ => deposer(&parent, nom.trim_end_matches('.'), "", donnees),
     }
 }
@@ -345,16 +300,8 @@ fn deposer(parent: &Path, base: &str, suffixe: &str, donnees: &[u8]) -> Resultat
     fs::create_dir_all(&assets)?;
     let mut n = 1;
     loop {
-        let fichier = if n == 1 {
-            format!("{base}{suffixe}")
-        } else {
-            format!("{base}-{n}{suffixe}")
-        };
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(assets.join(&fichier))
-        {
+        let fichier = if n == 1 { format!("{base}{suffixe}") } else { format!("{base}-{n}{suffixe}") };
+        match fs::OpenOptions::new().write(true).create_new(true).open(assets.join(&fichier)) {
             Ok(mut f) => {
                 f.write_all(donnees)?;
                 return Ok(format!("assets/{fichier}"));
@@ -368,56 +315,19 @@ fn deposer(parent: &Path, base: &str, suffixe: &str, donnees: &[u8]) -> Resultat
 /// Extensions que macOS exécute à l'ouverture : ces pièces jointes sont montrées dans le
 /// Finder, jamais lancées depuis une note.
 const EXTENSIONS_EXECUTABLES: [&str; 16] = [
-    "app",
-    "command",
-    "sh",
-    "zsh",
-    "bash",
-    "tool",
-    "terminal",
-    "scpt",
-    "scptd",
-    "applescript",
-    "workflow",
-    "action",
-    "pkg",
-    "mpkg",
-    "jar",
-    "dmg",
+    "app", "command", "sh", "zsh", "bash", "tool", "terminal", "scpt", "scptd", "applescript", "workflow", "action",
+    "pkg", "mpkg", "jar", "dmg",
 ];
 
 /// Leurs équivalents sous Windows.
 const EXTENSIONS_EXECUTABLES_WINDOWS: [&str; 22] = [
-    "exe",
-    "com",
-    "bat",
-    "cmd",
-    "ps1",
-    "psm1",
-    "vbs",
-    "vbe",
-    "js",
-    "jse",
-    "wsf",
-    "wsh",
-    "msi",
-    "msp",
-    "scr",
-    "lnk",
-    "pif",
-    "hta",
-    "cpl",
-    "reg",
-    "url",
-    "appref-ms",
+    "exe", "com", "bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "lnk",
+    "pif", "hta", "cpl", "reg", "url", "appref-ms",
 ];
 
 /// Vrai si ouvrir ce fichier reviendrait à l'exécuter.
 pub fn est_executable(fichier: &Path) -> bool {
-    let extension = fichier
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
+    let extension = fichier.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     EXTENSIONS_EXECUTABLES.contains(&extension.as_str())
         || EXTENSIONS_EXECUTABLES_WINDOWS.contains(&extension.as_str())
         || fichier.is_dir()
@@ -431,22 +341,10 @@ mod tests {
     #[test]
     fn enregistre_les_pieces_jointes_sans_ecraser() {
         let d = espace();
-        assert_eq!(
-            enregistrer_piece(d.path(), "Projets", "requete.SQL", b"select 1").unwrap(),
-            "assets/requete.sql"
-        );
-        assert_eq!(
-            enregistrer_piece(d.path(), "Projets", "requete.sql", b"select 2").unwrap(),
-            "assets/requete-2.sql"
-        );
-        assert_eq!(
-            enregistrer_piece(d.path(), "", "Makefile", b"").unwrap(),
-            "assets/Makefile"
-        );
-        assert_eq!(
-            fs::read(d.path().join("Projets/assets/requete.sql")).unwrap(),
-            b"select 1"
-        );
+        assert_eq!(enregistrer_piece(d.path(), "Projets", "requete.SQL", b"select 1").unwrap(), "assets/requete.sql");
+        assert_eq!(enregistrer_piece(d.path(), "Projets", "requete.sql", b"select 2").unwrap(), "assets/requete-2.sql");
+        assert_eq!(enregistrer_piece(d.path(), "", "Makefile", b"").unwrap(), "assets/Makefile");
+        assert_eq!(fs::read(d.path().join("Projets/assets/requete.sql")).unwrap(), b"select 1");
         assert!(enregistrer_piece(d.path(), "Projets", "../x.sql", b"x").is_err());
         assert!(enregistrer_piece(d.path(), "Projets", ".cache", b"x").is_err());
         assert!(enregistrer_piece(d.path(), "Absent", "x.sql", b"x").is_err());
@@ -493,10 +391,7 @@ mod tests {
         assert!(resoudre(d.path(), "Projets/../../x.md").is_err());
         assert!(resoudre(d.path(), "/etc/passwd").is_err());
         assert!(resoudre(d.path(), ".git/config").is_err());
-        assert_eq!(
-            resoudre(d.path(), "Projets/beta.md").unwrap(),
-            d.path().join("Projets/beta.md")
-        );
+        assert_eq!(resoudre(d.path(), "Projets/beta.md").unwrap(), d.path().join("Projets/beta.md"));
         assert_eq!(resoudre(d.path(), "").unwrap(), d.path());
     }
 
@@ -511,9 +406,7 @@ mod tests {
 
     #[test]
     fn noms_refuses_par_windows() {
-        for nom in [
-            "a?b", "a*b", "a|b", "a<b", "a\\b", "fin.", "CON", "nul.md", "com1", "LPT9.txt",
-        ] {
+        for nom in ["a?b", "a*b", "a|b", "a<b", "a\\b", "fin.", "CON", "nul.md", "com1", "LPT9.txt"] {
             assert!(nom_valide_sous_windows(nom).is_err(), "{nom}");
         }
         for nom in ["Note", "Console", "com0", "comté", "a.b", "Plan (v2)"] {
@@ -534,12 +427,7 @@ mod tests {
     #[test]
     fn lister_place_l_accueil_avant_les_autres_notes() {
         let d = espace();
-        for nom in [
-            "00 - Début.md",
-            "Zèbre.md",
-            "Projets/Accueil.md",
-            "Projets/00.md",
-        ] {
+        for nom in ["00 - Début.md", "Zèbre.md", "Projets/Accueil.md", "Projets/00.md"] {
             fs::write(d.path().join(nom), "").unwrap();
         }
         let arbre = lister(d.path()).unwrap();
@@ -552,19 +440,10 @@ mod tests {
     fn ecrire_puis_lire_sans_fichier_temporaire() {
         let d = espace();
         ecrire(d.path(), "Projets/beta.md", "nouveau contenu é").unwrap();
-        assert_eq!(
-            lire(d.path(), "Projets/beta.md").unwrap(),
-            "nouveau contenu é"
-        );
+        assert_eq!(lire(d.path(), "Projets/beta.md").unwrap(), "nouveau contenu é");
         let restes = fs::read_dir(d.path().join("Projets"))
             .unwrap()
-            .filter(|e| {
-                e.as_ref()
-                    .unwrap()
-                    .file_name()
-                    .to_string_lossy()
-                    .ends_with(SUFFIXE_TEMPORAIRE)
-            })
+            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(SUFFIXE_TEMPORAIRE))
             .count();
         assert_eq!(restes, 0);
     }
@@ -572,14 +451,8 @@ mod tests {
     #[test]
     fn creer_note_choisit_un_nom_libre() {
         let d = espace();
-        assert_eq!(
-            creer_note(d.path(), "Projets", "Sans titre").unwrap(),
-            "Projets/Sans titre.md"
-        );
-        assert_eq!(
-            creer_note(d.path(), "Projets", "Sans titre").unwrap(),
-            "Projets/Sans titre 2.md"
-        );
+        assert_eq!(creer_note(d.path(), "Projets", "Sans titre").unwrap(), "Projets/Sans titre.md");
+        assert_eq!(creer_note(d.path(), "Projets", "Sans titre").unwrap(), "Projets/Sans titre 2.md");
         assert_eq!(creer_note(d.path(), "", "idee.md").unwrap(), "idee.md");
         assert!(creer_note(d.path(), "Absent", "x").is_err());
         assert!(creer_note(d.path(), "", "a/b").is_err());
@@ -596,16 +469,10 @@ mod tests {
     #[test]
     fn renommer_garde_l_extension_et_refuse_l_ecrasement() {
         let d = espace();
-        assert_eq!(
-            renommer(d.path(), "Projets/beta.md", "gamma").unwrap(),
-            "Projets/gamma.md"
-        );
+        assert_eq!(renommer(d.path(), "Projets/beta.md", "gamma").unwrap(), "Projets/gamma.md");
         assert!(renommer(d.path(), "Projets/gamma.md", "Alpha").is_err());
         assert_eq!(lire(d.path(), "Projets/Alpha.md").unwrap(), "a");
-        assert_eq!(
-            renommer(d.path(), "Projets", "Archives").unwrap(),
-            "Archives"
-        );
+        assert_eq!(renommer(d.path(), "Projets", "Archives").unwrap(), "Archives");
         assert!(d.path().join("Archives/gamma.md").is_file());
         assert!(renommer(d.path(), "", "x").is_err());
     }
@@ -613,24 +480,15 @@ mod tests {
     #[test]
     fn renommer_peut_changer_la_casse() {
         let d = espace();
-        assert_eq!(
-            renommer(d.path(), "accueil.md", "Accueil").unwrap(),
-            "Accueil.md"
-        );
+        assert_eq!(renommer(d.path(), "accueil.md", "Accueil").unwrap(), "Accueil.md");
         assert_eq!(lire(d.path(), "Accueil.md").unwrap(), "# Accueil");
     }
 
     #[test]
     fn deplacer_vers_un_dossier_ou_la_racine() {
         let d = espace();
-        assert_eq!(
-            deplacer(d.path(), "accueil.md", "Projets").unwrap(),
-            "Projets/accueil.md"
-        );
-        assert_eq!(
-            deplacer(d.path(), "Projets/accueil.md", "").unwrap(),
-            "accueil.md"
-        );
+        assert_eq!(deplacer(d.path(), "accueil.md", "Projets").unwrap(), "Projets/accueil.md");
+        assert_eq!(deplacer(d.path(), "Projets/accueil.md", "").unwrap(), "accueil.md");
         fs::create_dir(d.path().join("Projets/Sous")).unwrap();
         assert!(deplacer(d.path(), "Projets", "Projets/Sous").is_err());
         assert!(deplacer(d.path(), "Projets", "Projets").is_err());
@@ -642,26 +500,11 @@ mod tests {
     #[test]
     fn enregistrer_image_dans_assets_sans_ecraser() {
         let d = espace();
-        assert_eq!(
-            enregistrer_image(d.path(), "Projets", "capture.png", b"un").unwrap(),
-            "assets/capture.png"
-        );
-        assert_eq!(
-            enregistrer_image(d.path(), "Projets", "capture.png", b"deux").unwrap(),
-            "assets/capture-2.png"
-        );
-        assert_eq!(
-            fs::read(d.path().join("Projets/assets/capture.png")).unwrap(),
-            b"un"
-        );
-        assert_eq!(
-            fs::read(d.path().join("Projets/assets/capture-2.png")).unwrap(),
-            b"deux"
-        );
-        assert_eq!(
-            enregistrer_image(d.path(), "", "a.PNG", b"x").unwrap(),
-            "assets/a.png"
-        );
+        assert_eq!(enregistrer_image(d.path(), "Projets", "capture.png", b"un").unwrap(), "assets/capture.png");
+        assert_eq!(enregistrer_image(d.path(), "Projets", "capture.png", b"deux").unwrap(), "assets/capture-2.png");
+        assert_eq!(fs::read(d.path().join("Projets/assets/capture.png")).unwrap(), b"un");
+        assert_eq!(fs::read(d.path().join("Projets/assets/capture-2.png")).unwrap(), b"deux");
+        assert_eq!(enregistrer_image(d.path(), "", "a.PNG", b"x").unwrap(), "assets/a.png");
         assert!(d.path().join("assets/a.png").is_file());
     }
 

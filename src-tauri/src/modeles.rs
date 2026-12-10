@@ -41,10 +41,7 @@ pub fn definir_espaces(espaces: Vec<(String, PathBuf)>) {
 }
 
 fn autres_espaces(racine: &Path) -> Vec<(String, PathBuf)> {
-    espaces()
-        .into_iter()
-        .filter(|(_, chemin)| chemin != racine)
-        .collect()
+    espaces().into_iter().filter(|(_, chemin)| chemin != racine).collect()
 }
 const REGLAGES: &str = ".carnet/reglages.json";
 
@@ -82,21 +79,12 @@ pub fn fournis() -> [(&'static str, &'static str); 11] {
         ("incident", INCIDENT),
         ("journal", crate::journal::MODELE),
         ("décision", include_str!("../modeles/décision.md")),
-        (
-            "mise en production",
-            include_str!("../modeles/mise en production.md"),
-        ),
-        (
-            "point individuel",
-            include_str!("../modeles/point individuel.md"),
-        ),
+        ("mise en production", include_str!("../modeles/mise en production.md")),
+        ("point individuel", include_str!("../modeles/point individuel.md")),
         ("post-mortem", include_str!("../modeles/post-mortem.md")),
         ("procédure", include_str!("../modeles/procédure.md")),
         ("projet", include_str!("../modeles/projet.md")),
-        (
-            "revue hebdomadaire",
-            include_str!("../modeles/revue hebdomadaire.md"),
-        ),
+        ("revue hebdomadaire", include_str!("../modeles/revue hebdomadaire.md")),
     ]
 }
 
@@ -130,26 +118,17 @@ struct Reglages {
 }
 
 fn lire_reglages(racine: &Path) -> Reglages {
-    fs::read_to_string(racine.join(REGLAGES))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+    fs::read_to_string(racine.join(REGLAGES)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
 fn ecrire_reglages(racine: &Path, reglages: &Reglages) -> Resultat<()> {
     fs::create_dir_all(racine.join(".carnet"))?;
-    crate::fichiers::ecrire(
-        racine,
-        REGLAGES,
-        &(serde_json::to_string_pretty(reglages)? + "\n"),
-    )
+    crate::fichiers::ecrire(racine, REGLAGES, &(serde_json::to_string_pretty(reglages)? + "\n"))
 }
 
 /// Fichiers de modèles de l'espace : (nom sans extension, chemin).
 fn fichiers(racine: &Path) -> Vec<(String, PathBuf)> {
-    let Ok(entrees) = fs::read_dir(racine.join(DOSSIER)) else {
-        return Vec::new();
-    };
+    let Ok(entrees) = fs::read_dir(racine.join(DOSSIER)) else { return Vec::new() };
     let mut trouves: Vec<(String, PathBuf)> = entrees
         .filter_map(Result::ok)
         .filter_map(|e| {
@@ -165,10 +144,8 @@ fn fichiers(racine: &Path) -> Vec<(String, PathBuf)> {
 /// Fichiers de modèles de tous les espaces, ceux de `racine` d'abord, un seul par nom :
 /// (nom, chemin, espace qui le range s'il n'est pas `racine`).
 fn tous(racine: &Path) -> Vec<(String, PathBuf, Option<String>)> {
-    let mut trouves: Vec<(String, PathBuf, Option<String>)> = fichiers(racine)
-        .into_iter()
-        .map(|(base, chemin)| (base, chemin, None))
-        .collect();
+    let mut trouves: Vec<(String, PathBuf, Option<String>)> =
+        fichiers(racine).into_iter().map(|(base, chemin)| (base, chemin, None)).collect();
     for (id, autre) in autres_espaces(racine) {
         for (base, chemin) in fichiers(&autre) {
             if !trouves.iter().any(|(connu, _, _)| cle(connu) == cle(&base)) {
@@ -181,9 +158,7 @@ fn tous(racine: &Path) -> Vec<(String, PathBuf, Option<String>)> {
 
 fn fichier(racine: &Path, nom: &str) -> Option<(String, PathBuf, Option<String>)> {
     let voulu = cle(nom);
-    tous(racine)
-        .into_iter()
-        .find(|(base, _, _)| cle(base) == voulu)
+    tous(racine).into_iter().find(|(base, _, _)| cle(base) == voulu)
 }
 
 pub fn lister(racine: &Path) -> Vec<Modele> {
@@ -205,13 +180,7 @@ pub fn lister(racine: &Path) -> Vec<Modele> {
     let mut propres: Vec<Modele> = presents
         .into_iter()
         .filter(|(base, _, _)| !fournis().iter().any(|(nom, _)| cle(nom) == cle(base)))
-        .map(|(base, _, espace)| Modele {
-            chemin: Some(chemin(&base)),
-            nom: base,
-            fourni: false,
-            personnalise: true,
-            espace,
-        })
+        .map(|(base, _, espace)| Modele { chemin: Some(chemin(&base)), nom: base, fourni: false, personnalise: true, espace })
         .collect();
     propres.sort_by_key(|m| cle(&m.nom));
     modeles.extend(propres);
@@ -226,10 +195,7 @@ pub fn lire(racine: &Path, nom: &str) -> Option<String> {
             return Some(texte);
         }
     }
-    fournis()
-        .iter()
-        .find(|(n, _)| cle(n) == cle(nom))
-        .map(|(_, texte)| texte.to_string())
+    fournis().iter().find(|(n, _)| cle(n) == cle(nom)).map(|(_, texte)| texte.to_string())
 }
 
 pub fn associations(racine: &Path) -> BTreeMap<String, String> {
@@ -262,9 +228,7 @@ pub fn associer(racine: &Path, dossier: &str, modele: Option<&str>) -> Resultat<
             if lire(racine, nom).is_none() {
                 return Err(Erreur::message(format!("modèle introuvable : {nom}")));
             }
-            reglages
-                .modeles_par_dossier
-                .insert(dossier, nom.to_string());
+            reglages.modeles_par_dossier.insert(dossier, nom.to_string());
         }
         None => {
             if reglages.modeles_par_dossier.remove(&dossier).is_none() {
@@ -291,9 +255,7 @@ pub fn suivre(racine: &Path, ancien: &str, nouveau: &str) -> Resultat<()> {
     }
     for dossier in concernes {
         if let Some(modele) = reglages.modeles_par_dossier.remove(&dossier) {
-            reglages
-                .modeles_par_dossier
-                .insert(format!("{nouveau}{}", &dossier[ancien.len()..]), modele);
+            reglages.modeles_par_dossier.insert(format!("{nouveau}{}", &dossier[ancien.len()..]), modele);
         }
     }
     ecrire_reglages(racine, &reglages)
@@ -303,33 +265,23 @@ pub fn suivre(racine: &Path, ancien: &str, nouveau: &str) -> Resultat<()> {
 /// fourni, ou modèle neuf) et renvoie son chemin dans l'espace.
 pub fn preparer(racine: &Path, nom: &str) -> Resultat<Emplacement> {
     if let Some((base, _, espace)) = fichier(racine, nom) {
-        return Ok(Emplacement {
-            espace,
-            chemin: format!("{DOSSIER}/{base}.md"),
-        });
+        return Ok(Emplacement { espace, chemin: format!("{DOSSIER}/{base}.md") });
     }
     let nom = crate::fichiers::valider_nom(nom)?;
     let nom = nom.strip_suffix(".md").unwrap_or(nom);
-    let contenu = fournis()
-        .iter()
-        .find(|(n, _)| cle(n) == cle(nom))
-        .map(|(_, t)| *t)
-        .unwrap_or(NOTE_SIMPLE);
+    let contenu = fournis().iter().find(|(n, _)| cle(n) == cle(nom)).map(|(_, t)| *t).unwrap_or(NOTE_SIMPLE);
     fs::create_dir_all(racine.join(DOSSIER))?;
     let relatif = format!("{DOSSIER}/{nom}.md");
     crate::fichiers::ecrire(racine, &relatif, contenu)?;
-    Ok(Emplacement {
-        espace: None,
-        chemin: relatif,
-    })
+    Ok(Emplacement { espace: None, chemin: relatif })
 }
 
 /// Renomme le fichier d'un modèle, où qu'il soit rangé. Les dossiers de tous les espaces qui
 /// l'avaient pour modèle par défaut le gardent sous son nouveau nom. Un modèle fourni ne se
 /// renomme pas. Renvoie le nouvel emplacement.
 pub fn renommer(racine: &Path, nom: &str, nouveau: &str) -> Resultat<Emplacement> {
-    let (base, chemin, espace) = fichier(racine, nom)
-        .ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?;
+    let (base, chemin, espace) =
+        fichier(racine, nom).ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?;
     if fournis().iter().any(|(n, _)| cle(n) == cle(&base)) {
         return Err(Erreur::message("un modèle fourni ne se renomme pas"));
     }
@@ -340,14 +292,10 @@ pub fn renommer(racine: &Path, nom: &str, nouveau: &str) -> Resultat<Emplacement
     }
     let relatif = format!("{DOSSIER}/{nouveau}.md");
     if nouveau == base {
-        return Ok(Emplacement {
-            espace,
-            chemin: relatif,
-        });
+        return Ok(Emplacement { espace, chemin: relatif });
     }
     let pris = cle(nouveau) != cle(&base)
-        && (fournis().iter().any(|(n, _)| cle(n) == cle(nouveau))
-            || fichier(racine, nouveau).is_some());
+        && (fournis().iter().any(|(n, _)| cle(n) == cle(nouveau)) || fichier(racine, nouveau).is_some());
     let cible = chemin.with_file_name(format!("{nouveau}.md"));
     // Sur un disque insensible à la casse, « audit » et « Audit » sont le même fichier.
     if pris || (cible.exists() && cle(nouveau) != cle(&base)) {
@@ -363,11 +311,7 @@ pub fn renommer(racine: &Path, nom: &str, nouveau: &str) -> Resultat<Emplacement
         }
         let mut reglages = lire_reglages(&r);
         let mut change = false;
-        for valeur in reglages
-            .modeles_par_dossier
-            .values_mut()
-            .filter(|v| cle(v) == cle(&base))
-        {
+        for valeur in reglages.modeles_par_dossier.values_mut().filter(|v| cle(v) == cle(&base)) {
             *valeur = nouveau.to_string();
             change = true;
         }
@@ -375,10 +319,7 @@ pub fn renommer(racine: &Path, nom: &str, nouveau: &str) -> Resultat<Emplacement
             ecrire_reglages(&r, &reglages)?;
         }
     }
-    Ok(Emplacement {
-        espace,
-        chemin: relatif,
-    })
+    Ok(Emplacement { espace, chemin: relatif })
 }
 
 /// Remplit un modèle pour une note ordinaire. Les variables propres aux réunions sont vides.
@@ -405,34 +346,13 @@ mod tests {
     }
 
     fn noms(racine: &Path) -> Vec<(String, bool, bool)> {
-        lister(racine)
-            .into_iter()
-            .map(|m| (m.nom, m.fourni, m.personnalise))
-            .collect()
+        lister(racine).into_iter().map(|m| (m.nom, m.fourni, m.personnalise)).collect()
     }
 
     #[test]
     fn propose_les_modeles_fournis_puis_ceux_de_l_espace() {
         let d = tempfile::tempdir().unwrap();
-        assert_eq!(
-            lister(d.path())
-                .iter()
-                .map(|m| m.nom.as_str())
-                .collect::<Vec<_>>(),
-            [
-                "note simple",
-                "réunion",
-                "incident",
-                "journal",
-                "décision",
-                "mise en production",
-                "point individuel",
-                "post-mortem",
-                "procédure",
-                "projet",
-                "revue hebdomadaire"
-            ]
-        );
+        assert_eq!(lister(d.path()).iter().map(|m| m.nom.as_str()).collect::<Vec<_>>(), ["note simple", "réunion", "incident", "journal", "décision", "mise en production", "point individuel", "post-mortem", "procédure", "projet", "revue hebdomadaire"]);
         fs::create_dir_all(d.path().join(DOSSIER)).unwrap();
         fs::write(d.path().join(DOSSIER).join("reunion.md"), "à moi").unwrap();
         fs::write(d.path().join(DOSSIER).join("Audit.md"), "# Audit {{titre}}").unwrap();
@@ -455,69 +375,30 @@ mod tests {
             ]
         );
         assert_eq!(lire(d.path(), "Réunion").as_deref(), Some("à moi"));
-        assert_eq!(
-            lire(d.path(), "audit").as_deref(),
-            Some("# Audit {{titre}}")
-        );
+        assert_eq!(lire(d.path(), "audit").as_deref(), Some("# Audit {{titre}}"));
         assert_eq!(lire(d.path(), "incident").as_deref(), Some(INCIDENT));
         assert_eq!(lire(d.path(), "absent"), None);
     }
 
     #[test]
     fn un_modele_d_un_espace_sert_dans_les_autres() {
-        let (a, b, c) = (
-            tempfile::tempdir().unwrap(),
-            tempfile::tempdir().unwrap(),
-            tempfile::tempdir().unwrap(),
-        );
-        for (d, nom, texte) in [
-            (&a, "audit", "audit de a"),
-            (&b, "Audit", "audit de b"),
-            (&b, "pentest", "pentest de b"),
-            (&b, "réunion", "réunion de b"),
-        ] {
+        let (a, b, c) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        for (d, nom, texte) in [(&a, "audit", "audit de a"), (&b, "Audit", "audit de b"), (&b, "pentest", "pentest de b"), (&b, "réunion", "réunion de b")] {
             fs::create_dir_all(d.path().join(DOSSIER)).unwrap();
             fs::write(d.path().join(DOSSIER).join(format!("{nom}.md")), texte).unwrap();
         }
-        definir_espaces(vec![
-            ("a".into(), a.path().into()),
-            ("b".into(), b.path().into()),
-            ("c".into(), c.path().into()),
-        ]);
+        definir_espaces(vec![("a".into(), a.path().into()), ("b".into(), b.path().into()), ("c".into(), c.path().into())]);
         // Depuis a : son audit l'emporte, le reste vient de b.
         assert_eq!(lire(a.path(), "audit").as_deref(), Some("audit de a"));
         assert_eq!(lire(a.path(), "pentest").as_deref(), Some("pentest de b"));
         assert_eq!(lire(a.path(), "réunion").as_deref(), Some("réunion de b"));
-        let vus: Vec<(String, Option<String>)> = lister(a.path())
-            .into_iter()
-            .filter(|m| m.personnalise)
-            .map(|m| (m.nom, m.espace))
-            .collect();
-        assert_eq!(
-            vus,
-            [
-                ("réunion".into(), Some("b".into())),
-                ("audit".into(), None),
-                ("pentest".into(), Some("b".into()))
-            ]
-        );
+        let vus: Vec<(String, Option<String>)> = lister(a.path()).into_iter().filter(|m| m.personnalise).map(|m| (m.nom, m.espace)).collect();
+        assert_eq!(vus, [("réunion".into(), Some("b".into())), ("audit".into(), None), ("pentest".into(), Some("b".into()))]);
         // Depuis c, qui n'en a aucun : le premier espace qui en a un.
         assert_eq!(lire(c.path(), "audit").as_deref(), Some("audit de a"));
-        assert_eq!(
-            preparer(c.path(), "Pentest").unwrap(),
-            Emplacement {
-                espace: Some("b".into()),
-                chemin: format!("{DOSSIER}/pentest.md")
-            }
-        );
+        assert_eq!(preparer(c.path(), "Pentest").unwrap(), Emplacement { espace: Some("b".into()), chemin: format!("{DOSSIER}/pentest.md") });
         // Un modèle neuf est rangé dans l'espace où l'on se trouve.
-        assert_eq!(
-            preparer(c.path(), "veille").unwrap(),
-            Emplacement {
-                espace: None,
-                chemin: format!("{DOSSIER}/veille.md")
-            }
-        );
+        assert_eq!(preparer(c.path(), "veille").unwrap(), Emplacement { espace: None, chemin: format!("{DOSSIER}/veille.md") });
         assert!(associer(c.path(), "Tests", Some("pentest")).is_ok());
         definir_espaces(Vec::new());
     }
@@ -529,54 +410,24 @@ mod tests {
         fs::write(b.path().join(DOSSIER).join("audit.md"), "audit").unwrap();
         fs::write(b.path().join(DOSSIER).join("veille.md"), "veille").unwrap();
         fs::write(b.path().join(DOSSIER).join("réunion.md"), "réunion à moi").unwrap();
-        definir_espaces(vec![
-            ("a".into(), a.path().into()),
-            ("b".into(), b.path().into()),
-        ]);
+        definir_espaces(vec![("a".into(), a.path().into()), ("b".into(), b.path().into())]);
         associer(a.path(), "Audits", Some("Audit")).unwrap();
         associer(b.path(), "Revues", Some("audit")).unwrap();
         associer(b.path(), "Lectures", Some("veille")).unwrap();
         // Depuis a, le modèle rangé chez b change de nom ; les deux espaces suivent.
         let lieu = renommer(a.path(), "Audit", " Audit de base ").unwrap();
-        assert_eq!(
-            lieu,
-            Emplacement {
-                espace: Some("b".into()),
-                chemin: format!("{DOSSIER}/Audit de base.md")
-            }
-        );
+        assert_eq!(lieu, Emplacement { espace: Some("b".into()), chemin: format!("{DOSSIER}/Audit de base.md") });
         assert_eq!(lire(a.path(), "audit de base").as_deref(), Some("audit"));
         assert_eq!(lire(a.path(), "audit"), None);
-        assert_eq!(
-            pour_dossier(a.path(), "Audits").as_deref(),
-            Some("Audit de base")
-        );
-        assert_eq!(
-            pour_dossier(b.path(), "Revues").as_deref(),
-            Some("Audit de base")
-        );
-        assert_eq!(
-            pour_dossier(b.path(), "Lectures").as_deref(),
-            Some("veille")
-        );
+        assert_eq!(pour_dossier(a.path(), "Audits").as_deref(), Some("Audit de base"));
+        assert_eq!(pour_dossier(b.path(), "Revues").as_deref(), Some("Audit de base"));
+        assert_eq!(pour_dossier(b.path(), "Lectures").as_deref(), Some("veille"));
         // Changer seulement la casse est permis.
         assert!(renommer(b.path(), "audit de base", "AUDIT DE BASE").is_ok());
         assert_eq!(lire(b.path(), "Audit de Base").as_deref(), Some("audit"));
         // Refus : nom pris, nom d'un modèle fourni, modèle fourni, nom dangereux, modèle absent.
-        for (nom, nouveau) in [
-            ("veille", "audit de base"),
-            ("veille", "Incident"),
-            ("réunion", "point"),
-            ("incident", "x"),
-            ("veille", "../x"),
-            ("veille", "a/b"),
-            ("veille", "  "),
-            ("absent", "x"),
-        ] {
-            assert!(
-                renommer(a.path(), nom, nouveau).is_err(),
-                "{nom} -> {nouveau}"
-            );
+        for (nom, nouveau) in [("veille", "audit de base"), ("veille", "Incident"), ("réunion", "point"), ("incident", "x"), ("veille", "../x"), ("veille", "a/b"), ("veille", "  "), ("absent", "x")] {
+            assert!(renommer(a.path(), nom, nouveau).is_err(), "{nom} -> {nouveau}");
         }
         assert_eq!(lire(a.path(), "veille").as_deref(), Some("veille"));
         assert_eq!(lire(a.path(), "réunion").as_deref(), Some("réunion à moi"));
@@ -592,11 +443,7 @@ mod tests {
         // Le modèle de réunion sert aussi sans réunion : les lignes sans objet disparaissent.
         let reunion = remplir(crate::reunions::MODELE, "Point", quand());
         assert!(reunion.contains("participants: []\n"));
-        assert!(
-            !reunion.contains("Teams")
-                && !reunion.contains("précédente")
-                && !reunion.contains("{{")
-        );
+        assert!(!reunion.contains("Teams") && !reunion.contains("précédente") && !reunion.contains("{{"));
     }
 
     #[test]
@@ -604,29 +451,14 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         assert_eq!(pour_dossier(d.path(), "Incidents"), None);
         associer(d.path(), "Incidents", Some("incident")).unwrap();
-        assert_eq!(
-            pour_dossier(d.path(), "Incidents").as_deref(),
-            Some("incident")
-        );
-        assert_eq!(
-            pour_dossier(d.path(), "Incidents/2026/Prod").as_deref(),
-            Some("incident")
-        );
+        assert_eq!(pour_dossier(d.path(), "Incidents").as_deref(), Some("incident"));
+        assert_eq!(pour_dossier(d.path(), "Incidents/2026/Prod").as_deref(), Some("incident"));
         assert_eq!(pour_dossier(d.path(), "Incidentsbis"), None);
         associer(d.path(), "", Some("note simple")).unwrap();
-        assert_eq!(
-            pour_dossier(d.path(), "Ailleurs").as_deref(),
-            Some("note simple")
-        );
-        assert_eq!(
-            pour_dossier(d.path(), "Incidents/x").as_deref(),
-            Some("incident")
-        );
+        assert_eq!(pour_dossier(d.path(), "Ailleurs").as_deref(), Some("note simple"));
+        assert_eq!(pour_dossier(d.path(), "Incidents/x").as_deref(), Some("incident"));
         associer(d.path(), "Incidents", None).unwrap();
-        assert_eq!(
-            pour_dossier(d.path(), "Incidents").as_deref(),
-            Some("note simple")
-        );
+        assert_eq!(pour_dossier(d.path(), "Incidents").as_deref(), Some("note simple"));
         assert!(associer(d.path(), "X", Some("absent")).is_err());
     }
 
@@ -638,40 +470,24 @@ mod tests {
         associer(d.path(), "Incidents", Some("incident")).unwrap();
         associer(d.path(), "Incidents/Prod", Some("réunion")).unwrap();
         suivre(d.path(), "Incidents", "Archives/Pannes").unwrap();
-        let attendu: BTreeMap<String, String> = [
-            ("Archives/Pannes", "incident"),
-            ("Archives/Pannes/Prod", "réunion"),
-        ]
-        .into_iter()
-        .map(|(a, b)| (a.to_string(), b.to_string()))
-        .collect();
+        let attendu: BTreeMap<String, String> = [("Archives/Pannes", "incident"), ("Archives/Pannes/Prod", "réunion")]
+            .into_iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
         assert_eq!(associations(d.path()), attendu);
-        let brut: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
+        let brut: serde_json::Value = serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
         assert_eq!(brut["autre"], 3);
     }
 
     #[test]
     fn prepare_un_modele_pour_le_modifier() {
         let d = tempfile::tempdir().unwrap();
-        assert_eq!(
-            preparer(d.path(), "incident").unwrap().chemin,
-            ".carnet/modeles/incident.md"
-        );
-        assert_eq!(
-            fs::read_to_string(d.path().join(".carnet/modeles/incident.md")).unwrap(),
-            INCIDENT
-        );
+        assert_eq!(preparer(d.path(), "incident").unwrap().chemin, ".carnet/modeles/incident.md");
+        assert_eq!(fs::read_to_string(d.path().join(".carnet/modeles/incident.md")).unwrap(), INCIDENT);
         fs::write(d.path().join(".carnet/modeles/incident.md"), "modifié").unwrap();
-        assert_eq!(
-            preparer(d.path(), "Incident").unwrap().chemin,
-            ".carnet/modeles/incident.md"
-        );
+        assert_eq!(preparer(d.path(), "Incident").unwrap().chemin, ".carnet/modeles/incident.md");
         assert_eq!(lire(d.path(), "incident").as_deref(), Some("modifié"));
-        assert_eq!(
-            preparer(d.path(), "Audit").unwrap().chemin,
-            ".carnet/modeles/Audit.md"
-        );
+        assert_eq!(preparer(d.path(), "Audit").unwrap().chemin, ".carnet/modeles/Audit.md");
         assert_eq!(lire(d.path(), "audit").as_deref(), Some(NOTE_SIMPLE));
         assert!(preparer(d.path(), "a/b").is_err());
     }
