@@ -22,7 +22,7 @@
       title="Notes qui citent celle-ci (Cmd+Maj+B)"
       onclick={basculerRetroliens}
     >
-      {pluriel(etat.retroliens.length, "rétrolien")}
+      {pluriel(etat.retroliens.length, "rétrolien")}{#if etat.mentions.length > 0}, {pluriel(etat.mentions.length, "citation")} sans lien{/if}
     </button>
     <span class="pousse"></span>
     <span class="sauvegarde {sauvegarde.classe}"><span class="voyant"></span>{sauvegarde.texte}</span>

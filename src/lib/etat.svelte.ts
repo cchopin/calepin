@@ -35,6 +35,7 @@ export type ModePalette =
 
 const DELAI_SAUVEGARDE = 800;
 const CLE_RETROLIENS = "panneau-retroliens";
+const CLE_MODELES = "section-modeles";
 const CLE_RECENTS = "notes-recentes";
 const CLE_ONGLETS = "onglets-ouverts";
 const CLE_BARRE = "volet-lateral";
@@ -82,6 +83,11 @@ export const etat = $state({
   /** Lignes des autres notes qui citent la note active. */
   retroliens: [] as api.Retrolien[],
   panneauRetroliens: localStorage.getItem(CLE_RETROLIENS) === "oui",
+  /** Lignes des autres notes qui citent le titre de la note active sans lien. */
+  mentions: [] as api.Mention[],
+  /** Modèles de l'espace affiché, pour la barre latérale et les menus. */
+  modeles: [] as api.Modele[],
+  sectionModeles: localStorage.getItem(CLE_MODELES) !== "non",
   modePalette: { genre: "tout" } as ModePalette,
   /** Réunions parmi lesquelles choisir pour la note de réunion. */
   dialogueReunion: null as api.Evenement[] | null,
@@ -256,15 +262,21 @@ export async function rafraichirArbre() {
   if (!espace) {
     etat.arbre = [];
     etat.favoris = [];
+    etat.modeles = [];
     return;
   }
-  const [arbre, favoris] = await Promise.all([
+  const [arbre, favoris, modeles] = await Promise.all([
     essayer(() => api.listerArborescence(espace)),
     api.listerFavoris(espace).catch(() => [] as string[]),
+    api.listerModeles(espace).then(
+      (m) => m.modeles,
+      () => [] as api.Modele[],
+    ),
   ]);
   if (etat.espaceActif !== espace) return;
   if (arbre) etat.arbre = arbre;
   etat.favoris = favoris;
+  etat.modeles = modeles;
 }
 
 // --- Notes partagées ---
@@ -637,7 +649,56 @@ export async function ouvrirModele(nom: string) {
   const espace = etat.espaceActif;
   if (!espace) return;
   const chemin = await essayer(() => api.preparerModele(espace, nom));
-  if (chemin !== undefined) await ouvrirNote(espace, chemin);
+  if (chemin === undefined) return;
+  await rafraichirArbre();
+  await ouvrirNote(espace, chemin);
+}
+
+export function basculerSectionModeles() {
+  etat.sectionModeles = !etat.sectionModeles;
+  localStorage.setItem(CLE_MODELES, etat.sectionModeles ? "oui" : "non");
+}
+
+/** Met à la corbeille le fichier d'un modèle : un modèle fourni retrouve alors son texte d'origine. */
+async function supprimerModele(modele: api.Modele) {
+  if (!modele.chemin) return;
+  await supprimer({ nom: `${modele.nom}.md`, chemin: modele.chemin, dossier: false, enfants: [] }, "modele");
+  await rafraichirArbre();
+}
+
+/** Menu d'un modèle de la barre latérale. */
+export function menuModele(x: number, y: number, modele: api.Modele) {
+  ouvrirMenu(x, y, [
+    { libelle: "Nouvelle note depuis ce modèle", action: () => void nouvelleNote(etat.dossierCourant, modele.nom) },
+    { libelle: "Modifier le modèle", action: () => void ouvrirModele(modele.nom) },
+    ...(modele.chemin
+      ? [
+          {
+            libelle: modele.fourni ? "Revenir au modèle fourni" : "Mettre à la corbeille",
+            action: () => void supprimerModele(modele),
+            separateur: true,
+          },
+        ]
+      : []),
+  ]);
+}
+
+/** Menu « nouvelle note » : un modèle au choix, pour une note créée dans ce dossier. */
+export function menuNouvelleNote(x: number, y: number, dossier: string = etat.dossierCourant) {
+  ouvrirMenu(x, y, [
+    ...etat.modeles.map((m) => ({ libelle: m.nom.charAt(0).toUpperCase() + m.nom.slice(1), action: () => void nouvelleNote(dossier, m.nom) })),
+    { libelle: "Nouveau modèle...", action: () => ouvrirPalette({ genre: "modeles" }), separateur: true },
+  ]);
+}
+
+/** Transforme en lien la citation de la note active relevée dans une autre note. */
+export async function lierMention(mention: api.Mention) {
+  const onglet = ongletActif();
+  if (!onglet) return;
+  // La note qui cite est peut-être ouverte : ce qui y est saisi est d'abord écrit sur le disque.
+  await enregistrerTout();
+  await essayer(() => api.lierMention(onglet.espace, mention.chemin, mention, onglet.chemin));
+  etat.mentions = etat.mentions.filter((m) => m.chemin !== mention.chemin || m.ligne !== mention.ligne);
 }
 
 export async function associerModele(dossier: string, modele: string | null) {
@@ -683,6 +744,7 @@ export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
   if (!noeud) {
     ouvrirMenu(x, y, [
       { libelle: "Nouvelle note", action: () => void nouvelleNote("") },
+      { libelle: "Nouvelle note depuis un modèle...", action: () => setTimeout(() => menuNouvelleNote(x, y, "")) },
       { libelle: "Nouveau dossier", action: () => void nouveauDossier("") },
     ]);
     return;
@@ -694,6 +756,7 @@ export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
   const propres: EntreeMenu[] = noeud.dossier
     ? [
         { libelle: "Nouvelle note ici", action: () => void nouvelleNote(noeud.chemin) },
+        { libelle: "Nouvelle note depuis un modèle...", action: () => setTimeout(() => menuNouvelleNote(x, y, noeud.chemin)) },
         { libelle: "Nouveau dossier ici", action: () => void nouveauDossier(noeud.chemin) },
         {
           libelle: "Modèle par défaut...",
@@ -808,13 +871,15 @@ export async function deplacer(chemin: string, destination: string) {
   await rafraichirArbre();
 }
 
-export async function supprimer(noeud: api.Noeud) {
+export async function supprimer(noeud: api.Noeud, genre: "note" | "modele" = "note") {
   const espace = etat.espaceActif;
   if (!espace) return;
   const accord = await ask(
     noeud.dossier
       ? `Mettre le dossier « ${noeud.nom} » et son contenu à la corbeille ?`
-      : `Mettre la note « ${titre(noeud.nom)} » à la corbeille ?`,
+      : genre === "modele"
+        ? `Mettre le modèle « ${titre(noeud.nom)} » à la corbeille ?`
+        : `Mettre la note « ${titre(noeud.nom)} » à la corbeille ?`,
     { title: "Mettre à la corbeille", kind: "warning", okLabel: "Mettre à la corbeille", cancelLabel: "Annuler" },
   );
   if (!accord) return;

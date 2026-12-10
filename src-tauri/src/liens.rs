@@ -116,7 +116,12 @@ fn sans_code(ligne: &str) -> String {
 fn separer(brut: &str) -> (&str, &str) {
     match brut.find('#') {
         Some(i) => (brut[..i].trim(), &brut[i..]),
-        None => (brut.trim(), ""),
+        // Dans un tableau, la barre du libellé est échappée (`[[note\|libellé]]`) : la barre
+        // oblique reste avec la suite du lien, hors de la cible.
+        None => match brut.strip_suffix('\\') {
+            Some(cible) => (cible.trim(), &brut[cible.len()..]),
+            None => (brut.trim(), ""),
+        },
     }
 }
 
@@ -349,6 +354,14 @@ pub fn corriger_dossier(racine: &Path, notes_avant: &[String], ancien: &str, nou
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_lien_a_libelle_dans_un_tableau_garde_sa_cible() {
+        let texte = "| a | [[Plan\\|le plan]] |\n";
+        assert_eq!(extraire(texte), [Lien { ligne: 1, cible: "Plan".into() }]);
+        let apres = reecrire(texte, |cible| (cible == "Plan").then(|| "Projet".to_string()));
+        assert_eq!(apres.as_deref(), Some("| a | [[Projet\\|le plan]] |\n"));
+    }
 
     #[test]
     fn les_liens_suivent_un_espace_renomme() {

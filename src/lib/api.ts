@@ -227,6 +227,17 @@ export interface Modele {
   nom: string;
   fourni: boolean;
   personnalise: boolean;
+  /** Fichier du modèle dans l'espace, s'il en a un. */
+  chemin: string | null;
+}
+
+/** Ligne d'une autre note qui cite le titre de la note sans lien. */
+export interface Mention {
+  chemin: string;
+  ligne: number;
+  texte: string;
+  debut: number;
+  fin: number;
 }
 
 export interface ModelesEspace {
@@ -236,6 +247,10 @@ export interface ModelesEspace {
 }
 
 export const retroliens = (espace: string, chemin: string) => invoke<Retrolien[]>("retroliens", { espace, chemin });
+export const mentions = (espace: string, chemin: string) => invoke<Mention[]>("mentions", { espace, chemin });
+/** Dans la note `source`, la citation devient un lien vers la note `cible`. */
+export const lierMention = (espace: string, source: string, mention: Mention, cible: string) =>
+  invoke<void>("lier_mention", { espace, source, ligne: mention.ligne, debut: mention.debut, fin: mention.fin, cible });
 export const listerTags = (espace: string | null) => invoke<TagCompte[]>("lister_tags", { espace });
 export const notesDuTag = (tag: string, espace: string | null) => invoke<NoteListee[]>("notes_du_tag", { tag, espace });
 export const listerModeles = (espace: string) => invoke<ModelesEspace>("lister_modeles", { espace });

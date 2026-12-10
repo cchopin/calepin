@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.5.0 - 2026-12-10
+
+- Citations sans lien : sous les rétroliens, les notes qui écrivent le titre de la note ouverte sans lien, avec un bouton « Lier ».
+- Un lien avec libellé écrit dans un tableau (`[[note\|libellé]]`) est compté dans les rétroliens et suit le renommage de la note.
+- Modèles : une section de la barre latérale les liste (clic pour créer une note, crayon pour modifier), et le bouton « Nouvelle note » propose le choix d'un modèle.
+
 ## 0.4.0 - 2026-12-10
 
 - Plusieurs espaces dans un même dépôt : le dépôt déclare ses espaces (`.carnet/espaces.json`). Un autre Mac qui le clone les retrouve tous, avec leurs noms ; un espace ajouté, renommé ou retiré sur un Mac suit sur les autres.

@@ -57,6 +57,8 @@ pub struct Modele {
     pub fourni: bool,
     /// Un fichier de l'espace le définit (ou remplace le modèle fourni).
     pub personnalise: bool,
+    /// Fichier du modèle dans l'espace, s'il en a un.
+    pub chemin: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -99,17 +101,22 @@ fn fichier(racine: &Path, nom: &str) -> Option<(String, PathBuf)> {
 
 pub fn lister(racine: &Path) -> Vec<Modele> {
     let presents = fichiers(racine);
+    let chemin = |base: &str| format!("{DOSSIER}/{base}.md");
     let mut modeles: Vec<Modele> = fournis()
         .iter()
-        .map(|(nom, _)| Modele {
-            nom: nom.to_string(),
-            fourni: true,
-            personnalise: presents.iter().any(|(base, _)| cle(base) == cle(nom)),
+        .map(|(nom, _)| {
+            let fichier = presents.iter().find(|(base, _)| cle(base) == cle(nom));
+            Modele {
+                nom: nom.to_string(),
+                fourni: true,
+                personnalise: fichier.is_some(),
+                chemin: fichier.map(|(base, _)| chemin(base)),
+            }
         })
         .collect();
     for (base, _) in presents {
         if !fournis().iter().any(|(nom, _)| cle(nom) == cle(&base)) {
-            modeles.push(Modele { nom: base, fourni: false, personnalise: true });
+            modeles.push(Modele { chemin: Some(chemin(&base)), nom: base, fourni: false, personnalise: true });
         }
     }
     modeles

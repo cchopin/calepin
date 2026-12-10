@@ -29,7 +29,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 - **Palette de commandes** (Cmd+K) : ouvrir une note, en créer une, lancer n'importe quelle commande.
 - **Recherche plein texte** dans tous les espaces ou dans un seul.
 - **Liens entre notes** `[[Titre]]`, y compris d'un espace à l'autre, avec suggestions pendant la frappe. Renommer une note ou un dossier corrige les liens qui y mènent.
-- **Rétroliens** : chaque note montre celles qui la citent.
+- **Rétroliens** : chaque note montre celles qui la citent, et celles qui écrivent son titre sans lien, à lier d'un clic.
 - **Tags**, favoris, notes récentes, et un parcours précédent / suivant comme dans un navigateur.
 
 ### Suivre ce qui est à faire

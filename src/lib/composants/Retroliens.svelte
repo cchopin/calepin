@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
-  import { basculerRetroliens, etat, ongletActif, ouvrirA } from "../etat.svelte";
+  import { basculerRetroliens, etat, lierMention, ongletActif, ouvrirA } from "../etat.svelte";
   import Icone from "./Icone.svelte";
 
   const onglet = $derived(ongletActif());
@@ -13,9 +13,16 @@
     void etat.revision;
     if (espace === null || chemin === null) {
       etat.retroliens = [];
+      etat.mentions = [];
       return;
     }
     let perime = false;
+    api.mentions(espace, chemin).then(
+      (mentions) => {
+        if (!perime) etat.mentions = mentions;
+      },
+      () => {},
+    );
     api.retroliens(espace, chemin).then(
       (liens) => {
         if (!perime) etat.retroliens = liens;
@@ -51,6 +58,21 @@
       {:else}
         <p>Aucune autre note ne cite celle-ci. Un lien s'écrit <code>[[titre de la note]]</code>.</p>
       {/each}
+      {#if etat.mentions.length > 0}
+        <h3>Citations sans lien <span class="compte">{etat.mentions.length}</span></h3>
+        {#each etat.mentions as mention (mention.chemin + ":" + mention.ligne)}
+          <div class="mention">
+            <button title="Ouvrir la note à cette ligne" onclick={() => void ouvrirA(onglet.espace, mention.chemin, mention.ligne)}>
+              <strong>{titre(nomDeBase(mention.chemin))}</strong>
+              {#if dossierParent(mention.chemin)}<span class="dossier">{dossierParent(mention.chemin)}</span>{/if}
+              <span class="texte">{mention.texte}</span>
+            </button>
+            <button class="lier" title="Transformer cette citation en lien vers la note ouverte" onclick={() => void lierMention(mention)}>
+              Lier
+            </button>
+          </div>
+        {/each}
+      {/if}
     </div>
   </section>
 {/if}
@@ -100,6 +122,38 @@
   .liste {
     overflow-y: auto;
     padding: 2px 6px 8px;
+  }
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 2px;
+    padding: 0 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--texte-discret);
+  }
+  .mention {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mention > button:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .liste .lier {
+    width: auto;
+    flex-shrink: 0;
+    padding: 2px 10px;
+    border: 1px solid var(--bord);
+    color: var(--texte-discret);
+    font-size: 11.5px;
+  }
+  .liste .lier:hover {
+    color: var(--texte);
   }
   .liste button {
     width: 100%;

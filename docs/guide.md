@@ -236,6 +236,7 @@ F2 renomme l'élément sélectionné dans l'arborescence. Dans l'éditeur, F2 (o
 - Taper `[[` propose les notes de l'espace ; Entrée complète le lien.
 - Un clic suit le lien (Cmd+clic sur la ligne en cours d'édition). Si la note n'existe pas, le lien est en pointillés et le clic la crée à côté de la note courante.
 - **Rétroliens** : le bas de la fenêtre indique combien de notes citent la note ouverte. Un clic sur ce compteur (ou Cmd+Maj+B) ouvre la liste, avec la ligne de chaque citation.
+- **Citations sans lien** : sous les rétroliens, les lignes des autres notes de l'espace qui écrivent le titre de la note ouverte sans lien (casse et accents ignorés, hors blocs de code et adresses). « Lier » transforme la citation en lien `[[...]]` dans la note qui cite. Les titres de moins de trois caractères ne sont pas cherchés.
 - Renommer ou déplacer une note met à jour les liens qui la désignent. Ce n'est pas le cas quand on renomme un dossier : seuls les liens écrits avec ce dossier (`[[Dossier/Titre]]`) sont alors à reprendre.
 
 Ces liens restent du texte ordinaire ailleurs : GitHub les affiche tels quels, entre crochets.
@@ -250,7 +251,8 @@ La vue « Tags » (barre latérale, ou Cmd+Maj+T) liste les tags de tous les esp
 
 Les modèles sont des fichiers Markdown rangés dans `.carnet/modeles/` de chaque espace. Quatre sont fournis : note simple, réunion, incident, journal.
 
-- **Créer depuis un modèle** : « Nouvelle note depuis un modèle... » dans le menu Fichier ou dans la palette.
+- **Section « Modèles »** : en bas de la barre latérale, la liste des modèles de l'espace. Un clic sur un modèle crée une note à partir de lui, dans le dossier courant ; le crayon l'ouvre pour le modifier ; le « + » en crée un. Clic droit : mettre un modèle à la corbeille, ou revenir au texte d'origine d'un modèle fourni.
+- **Créer depuis un modèle** : la flèche à côté du bouton « Nouvelle note », le clic droit sur un dossier (« Nouvelle note depuis un modèle... »), le menu Fichier ou la palette.
 - **Modèle par défaut d'un dossier** : clic droit sur le dossier, « Modèle par défaut... ». Toute note créée dans ce dossier ou ses sous-dossiers le reçoit (par exemple le modèle d'incident pour `Incidents/`). La palette propose aussi « Modèle par défaut de l'espace... ». Ces choix sont notés dans `.carnet/reglages.json`, donc synchronisés avec l'espace.
 - **Modifier ou créer un modèle** : « Modifier un modèle... » dans la palette. Un modèle fourni est d'abord copié dans l'espace ; taper un nouveau nom crée un modèle.
 - **Variables** : `{{titre}}`, `{{date}}`, `{{heure}}`, et pour les notes de réunion `{{participants}}`, `{{lien_teams}}`, `{{precedente}}`. Une ligne dont le lien Teams ou la réunion précédente est vide disparaît.

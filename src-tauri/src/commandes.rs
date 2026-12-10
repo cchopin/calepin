@@ -948,6 +948,35 @@ pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<
     internes.chain(externes).collect()
 }
 
+/// Lignes des autres notes de l'espace qui citent le titre de cette note sans lien.
+#[tauri::command(async)]
+pub fn mentions(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<recherche::Mention> {
+    etat.index.read().map(|index| index.mentions(&espace, &chemin)).unwrap_or_default()
+}
+
+/// Transforme une citation en lien : dans la note `source`, le titre cité devient `[[cible]]`.
+#[tauri::command]
+pub fn lier_mention(
+    etat: State<'_, Etat>,
+    espace: String,
+    source: String,
+    ligne: usize,
+    debut: usize,
+    fin: usize,
+    cible: String,
+) -> Resultat<()> {
+    let racine = etat.racine(&espace)?;
+    let texte = fichiers::lire(&racine, &source)?;
+    let titre = liens::titre_de(&cible);
+    // Le titre seul suffit, sauf si une autre note du même titre serait trouvée à sa place.
+    let notes = etat.index.read().map(|index| index.chemins(&espace)).unwrap_or_default();
+    let seul = liens::resoudre(titre, &source, notes.iter().map(String::as_str)) == Some(cible.as_str());
+    let nom = if seul { titre } else { liens::sans_md(&cible) };
+    let nouveau = recherche::lier(&texte, ligne, debut, fin, titre, nom)
+        .ok_or_else(|| Erreur::message("cette ligne a changé depuis, le lien n'a pas été créé"))?;
+    ecrire_note(etat, espace, source, nouveau)
+}
+
 #[tauri::command(async)]
 pub fn lister_tags(etat: State<'_, Etat>, espace: Option<String>) -> Vec<TagCompte> {
     etat.index.read().map(|i| i.tags(espace.as_deref())).unwrap_or_default()

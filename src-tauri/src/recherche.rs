@@ -169,6 +169,91 @@ pub struct Retrolien {
     pub texte: String,
 }
 
+/// Ligne d'une note qui cite le titre d'une autre note sans lien `[[...]]`.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Mention {
+    pub chemin: String,
+    pub ligne: usize,
+    pub texte: String,
+    /// Place du titre dans la ligne, en caractères.
+    pub debut: usize,
+    pub fin: usize,
+}
+
+const MENTIONS_MAX: usize = 100;
+
+/// Plages d'une ligne où un titre cité ne doit pas devenir un lien : liens `[[...]]`, code entre
+/// accents graves, adresses de liens et d'images Markdown. En caractères.
+fn plages_protegees(ligne: &[char]) -> Vec<(usize, usize)> {
+    let mut plages = Vec::new();
+    let suite = |de: usize, motif: &[char]| (de..ligne.len()).find(|&i| ligne[i..].starts_with(motif));
+    let mut i = 0;
+    while i < ligne.len() {
+        let fin = if ligne[i..].starts_with(&['[', '[']) {
+            suite(i + 2, &[']', ']']).map(|f| f + 2)
+        } else if ligne[i] == '`' {
+            suite(i + 1, &['`']).map(|f| f + 1)
+        } else if ligne[i..].starts_with(&[']', '(']) {
+            suite(i + 2, &[')']).map(|f| f + 1)
+        } else if ligne[i..].starts_with(&['h', 't', 't', 'p']) {
+            Some((i..ligne.len()).find(|&j| ligne[j].is_whitespace()).unwrap_or(ligne.len()))
+        } else {
+            None
+        };
+        match fin {
+            Some(fin) => {
+                plages.push((i, fin));
+                i = fin;
+            }
+            None => i += 1,
+        }
+    }
+    plages
+}
+
+/// Première citation du titre (plié) dans une ligne pliée, en mot entier et hors des plages protégées.
+fn citation(pliee: &[char], titre: &[char]) -> Option<(usize, usize)> {
+    if titre.is_empty() || pliee.len() < titre.len() {
+        return None;
+    }
+    let protegees = plages_protegees(pliee);
+    (0..=pliee.len() - titre.len()).find_map(|debut| {
+        let fin = debut + titre.len();
+        let entier = (debut == 0 || !pliee[debut - 1].is_alphanumeric()) && (fin == pliee.len() || !pliee[fin].is_alphanumeric());
+        (pliee[debut..fin] == *titre && entier && !protegees.iter().any(|(d, f)| debut < *f && fin > *d)).then_some((debut, fin))
+    })
+}
+
+/// Remplace, dans le texte d'une note, la citation d'un titre par un lien vers `cible`. La ligne
+/// doit toujours citer le titre à cet endroit, sinon rien n'est changé (`None`).
+pub fn lier(texte: &str, ligne: usize, debut: usize, fin: usize, titre: &str, cible: &str) -> Option<String> {
+    let mut decalage = 0;
+    for (numero, entiere) in texte.split_inclusive('\n').enumerate() {
+        if numero + 1 != ligne {
+            decalage += entiere.len();
+            continue;
+        }
+        let contenu = entiere.trim_end_matches(['\n', '\r']);
+        let caracteres: Vec<char> = contenu.chars().collect();
+        let pliee: Vec<char> = plier(contenu).chars().collect();
+        let voulu: Vec<char> = plier(titre.trim()).chars().collect();
+        if fin > caracteres.len() || debut >= fin || pliee[debut..fin] != *voulu {
+            return None;
+        }
+        // La citation retenue est la même que celle qui a été montrée.
+        if citation(&pliee, &voulu) != Some((debut, fin)) {
+            return None;
+        }
+        let ecrit: String = caracteres[debut..fin].iter().collect();
+        // Dans un tableau, la barre d'un lien avec libellé est échappée.
+        let barre = if contenu.trim_start().starts_with('|') { "\\|" } else { "|" };
+        let lien = if ecrit == cible { format!("[[{cible}]]") } else { format!("[[{cible}{barre}{ecrit}]]") };
+        let octet = |n: usize| decalage + caracteres[..n].iter().map(|c| c.len_utf8()).sum::<usize>();
+        return Some(format!("{}{lien}{}", &texte[..octet(debut)], &texte[octet(fin)..]));
+    }
+    None
+}
+
 #[derive(Serialize, Debug, PartialEq)]
 pub struct TagCompte {
     pub tag: String,
@@ -273,6 +358,51 @@ impl Index {
             }
         }
         trouves
+    }
+
+    /// Lignes des autres notes de l'espace qui citent le titre de `chemin` sans lien : une par
+    /// ligne, hors en-tête et blocs de code. Un titre de moins de trois caractères n'est pas cherché.
+    pub fn mentions(&self, espace: &str, chemin: &str) -> Vec<Mention> {
+        let titre: Vec<char> = plier(liens::titre_de(chemin).trim()).chars().collect();
+        let mut trouvees = Vec::new();
+        if titre.len() < 3 {
+            return trouvees;
+        }
+        let aiguille: String = titre.iter().collect();
+        for ((e, source), note) in &self.notes {
+            if e != espace || source == chemin {
+                continue;
+            }
+            let mut dans_code = false;
+            let mut dans_entete = note.lignes.first().is_some_and(|l| l.texte.trim_end() == "---");
+            for (i, ligne) in note.lignes.iter().enumerate() {
+                let debut_ligne = ligne.texte.trim_start();
+                if dans_entete {
+                    dans_entete = i == 0 || ligne.texte.trim_end() != "---";
+                    continue;
+                }
+                if debut_ligne.starts_with("```") || debut_ligne.starts_with("~~~") {
+                    dans_code = !dans_code;
+                    continue;
+                }
+                if dans_code || !ligne.pliee.contains(&aiguille) {
+                    continue;
+                }
+                let pliee: Vec<char> = ligne.pliee.chars().collect();
+                let Some((debut, fin)) = citation(&pliee, &titre) else { continue };
+                trouvees.push(Mention {
+                    chemin: source.clone(),
+                    ligne: i + 1,
+                    texte: ligne.texte.trim().chars().take(240).collect(),
+                    debut,
+                    fin,
+                });
+                if trouvees.len() >= MENTIONS_MAX {
+                    return trouvees;
+                }
+            }
+        }
+        trouvees
     }
 
     /// Lignes des notes des autres espaces dont un lien `[[espace:note]]` désigne `chemin`.
@@ -458,6 +588,42 @@ mod tests {
         let (debut, fin) = e.marques[0];
         let unites: Vec<u16> = e.texte.encode_utf16().collect();
         assert_eq!(String::from_utf16(&unites[debut..fin]).unwrap(), "cible");
+    }
+
+    #[test]
+    fn releve_les_citations_sans_lien() {
+        let mut i = Index::default();
+        i.definir("e", "Bases/PostgreSQL.md", "# PostgreSQL\n\nPostgreSQL est ici.\n", 0);
+        i.definir(
+            "e",
+            "Journal.md",
+            "---\ntags: [postgresql]\n---\nVu postgresql 16 ce matin.\nDéjà lié : [[PostgreSQL]].\n`postgresql.conf` et https://postgresql.org\n```\npostgresql\n```\nLes postgresqls, non. [doc](postgresql/x) Puis PostgreSQL, oui.\n",
+            0,
+        );
+        i.definir("autre", "a.md", "PostgreSQL ailleurs\n", 0);
+        let vues: Vec<(String, usize, usize, usize)> =
+            i.mentions("e", "Bases/PostgreSQL.md").into_iter().map(|m| (m.chemin, m.ligne, m.debut, m.fin)).collect();
+        assert_eq!(vues, [("Journal.md".to_string(), 4, 3, 13), ("Journal.md".to_string(), 10, 47, 57)]);
+        // Un titre trop court n'est pas cherché.
+        i.definir("e", "DB.md", "", 0);
+        assert!(i.mentions("e", "DB.md").is_empty());
+    }
+
+    #[test]
+    fn lie_une_citation() {
+        let texte = "un\r\nVu postgresql 16 et PostgreSQL.\r\n| Base | Été à PostgreSQL |\n";
+        assert_eq!(
+            lier(texte, 2, 3, 13, "PostgreSQL", "PostgreSQL").as_deref(),
+            Some("un\r\nVu [[PostgreSQL|postgresql]] 16 et PostgreSQL.\r\n| Base | Été à PostgreSQL |\n")
+        );
+        // Même casse : lien simple. Dans un tableau, la barre du libellé est échappée.
+        let apres = lier(texte, 3, 15, 25, "PostgreSQL", "PostgreSQL").unwrap();
+        assert!(apres.ends_with("| Base | Été à [[PostgreSQL]] |\n"));
+        assert!(lier(texte, 3, 15, 25, "PostgreSQL", "Bases/PostgreSQL").unwrap().contains("[[Bases/PostgreSQL\\|PostgreSQL]]"));
+        // La ligne a changé depuis : rien n'est touché.
+        assert_eq!(lier(texte, 1, 0, 10, "PostgreSQL", "PostgreSQL"), None);
+        assert_eq!(lier(texte, 2, 20, 30, "PostgreSQL", "PostgreSQL"), None);
+        assert_eq!(lier(texte, 9, 0, 10, "PostgreSQL", "PostgreSQL"), None);
     }
 
     #[test]

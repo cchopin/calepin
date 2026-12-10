@@ -142,6 +142,8 @@ pub fn run() {
             commandes::lister_actions,
             commandes::rechercher,
             commandes::retroliens,
+            commandes::mentions,
+            commandes::lier_mention,
             commandes::lister_tags,
             commandes::notes_du_tag,
             commandes::lister_modeles,

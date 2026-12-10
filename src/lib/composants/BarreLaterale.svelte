@@ -6,9 +6,14 @@
     deplacer,
     etat,
     glisser,
+    basculerSectionModeles,
     menuArbre,
     menuEspaces,
     menuFavori,
+    menuModele,
+    menuNouvelleNote,
+    ouvrirModele,
+    ouvrirPalette,
     nouveauDossier,
     nouvelleNote,
     ongletActif,
@@ -108,6 +113,19 @@
     <button class="outil" title="Nouvelle note (Cmd+N)" aria-label="Nouvelle note" onclick={() => void nouvelleNote("")}>
       <Icone nom="note-plus" />
     </button>
+    <button
+      class="outil etroit"
+      title="Nouvelle note depuis un modèle"
+      aria-label="Nouvelle note depuis un modèle"
+      aria-haspopup="menu"
+      onclick={(e) => {
+        e.stopPropagation();
+        const cadre = e.currentTarget.getBoundingClientRect();
+        menuNouvelleNote(cadre.left, cadre.bottom + 4, "");
+      }}
+    >
+      <Icone nom="chevron-bas" taille={12} />
+    </button>
     <button class="outil" title="Nouveau dossier (Cmd+Maj+N)" aria-label="Nouveau dossier" onclick={() => void nouveauDossier("")}>
       <Icone nom="dossier-plus" />
     </button>
@@ -143,6 +161,50 @@
       </div>
     {/each}
   </div>
+
+  {#if espace}
+    <div class="modeles">
+      <div class="section">
+        <button
+          class="repli"
+          aria-expanded={etat.sectionModeles}
+          title={etat.sectionModeles ? "Replier les modèles" : "Déplier les modèles"}
+          onclick={basculerSectionModeles}
+        >
+          <Icone nom={etat.sectionModeles ? "chevron-bas" : "chevron-droit"} taille={11} />
+          <span class="libelle">Modèles</span>
+        </button>
+        <span class="compte">{etat.modeles.length}</span>
+        <span class="pousse"></span>
+        <button class="outil" title="Nouveau modèle" aria-label="Nouveau modèle" onclick={() => ouvrirPalette({ genre: "modeles" })}>
+          <Icone nom="plus" taille={14} />
+        </button>
+      </div>
+      {#if etat.sectionModeles}
+        <div class="liste-modeles">
+          {#each etat.modeles as modele (modele.nom)}
+            <div class="modele">
+              <button
+                class="raccourci"
+                title="Nouvelle note depuis ce modèle"
+                onclick={() => void nouvelleNote(etat.dossierCourant, modele.nom)}
+                oncontextmenu={(e) => {
+                  e.preventDefault();
+                  menuModele(e.clientX, e.clientY, modele);
+                }}
+              >
+                <Icone nom="note-plus" taille={15} />
+                <span class="texte">{modele.nom}</span>
+              </button>
+              <button class="outil modifier" title="Modifier le modèle" aria-label={`Modifier le modèle ${modele.nom}`} onclick={() => void ouvrirModele(modele.nom)}>
+                <Icone nom="crayon" taille={13} />
+              </button>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
 </aside>
 
 <style>
@@ -270,8 +332,68 @@
     background: var(--fond-survol);
     color: var(--texte);
   }
+  .outil.etroit {
+    width: 16px;
+    margin-left: -6px;
+  }
+  .modeles {
+    flex-shrink: 0;
+    max-height: 34%;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 8px;
+    border-top: 1px solid var(--bord);
+  }
+  .modeles .section {
+    margin-top: 6px;
+    padding-left: 10px;
+  }
+  .repli {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 4px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--texte-discret);
+  }
+  .repli:hover {
+    color: var(--texte);
+  }
+  .liste-modeles {
+    overflow-y: auto;
+  }
+  .modele {
+    display: flex;
+    align-items: center;
+    margin-right: 10px;
+  }
+  .modele .raccourci {
+    flex: 1;
+    min-width: 0;
+    margin-right: 0;
+  }
+  .modele .texte {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .modele .texte::first-letter {
+    text-transform: uppercase;
+  }
+  .modele .modifier {
+    visibility: hidden;
+    flex-shrink: 0;
+  }
+  .modele:hover .modifier,
+  .modele .modifier:focus-visible {
+    visibility: visible;
+  }
   .arbre {
     flex: 1;
+    min-height: 80px;
     overflow-y: auto;
     margin-top: 4px;
     padding: 2px 0 24px;
