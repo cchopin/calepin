@@ -4,7 +4,7 @@
 
 Carnet est une application macOS de prise de notes pensée pour les métiers techniques : administration de bases de données, exploitation, sécurité. Tout ce dont on a besoin au quotidien est intégré d'office, sans extension à installer ni compte à créer.
 
-![Carnet : arborescence, onglets, et une note avec cases à cocher, tableau, bloc SQL coloré et diagramme Mermaid](docs/captures/carnet.png)
+![Carnet : une note de projet avec un tableau et un diagramme, la barre latérale et ses dossiers](docs/captures/projet.png)
 
 ## Pourquoi Carnet
 
@@ -24,23 +24,34 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 - **Images et pièces jointes** : collez une capture d'écran ou glissez un fichier, il est rangé à côté de la note et lié.
 - Rechercher et remplacer dans la note, plan de la note, mise en forme au clavier.
 
+| Tableaux qu'on édite comme une grille | Code coloré, prêt à copier |
+|---|---|
+| ![Un tableau Markdown affiché en grille, avec code et mise en forme dans les cellules](docs/captures/tableaux.png) | ![Blocs de code SQL, Bash, PowerShell et JSON colorés](docs/captures/code.png) |
+
+![Deux diagrammes Mermaid rendus dans la note : un organigramme et un diagramme de séquence](docs/captures/diagrammes.png)
+
 ### Retrouver et relier
 
 - **Palette de commandes** (Cmd+K) : ouvrir une note, en créer une, lancer n'importe quelle commande.
-- **Espace d'exemple** : un mode d'emploi fait de notes, à ouvrir depuis le menu Aide.
 - **Recherche plein texte** dans tous les espaces ou dans un seul.
 - **Liens entre notes** `[[Titre]]`, y compris d'un espace à l'autre, avec suggestions pendant la frappe. Renommer une note ou un dossier corrige les liens qui y mènent.
 - **Rétroliens** : chaque note montre celles qui la citent, et celles qui écrivent son titre sans lien, à lier d'un clic.
 - **Tags**, favoris, notes récentes, et un parcours précédent / suivant comme dans un navigateur.
 
+| La palette : tout est à quelques lettres | Les rétroliens : qui cite cette note |
+|---|---|
+| ![La palette de commandes propose des notes, des commandes et la création d'une note](docs/captures/palette.png) | ![Le panneau des rétroliens liste les notes qui citent la note ouverte](docs/captures/retroliens.png) |
+
 ### Suivre ce qui est à faire
 
-- **Actions ouvertes** : toutes les cases non cochées de tous vos espaces dans une seule vue, triées par échéance, filtrables par personne, les retards en évidence.
+- **Actions ouvertes** : toutes les cases non cochées d'un espace, ou de tous, dans une seule vue, triées par échéance, filtrables par personne, les retards en évidence.
 - **Rappel du matin** : une notification de macOS pour les actions du jour et celles en retard.
 - **Notes de réunion** : un raccourci global, depuis n'importe quelle application, crée la note de la réunion en cours à partir du Calendrier, avec ses participants.
 - **Compte rendu par mail** préparé à partir de la note.
 - **Journal quotidien** (Cmd+J) et **capture rapide** depuis la barre de menus, pour noter une idée sans ouvrir la fenêtre.
-- **Modèles** de notes, par dossier si besoin.
+- **Modèles** de notes, par dossier si besoin : onze sont fournis (réunion, incident, décision, projet, procédure...).
+
+![La vue des actions ouvertes : chaque case non cochée avec sa personne, son échéance et sa note](docs/captures/actions.png)
 
 ### Synchroniser en confiance
 
@@ -55,6 +66,10 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 - Export d'une note en **HTML autonome**, en **PDF** ou en **Markdown** lisible hors de Carnet, images et diagrammes compris.
 - **Partage par un lien** : une note devient une page web à l'adresse non répertoriée (un gist secret de votre compte GitHub), qui suit la note à chaque synchronisation et que vous arrêtez depuis Carnet.
 
+## Essayer en cinq minutes
+
+Au premier lancement, ouvrez l'**espace d'exemple** (lien de l'écran de bienvenue, ou menu Aide). C'est un mode d'emploi fait de notes : chaque fonction y est expliquée dans une note qui s'en sert, avec quelques cases « À essayer », et un petit projet fictif montre des notes liées entre elles. Les captures de cette page en viennent. Il reste sur votre ordinateur, et se retire d'un clic.
+
 ## Installer
 
 Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
@@ -63,7 +78,7 @@ Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
 2. Décompressez-la et glissez `Carnet.app` dans Applications.
 3. Au premier lancement, macOS refuse d'ouvrir l'application, car elle n'est pas signée par un développeur identifié. Autorisez-la dans Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
 
-Carnet propose ensuite de créer vos premiers espaces ou d'ouvrir un dossier de notes existant.
+Carnet propose ensuite de créer vos premiers espaces, d'ouvrir un dossier de notes existant ou de découvrir l'application dans l'espace d'exemple. Quand une nouvelle version paraît, Carnet la signale et l'installe si vous le demandez.
 
 ### Windows (version d'essai)
 
