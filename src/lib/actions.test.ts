@@ -75,4 +75,11 @@ describe("actions qui pressent", () => {
     expect(compterDues(toutes, AUJOURDHUI)).toBe(2);
     expect(compterDues([], AUJOURDHUI)).toBe(0);
   });
+
+  it("ne compte que l'espace demandé", () => {
+    const melange = toutes.map((a, i) => ({ ...a, espace: i === 1 ? "ici" : "ailleurs" }));
+    const dues = melange.filter((a) => a.echeance !== null && a.echeance <= AUJOURDHUI);
+    expect(compterDues(melange, AUJOURDHUI, "ici")).toBe(dues.filter((a) => a.espace === "ici").length);
+    expect(compterDues(melange, AUJOURDHUI, "vide")).toBe(0);
+  });
 });

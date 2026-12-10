@@ -180,16 +180,19 @@ export async function rafraichirNotes() {
 
 let minuterieActions: ReturnType<typeof setTimeout> | undefined;
 
-/** Recompte les actions qui pressent, un peu après le dernier changement. */
+/** Recompte les actions qui pressent dans l'espace affiché. */
+async function compterActions() {
+  try {
+    etat.actionsDues = compterDues(aplatir(await api.listerActions()), jour(new Date()), etat.espaceActif);
+  } catch {
+    // Le compteur garde sa valeur : la vue des actions signalera le problème.
+  }
+}
+
+/** Le même recompte, un peu après le dernier changement. */
 function compterActionsBientot() {
   clearTimeout(minuterieActions);
-  minuterieActions = setTimeout(async () => {
-    try {
-      etat.actionsDues = compterDues(aplatir(await api.listerActions()), jour(new Date()));
-    } catch {
-      // Le compteur garde sa valeur : la vue des actions signalera le problème.
-    }
-  }, 4000);
+  minuterieActions = setTimeout(() => void compterActions(), 4000);
 }
 
 /**
@@ -333,6 +336,7 @@ export async function changerEspace(id: string) {
   etat.edition = null;
   etat.arbre = [];
   void essayer(() => api.definirEspaceActif(id));
+  void compterActions();
   await rafraichirArbre();
 }
 

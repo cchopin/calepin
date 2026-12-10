@@ -173,7 +173,7 @@ Cmd+Maj+M, même quand Carnet est en arrière-plan, ou menu Fichier > Note de r�
 
 Une action s'écrit `- [ ] @personne tâche (AAAA-MM-JJ)` ; la personne et l'échéance sont facultatives.
 
-La vue « Actions ouvertes » (barre latérale, ou Cmd+Maj+A) rassemble les cases non cochées de tous les espaces, de l'échéance la plus proche à la plus lointaine, les retards en évidence. Elle se filtre par espace, par personne et par échéance. Un clic sur une action ouvre sa note à la bonne ligne. Les cases écrites dans un bloc de code ou dans l'en-tête ne comptent pas.
+La vue « Actions ouvertes » (barre latérale, ou Cmd+Maj+A) rassemble les cases non cochées de l'espace affiché (ou de tous les espaces, par le menu en haut à droite), de l'échéance la plus proche à la plus lointaine, les retards en évidence. Elle se filtre par espace, par personne et par échéance. Un clic sur une action ouvre sa note à la bonne ligne. Les cases écrites dans un bloc de code ou dans l'en-tête ne comptent pas.
 
 La pastille rouge à côté de « Actions ouvertes » compte ce qui est à faire aujourd'hui ou en retard ; la vue s'ouvre alors sur le filtre « Aujourd'hui et en retard ». Chaque matin à partir de 8 heures (ou au premier lancement de la journée), une notification de macOS annonce ce nombre. Elle se désactive dans les réglages. macOS peut demander d'autoriser les notifications de Carnet.
 
@@ -193,7 +193,7 @@ Cmd+K ouvre la palette : tapez quelques lettres, flèches pour choisir, Entrée 
 
 ### Recherche
 
-Cmd+Maj+F, ou « Rechercher » dans la barre latérale. La recherche porte sur le texte et le chemin de toutes les notes, dans tous les espaces ou dans un seul.
+Cmd+Maj+F, ou « Rechercher » dans la barre latérale. La recherche porte sur le texte et le chemin de toutes les notes, dans l'espace affiché d'abord, ou dans tous les espaces par le menu de la recherche.
 
 - Tous les mots tapés doivent se trouver dans la note. Des guillemets cherchent une expression exacte.
 - Les accents et les majuscules ne comptent pas, et un fragment suffit : `sys.datab` trouve `sys.databases`.

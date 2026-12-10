@@ -7,7 +7,8 @@
 
   // La dernière recherche revient à la réouverture, tant que Carnet reste ouvert.
   let requete = $state(sessionStorage.getItem("recherche") ?? "");
-  let espace = $state("");
+  // La recherche porte d'abord sur l'espace affiché ; « Tous les espaces » reste au choix.
+  let espace = $state(etat.espaceActif ?? "");
   let resultats = $state<api.Trouve[]>([]);
   let cherche = $state(false);
   let choisie = $state(0);

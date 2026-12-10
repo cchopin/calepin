@@ -88,5 +88,5 @@ export function filtrer(actions: ActionSituee[], filtres: Filtres, aujourdhui: s
 }
 
 /** Nombre d'actions à faire aujourd'hui ou en retard. */
-export const compterDues = (actions: Action[], aujourdhui: string) =>
-  actions.filter((a) => a.echeance !== null && a.echeance <= aujourdhui).length;
+export const compterDues = (actions: ActionSituee[], aujourdhui: string, espace: string | null = null) =>
+  actions.filter((a) => a.echeance !== null && a.echeance <= aujourdhui && (espace === null || a.espace === espace)).length;

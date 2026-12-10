@@ -4,7 +4,7 @@
 
 - Barre latérale : une étoile au survol d'une note l'ajoute aux favoris ou l'en retire, à côté du crayon et de la corbeille.
 - Barre latérale : la section « Favoris » se replie, et ses notes portent l'icône des notes.
-- Tags : la vue s'ouvre sur l'espace affiché au lieu de tous les espaces, et le suit quand on en change.
+- Tags, actions ouvertes et recherche : les vues s'ouvrent sur l'espace affiché au lieu de tous les espaces. La pastille des actions qui pressent ne compte que l'espace affiché. « Tous les espaces » reste au choix dans chaque vue.
 
 ## 0.5.4 - 2026-12-10
 

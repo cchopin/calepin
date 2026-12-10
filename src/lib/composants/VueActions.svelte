@@ -10,10 +10,15 @@
   let toutes = $state<ActionSituee[]>([]);
   let charge = $state(false);
   // Ouverte depuis la pastille de la barre latérale, la vue montre d'abord ce qui presse.
-  let filtres = $state({ ...filtresVides(), echeance: etat.actionsDues > 0 ? ("afaire" as const) : ("toutes" as const) });
+  let filtres = $state({ ...filtresVides(), espace: etat.espaceActif, echeance: etat.actionsDues > 0 ? ("afaire" as const) : ("toutes" as const) });
 
   const aujourdhui = jour(new Date());
+  // La vue suit l'espace affiché ; « Tous les espaces » reste au choix.
+  $effect(() => {
+    filtres.espace = etat.espaceActif;
+  });
   const visibles = $derived(filtrer(toutes, filtres, aujourdhui));
+  const dansLeFiltre = $derived(filtres.espace === null ? toutes.length : toutes.filter((a) => a.espace === filtres.espace).length);
   const noms = $derived(personnes(toutes));
   const nomEspace = (id: string) => etat.espaces.find((e) => e.id === id)?.nom ?? id;
   const nomNote = (chemin: string) => titre(chemin.split("/").pop() ?? chemin);
@@ -23,7 +28,7 @@
       // Les notes en cours de frappe sont écrites d'abord : le relevé lit les fichiers.
       await enregistrerTout();
       toutes = aplatir(await api.listerActions());
-      etat.actionsDues = compterDues(toutes, aujourdhui);
+      etat.actionsDues = compterDues(toutes, aujourdhui, etat.espaceActif);
     } catch (e) {
       signaler(e);
     } finally {
@@ -43,7 +48,7 @@
 <section class="vue" aria-labelledby="titre-actions">
   <header>
     <h1 id="titre-actions">Actions ouvertes</h1>
-    <span class="compte">{visibles.length}{visibles.length === toutes.length ? "" : ` sur ${toutes.length}`}</span>
+    <span class="compte">{visibles.length}{visibles.length === dansLeFiltre ? "" : ` sur ${dansLeFiltre}`}</span>
     <span class="pousse"></span>
     <select aria-label="Espace" bind:value={filtres.espace}>
       <option value={null}>Tous les espaces</option>
