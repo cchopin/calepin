@@ -64,6 +64,16 @@ Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
 
 Carnet propose ensuite de créer vos premiers espaces ou d'ouvrir un dossier de notes existant.
 
+### Windows (version d'essai)
+
+Un premier portage existe pour Windows 10 et 11 (64 bits). Il passe les tests automatiques sur Windows, mais il est jeune : attendez-vous à des défauts d'aspect.
+
+1. Installez [Git pour Windows](https://git-scm.com/download/win), dont Carnet se sert pour synchroniser.
+2. Téléchargez l'archive portable (`Carnet.exe`, rien à installer) ou l'installateur.
+3. Au premier lancement, Windows prévient que l'éditeur est inconnu : « Informations complémentaires », puis « Exécuter quand même ».
+
+Ce qui manque encore sous Windows : l'export PDF et la lecture du Calendrier. Le détail est dans le [guide](docs/guide.md#carnet-sous-windows).
+
 ## Compiler soi-même
 
 Il faut Rust, Node.js 20 ou plus récent et les outils en ligne de commande Xcode.

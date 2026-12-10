@@ -329,9 +329,25 @@ Le bouton « Partager », en haut à droite de la note ouverte (ou Fichier > « 
 
 Le menu Aide > « Raccourcis clavier » affiche cette liste dans l'application.
 
+## Carnet sous Windows
+
+Le portage pour Windows est récent. Il est compilé et testé par GitHub Actions (`.github/workflows/windows.yml`) : les tests Rust, dont la synchronisation Git et le chiffrement de bout en bout, y tournent sur Windows.
+
+- **Prérequis** : Windows 10 ou 11 en 64 bits, [Git pour Windows](https://git-scm.com/download/win) et WebView2 (fourni avec Windows 11 et les Windows 10 à jour). Carnet ne télécharge rien lui-même.
+- **Deux formes** : une archive portable, qui ne contient que `Carnet.exe`, et un installateur pour l'utilisateur courant. Les deux rangent la configuration dans `%APPDATA%\Carnet`.
+- **Raccourcis** : Ctrl tient le rôle de Cmd, Alt celui d'Option. Le menu Aide > « Raccourcis clavier » les affiche tels qu'ils sont sous Windows.
+- **Secrets** : la clé de chiffrement d'un espace et le token de partage sont rangés dans le Gestionnaire d'identification de Windows, jamais dans un fichier. Le token d'un dépôt https est confié à l'assistant d'identification de Git pour Windows.
+- **Clé SSH** : Carnet emploie le `ssh` de Windows (`System32\OpenSSH`) quand il est présent. La clé doit être chargée dans l'agent SSH de Windows (service « OpenSSH Authentication Agent », puis `ssh-add`).
+- **Fins de ligne** : Carnet demande à Git de ne pas les convertir. Si vous utilisez aussi Git à la main dans le dossier des notes, réglez `git config core.autocrlf false` dans ce dépôt, surtout s'il est chiffré.
+- **Noms de fichiers** : Windows refuse `\ / : * ? " < > |`, les noms qui finissent par un point et quelques noms réservés (`CON`, `NUL`...). Une note créée sur un Mac avec un tel nom ne peut pas être récupérée sous Windows.
+- **Lancement à l'ouverture de session** : il passe par la clé `Run` du registre de l'utilisateur.
+- **Ce qui manque** : l'export PDF et la lecture du Calendrier (notes de réunion préremplies).
+
+Pour compiler sous Windows : Rust, Node.js 20 ou plus récent, puis `npm install` et `npm run tauri build -- --bundles nsis`.
+
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces). La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces), `%APPDATA%\Carnet\config.json` sous Windows. La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Les seuls accès réseau sont celui de Git vers le dépôt distant que vous avez indiqué et, si vous partagez une note par un lien, celui de l'API de GitHub ; les images distantes ne sont pas chargées. La variable `CARNET_GITHUB_API_ESSAI` remplace l'adresse de cette API pour des essais.
