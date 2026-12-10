@@ -250,7 +250,7 @@ Ces liens restent du texte ordinaire ailleurs : GitHub les affiche tels quels, e
 
 Un tag s'écrit `#projet` dans le texte (ou `#projet/alpha` pour un sous-tag), ou dans l'en-tête de la note : `tags: [projet, prod]`. Taper `#` suivi d'une lettre propose les tags déjà employés.
 
-La vue « Tags » (barre latérale, ou Cmd+Maj+T) liste les tags de tous les espaces ou d'un seul, avec le nombre de notes ; un tag choisi montre ses notes, sous-tags compris. Un clic sur un tag dans une note ouvre cette vue.
+La vue « Tags » (barre latérale, ou Cmd+Maj+T) liste les tags de l'espace affiché, avec le nombre de notes ; le menu en haut à droite passe à un autre espace ou à tous les espaces ; un tag choisi montre ses notes, sous-tags compris. Un clic sur un tag dans une note ouvre cette vue.
 
 ### Modèles
 

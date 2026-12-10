@@ -3,6 +3,7 @@
 ## À venir
 
 - Barre latérale : une étoile au survol d'une note l'ajoute aux favoris ou l'en retire, à côté du crayon et de la corbeille.
+- Tags : la vue s'ouvre sur l'espace affiché au lieu de tous les espaces, et le suit quand on en change.
 
 ## 0.5.4 - 2026-12-10
 

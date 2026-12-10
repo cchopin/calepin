@@ -4,7 +4,11 @@
   import { couleurEspace } from "../espaces";
   import { etat, ouvrirA, signaler } from "../etat.svelte";
 
-  let espace = $state<string | null>(null);
+  // La vue s'ouvre sur l'espace affiché et le suit ; « Tous les espaces » reste au choix.
+  let espace = $state<string | null>(etat.espaceActif);
+  $effect(() => {
+    espace = etat.espaceActif;
+  });
   let tags = $state<api.TagCompte[]>([]);
   let notes = $state<api.NoteListee[]>([]);
   let charge = $state(false);
