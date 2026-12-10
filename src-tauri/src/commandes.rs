@@ -194,6 +194,22 @@ fn declarer_espaces(config: &Config, partage: Option<std::path::PathBuf>) {
     }
 }
 
+/// Dossier proposé pour un nouvel espace : le dépôt partagé des espaces existants s'il y en a un
+/// (l'espace y est synchronisé avec les autres), sinon `~/Carnet`. `partage` dit lequel des deux.
+#[derive(serde::Serialize)]
+pub struct DossierEspaces {
+    dossier: String,
+    partage: bool,
+}
+
+#[tauri::command(async)]
+pub fn dossier_des_espaces(etat: State<'_, Etat>) -> DossierEspaces {
+    match espaces::depot_des_espaces(&etat.config.lock().unwrap()) {
+        Some(racine) => DossierEspaces { dossier: racine.to_string_lossy().into_owned(), partage: true },
+        None => DossierEspaces { dossier: "~/Carnet".into(), partage: false },
+    }
+}
+
 /// Met la liste des espaces en accord avec ce que déclarent les dépôts partagés (au lancement
 /// et après une synchronisation). Renvoie la configuration si elle a changé.
 #[tauri::command(async)]
@@ -968,12 +984,11 @@ pub fn lier_mention(
 ) -> Resultat<()> {
     let racine = etat.racine(&espace)?;
     let texte = fichiers::lire(&racine, &source)?;
-    let titre = liens::titre_de(&cible);
-    // Le titre seul suffit, sauf si une autre note du même titre serait trouvée à sa place.
-    let notes = etat.index.read().map(|index| index.chemins(&espace)).unwrap_or_default();
-    let seul = liens::resoudre(titre, &source, notes.iter().map(String::as_str)) == Some(cible.as_str());
-    let nom = if seul { titre } else { liens::sans_md(&cible) };
-    let nouveau = recherche::lier(&texte, ligne, debut, fin, titre, nom)
+    let nouveau = etat
+        .index
+        .read()
+        .ok()
+        .and_then(|index| index.lier_mention(&espace, &source, &texte, ligne, debut, fin, &cible))
         .ok_or_else(|| Erreur::message("cette ligne a changé depuis, le lien n'a pas été créé"))?;
     ecrire_note(etat, espace, source, nouveau)
 }

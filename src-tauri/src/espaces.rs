@@ -180,6 +180,15 @@ pub fn depot_partage(chemin: &Path) -> Option<PathBuf> {
     (!depot.prefixe.is_empty()).then_some(depot.racine)
 }
 
+/// Dépôt partagé où ranger un nouvel espace pour qu'il soit synchronisé avec les autres et
+/// retrouvé par les autres Mac : celui de l'espace affiché, sinon le premier trouvé.
+pub fn depot_des_espaces(config: &Config) -> Option<PathBuf> {
+    let actif = config.espace_actif.as_deref();
+    let mut espaces: Vec<&Espace> = config.espaces.iter().collect();
+    espaces.sort_by_key(|e| Some(e.id.as_str()) != actif);
+    espaces.into_iter().find_map(|e| depot_partage(&e.chemin))
+}
+
 /// Écrit dans le dépôt la liste de ses espaces telle qu'elle est sur ce Mac. À appeler après
 /// un ajout, un retrait ou un renommage voulu par l'utilisateur.
 pub fn declarer(config: &Config, racine: &Path) -> Resultat<()> {
@@ -221,7 +230,12 @@ pub fn rapprocher(config: &mut Config) -> bool {
     for racine in racines {
         let Some(declares) = declares(&racine).filter(|d| !d.is_empty()) else { continue };
         // Seuls les dossiers présents comptent : la déclaration peut précéder le reste du dépôt.
-        let declares: Vec<Declare> = declares.into_iter().filter(|d| racine.join(&d.dossier).is_dir()).collect();
+        // Un lien symbolique du dépôt ne fait pas sortir un espace du dépôt.
+        let dedans = |d: &Declare| {
+            let dossier = racine.join(&d.dossier);
+            dossier.is_dir() && matches!((dossier.canonicalize(), racine.canonicalize()), (Ok(d), Ok(r)) if d.starts_with(&r))
+        };
+        let declares: Vec<Declare> = declares.into_iter().filter(dedans).collect();
         if declares.is_empty() {
             continue;
         }
@@ -338,11 +352,62 @@ mod tests {
     }
 
     #[test]
+    fn un_nouvel_espace_est_propose_dans_le_depot_partage() {
+        let (_d, racine, mut c) = depot_partage_essai(&[("pro", "Adoria"), ("perso", "Personnel")]);
+        assert_eq!(depot_des_espaces(&c), Some(racine.clone()));
+        // Un espace seul dans son dépôt, ou sans dépôt : rien à proposer.
+        let seul = tempfile::tempdir().unwrap();
+        c.espaces.insert(0, Espace { id: "labo".into(), nom: "Labo".into(), chemin: seul.path().canonicalize().unwrap(), distant: None });
+        c.espace_actif = Some("labo".into());
+        assert_eq!(depot_des_espaces(&c), Some(racine.clone()));
+        c.espaces.truncate(1);
+        assert_eq!(depot_des_espaces(&c), None);
+        assert_eq!(depot_des_espaces(&Config::default()), None);
+        // Un espace ajouté dans ce dépôt y est déclaré, un espace ajouté ailleurs ne l'est pas.
+        let (_d, racine, mut c) = depot_partage_essai(&[("pro", "Adoria")]);
+        let domicile = racine.clone();
+        let altima = ajouter(&mut c, "Altima", &racine.join("altima").to_string_lossy(), &domicile).unwrap();
+        assert_eq!(depot_partage(&altima.chemin), Some(racine.clone()));
+        declarer(&c, &racine).unwrap();
+        let ailleurs = tempfile::tempdir().unwrap();
+        let dehors = ajouter(&mut c, "Dehors", &ailleurs.path().join("dehors").to_string_lossy(), &domicile).unwrap();
+        assert_eq!(depot_partage(&dehors.chemin), None);
+        declarer(&c, &racine).unwrap();
+        let noms: Vec<String> = declares(&racine).unwrap().into_iter().map(|d| d.nom).collect();
+        assert_eq!(noms, ["Altima", "Adoria"]);
+    }
+
+    #[test]
+    fn retrait_et_renommage_arrivent_ensemble() {
+        let (_d, racine, mut c) = depot_partage_essai(&[("pro", "Adoria"), ("perso", "Personnel"), ("query-store", "Query Store")]);
+        fs::write(racine.join(DECLARATION), r#"[{"id":"pro","nom":"Adoria","dossier":"pro"},{"id":"query-store","nom":"QueryStore","dossier":"query-store"}]"#).unwrap();
+        assert!(rapprocher(&mut c));
+        let vus: Vec<(&str, &str)> = c.espaces.iter().map(|e| (e.id.as_str(), e.nom.as_str())).collect();
+        assert_eq!(vus, [("pro", "Adoria"), ("query-store", "QueryStore")]);
+    }
+
+    #[test]
     fn une_declaration_douteuse_ne_fait_rien_de_dangereux() {
         let (_d, racine, mut config) = depot_partage_essai(&[("pro", "Adoria")]);
         let avant = config.clone();
         // Illisible, vide, ou qui ne désigne aucun dossier présent : la liste locale reste.
-        for texte in ["pas du json", "[]", r#"[{"id":"x","nom":"X","dossier":"absent"}]"#] {
+        std::os::unix::fs::symlink(std::env::temp_dir(), racine.join("dehors")).unwrap();
+        fs::write(racine.join("fichier"), "").unwrap();
+        for texte in [
+            "pas du json",
+            "",
+            "null",
+            "[]",
+            r#"{"id":"x","nom":"X","dossier":"pro"}"#,
+            r#"[{"id":1,"nom":"X","dossier":"pro"}]"#,
+            r#"[{"nom":"X"}]"#,
+            r#"[{"id":"x","nom":"X","dossier":"absent"}]"#,
+            r#"[{"id":"x","nom":"X","dossier":"fichier"}]"#,
+            r#"[{"id":"x","nom":"X","dossier":"dehors"}]"#,
+            r#"[{"id":"x","nom":"X","dossier":"."}]"#,
+            r#"[{"id":"x","nom":"   ","dossier":"pro"}]"#,
+            r#"[{"id":"x","nom":"X","dossier":"pro/../.."}]"#,
+        ] {
             fs::write(racine.join(DECLARATION), texte).unwrap();
             assert!(!rapprocher(&mut config), "{texte}");
             assert_eq!(config, avant);

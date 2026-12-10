@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use carnet_lib::{actions, config, favoris, fichiers, git, journal, liens, recherche, secrets};
+use carnet_lib::{actions, config, espaces, favoris, fichiers, git, journal, liens, modeles, recherche, secrets};
 
 fn espace() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
@@ -278,4 +278,103 @@ fn les_noms_de_fichiers_pieges_passent_par_git() {
     }
     assert!(git::contenu_version(d.path(), "--help", "Plan.md").is_err());
     assert!(git::contenu_version(d.path(), "HEAD", "../dehors.md").is_err());
+}
+
+// --- Citations sans lien ---
+
+#[test]
+fn les_citations_et_leur_liaison_acceptent_n_importe_quel_texte() {
+    let pieges = [
+        "", "\n", "\r\n", "[[", "]]", "[[redis", "redis]]", "`redis", "[redis](", "[redis]", "](redis", "http", "httpredis",
+        "İredis", "redisİ", "e\u{301}redis", "redis\u{301}", "\u{feff}redis", "\u{202e}redis", "🚀redis🚀", "redis\0redis",
+        "ｒｅｄｉｓ", "REDIS", "ré\u{a0}dis", "| redis | [[redis\\|x]] |", "---", "```", "~~~redis", "\t redis \t",
+        "[[a|redis]] [[redis#x]] redis", "ß redis ẞ", "ǅ redis ǅ",
+    ];
+    let titres = ["Redis", "İstanbul", "C++", "a.b", "[[", "]](", "`x`", "🚀🚀🚀", "été", "   ", "ab", "x".repeat(400).as_str()]
+        .map(str::to_string);
+    for titre in &titres {
+        let cible = format!("{titre}.md");
+        let mut index = recherche::Index::default();
+        index.definir("e", &cible, "", 0);
+        for (n, piege) in pieges.iter().enumerate() {
+            index.definir("e", &format!("s{n}.md"), &format!("{piege}\n{titre} {piege} {titre}\n{piege}"), 0);
+        }
+        for mention in index.mentions("e", &cible) {
+            let n: usize = mention.chemin[1..mention.chemin.len() - 3].parse().unwrap();
+            let texte = format!("{}\n{titre} {} {titre}\n{}", pieges[n], pieges[n], pieges[n]);
+            let apres = index.lier_mention("e", &mention.chemin, &texte, mention.ligne, mention.debut, mention.fin, &cible);
+            let apres = apres.unwrap_or_else(|| panic!("{titre:?} dans {texte:?}"));
+            assert!(apres.len() > texte.len() && apres.contains("[["), "{apres:?}");
+        }
+        // Des positions fantaisistes ne font rien, sans paniquer.
+        for (ligne, debut, fin) in [(0, 0, 0), (1, 5, 2), (1, 0, 10_000), (99, 0, 3), (2, usize::MAX - 1, usize::MAX), (2, 1, 2)] {
+            for piege in pieges {
+                let _ = index.lier_mention("e", "s0.md", &format!("{piege}\n{titre}\n"), ligne, debut, fin, &cible);
+            }
+        }
+    }
+}
+
+// --- Modèles ---
+
+#[test]
+fn des_espaces_absents_ou_des_modeles_abimes_ne_cassent_pas_les_modeles() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let absent = a.path().join("jamais créé");
+    // Chez b : un modèle illisible, un dossier qui se fait passer pour un modèle, un nom piégé.
+    let modeles_b = b.path().join(modeles::DOSSIER);
+    fs::create_dir_all(modeles_b.join("dossier.md")).unwrap();
+    fs::write(modeles_b.join("binaire.md"), [0xff, 0xfe, 0x00]).unwrap();
+    fs::write(modeles_b.join("bon.md"), "# {{titre}} bon").unwrap();
+    fs::write(modeles_b.join(".caché.md"), "non").unwrap();
+    fs::write(modeles_b.join("sans extension"), "non").unwrap();
+    // Chez un troisième espace, le dossier des modèles est un fichier.
+    let c = tempfile::tempdir().unwrap();
+    fs::create_dir_all(c.path().join(".carnet")).unwrap();
+    fs::write(c.path().join(modeles::DOSSIER), "pas un dossier").unwrap();
+    modeles::definir_espaces(vec![
+        ("absent".into(), absent),
+        ("a".into(), a.path().into()),
+        ("b".into(), b.path().into()),
+        ("c".into(), c.path().into()),
+    ]);
+    let noms: Vec<String> = modeles::lister(a.path()).into_iter().filter(|m| !m.fourni).map(|m| m.nom).collect();
+    assert_eq!(noms, ["binaire", "bon", "dossier"]);
+    assert_eq!(modeles::lire(a.path(), "bon").as_deref(), Some("# {{titre}} bon"));
+    // Illisibles : pas de texte, donc pas de note créée à moitié.
+    assert_eq!(modeles::lire(a.path(), "binaire"), None);
+    assert_eq!(modeles::lire(a.path(), "dossier"), None);
+    assert_eq!(modeles::lire(a.path(), "../bon"), None);
+    assert_eq!(modeles::lire(c.path(), "bon").as_deref(), Some("# {{titre}} bon"));
+    assert!(modeles::lire(a.path(), "incident").is_some());
+    // Un nom dangereux ne crée rien, ni ici ni ailleurs.
+    for refuse in ["", "..", "a/b", "../x", ".caché", "a\0b"] {
+        assert!(modeles::preparer(a.path(), refuse).is_err(), "{refuse:?}");
+    }
+    assert!(!a.path().join(modeles::DOSSIER).exists());
+    // Un modèle neuf va dans l'espace demandé, jamais chez un autre.
+    assert_eq!(modeles::preparer(a.path(), "neuf").unwrap().espace, None);
+    assert!(a.path().join(modeles::DOSSIER).join("neuf.md").is_file());
+    assert!(!modeles_b.join("neuf.md").exists());
+    // Dans l'espace dont le dossier des modèles est un fichier : une erreur, et le fichier reste.
+    assert!(modeles::preparer(c.path(), "autre").is_err());
+    assert_eq!(fs::read_to_string(c.path().join(modeles::DOSSIER)).unwrap(), "pas un dossier");
+    modeles::definir_espaces(Vec::new());
+}
+
+// --- Espaces déclarés par le dépôt ---
+
+#[test]
+fn rapprocher_ne_touche_a_rien_sans_depot_ni_declaration() {
+    let d = espace();
+    let mut c = config::Config::default();
+    c.espaces.push(config::Espace { id: "e".into(), nom: "E".into(), chemin: d.path().into(), distant: None });
+    c.espaces.push(config::Espace { id: "x".into(), nom: "X".into(), chemin: d.path().join("absent"), distant: None });
+    c.espace_actif = Some("x".into());
+    let avant = c.clone();
+    espaces::declarer_les_absentes(&c);
+    assert!(!espaces::rapprocher(&mut c));
+    assert_eq!(c, avant);
+    assert!(!d.path().join(".carnet/espaces.json").exists());
+    assert_eq!(espaces::declares(d.path()), None);
 }

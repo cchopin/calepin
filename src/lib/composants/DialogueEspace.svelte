@@ -1,5 +1,6 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
+  import * as api from "../api";
   import { ajouterEspace, etat, signaler } from "../etat.svelte";
   import { synchroniser } from "../synchro.svelte";
 
@@ -12,7 +13,11 @@
   const https = $derived(distant.trim().startsWith("https://"));
 
   // Tant que le chemin n'a pas été modifié à la main, il suit le nom.
-  const chemin = $derived(cheminSaisi ?? (nom.trim() ? `~/Carnet/${nom.trim()}` : ""));
+  // Avec un dépôt qui réunit déjà plusieurs espaces, le nouvel espace y est proposé.
+  let base = $state({ dossier: "~/Carnet", partage: false });
+  api.dossierDesEspaces().then((b) => (base = b), () => {});
+  const chemin = $derived(cheminSaisi ?? (nom.trim() ? `${base.dossier}/${nom.trim()}` : ""));
+  const dansLeDepot = $derived(base.partage && chemin.startsWith(`${base.dossier}/`));
   const valide = $derived(nom.trim() !== "" && chemin.trim() !== "");
 
   const fermer = () => (etat.dialogueEspace = false);
@@ -76,6 +81,17 @@
       </span>
     </label>
     <p>Le dossier est créé s'il n'existe pas. Un dossier contenant déjà des notes est repris tel quel.</p>
+    {#if base.partage && chemin.trim() !== ""}
+      <p class:alerte={!dansLeDepot}>
+        {#if dansLeDepot}
+          Ce dossier est dans le dépôt de vos notes : l'espace sera synchronisé avec les autres et apparaîtra sur vos
+          autres Mac, sans adresse à donner.
+        {:else}
+          Ce dossier est hors du dépôt de vos notes ({base.dossier}) : l'espace restera sur ce Mac, sauf si vous lui
+          donnez son propre dépôt distant.
+        {/if}
+      </p>
+    {/if}
     <label>
       Dépôt distant (facultatif)
       <input
@@ -107,6 +123,9 @@
 </div>
 
 <style>
+  p.alerte {
+    color: var(--erreur-texte);
+  }
   .voile {
     position: fixed;
     inset: 0;

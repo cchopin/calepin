@@ -4,6 +4,8 @@
 
 - Citations sans lien : sous les rétroliens, les notes qui écrivent le titre de la note ouverte sans lien, avec un bouton « Lier ».
 - Un lien avec libellé écrit dans un tableau (`[[note\|libellé]]`) est compté dans les rétroliens et suit le renommage de la note.
+- Ajouter un espace : quand un dépôt réunit déjà vos espaces, le nouveau y est proposé d'office. Il est synchronisé avec les autres et apparaît sur les autres Mac, sans adresse de dépôt à donner ; le dialogue prévient si le dossier choisi est hors du dépôt.
+- Citations sans lien : les tags, chemins, adresses, mots composés et libellés de liens Markdown ne sont pas pris pour des citations.
 - Modèles communs à tous les espaces : un modèle rangé dans un espace sert dans les autres.
 - Modèles : une section de la barre latérale les liste (clic pour créer une note, crayon pour modifier), et le bouton « Nouvelle note » propose le choix d'un modèle.
 

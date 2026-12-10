@@ -183,7 +183,7 @@ pub struct Mention {
 const MENTIONS_MAX: usize = 100;
 
 /// Plages d'une ligne où un titre cité ne doit pas devenir un lien : liens `[[...]]`, code entre
-/// accents graves, adresses de liens et d'images Markdown. En caractères.
+/// accents graves, liens et images Markdown, adresses web. En caractères.
 fn plages_protegees(ligne: &[char]) -> Vec<(usize, usize)> {
     let mut plages = Vec::new();
     let suite = |de: usize, motif: &[char]| (de..ligne.len()).find(|&i| ligne[i..].starts_with(motif));
@@ -193,8 +193,12 @@ fn plages_protegees(ligne: &[char]) -> Vec<(usize, usize)> {
             suite(i + 2, &[']', ']']).map(|f| f + 2)
         } else if ligne[i] == '`' {
             suite(i + 1, &['`']).map(|f| f + 1)
-        } else if ligne[i..].starts_with(&[']', '(']) {
-            suite(i + 2, &[')']).map(|f| f + 1)
+        } else if ligne[i] == '[' {
+            // Lien ou image Markdown : le libellé et l'adresse sont protégés ensemble.
+            suite(i + 1, &[']'])
+                .filter(|f| ligne.get(f + 1) == Some(&'('))
+                .and_then(|f| suite(f + 2, &[')']))
+                .map(|f| f + 1)
         } else if ligne[i..].starts_with(&['h', 't', 't', 'p']) {
             Some((i..ligne.len()).find(|&j| ligne[j].is_whitespace()).unwrap_or(ligne.len()))
         } else {
@@ -219,7 +223,12 @@ fn citation(pliee: &[char], titre: &[char]) -> Option<(usize, usize)> {
     let protegees = plages_protegees(pliee);
     (0..=pliee.len() - titre.len()).find_map(|debut| {
         let fin = debut + titre.len();
-        let entier = (debut == 0 || !pliee[debut - 1].is_alphanumeric()) && (fin == pliee.len() || !pliee[fin].is_alphanumeric());
+        // Ni au milieu d'un mot, ni dans un mot composé, un tag, un chemin ou une adresse.
+        let colle = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-');
+        let entier = (debut == 0 || !(colle(pliee[debut - 1]) || matches!(pliee[debut - 1], '#' | '/' | '\\' | '@' | '.')))
+            && (fin == pliee.len() || !(colle(pliee[fin]) || pliee[fin] == '/' || pliee[fin] == '@'))
+            // Un point ne colle que s'il est suivi d'une lettre (`titre.conf`), pas en fin de phrase.
+            && !(fin + 1 < pliee.len() && pliee[fin] == '.' && pliee[fin + 1].is_alphanumeric());
         (pliee[debut..fin] == *titre && entier && !protegees.iter().any(|(d, f)| debut < *f && fin > *d)).then_some((debut, fin))
     })
 }
@@ -403,6 +412,16 @@ impl Index {
             }
         }
         trouvees
+    }
+
+    /// Texte de la note `source` où la citation relevée devient un lien vers la note `cible`.
+    /// Le titre seul suffit, sauf si une note homonyme serait trouvée à sa place : le lien porte
+    /// alors le chemin. `None` si la ligne ne cite plus le titre à cet endroit.
+    pub fn lier_mention(&self, espace: &str, source: &str, texte: &str, ligne: usize, debut: usize, fin: usize, cible: &str) -> Option<String> {
+        let titre = liens::titre_de(cible);
+        let notes = self.chemins(espace);
+        let seul = liens::resoudre(titre, source, notes.iter().map(String::as_str)) == Some(cible);
+        lier(texte, ligne, debut, fin, titre, if seul { titre } else { liens::sans_md(cible) })
     }
 
     /// Lignes des notes des autres espaces dont un lien `[[espace:note]]` désigne `chemin`.
@@ -607,6 +626,128 @@ mod tests {
         // Un titre trop court n'est pas cherché.
         i.definir("e", "DB.md", "", 0);
         assert!(i.mentions("e", "DB.md").is_empty());
+    }
+
+    fn citations(titre: &str, texte: &str) -> Vec<(usize, usize, usize)> {
+        let mut i = Index::default();
+        i.definir("e", &format!("{titre}.md"), "", 0);
+        i.definir("e", "source.md", texte, 0);
+        i.mentions("e", &format!("{titre}.md")).into_iter().map(|m| (m.ligne, m.debut, m.fin)).collect()
+    }
+
+    #[test]
+    fn une_citation_est_un_mot_entier_hors_tags_chemins_et_adresses() {
+        // Refusées : mot plus long, mot composé, tag, chemin, adresse, fichier, lien, code, image.
+        for refusee in [
+            "postgresqls", "apostgresql", "postgresql_conf", "postgresql-client", "pg-postgresql", "#postgresql",
+            "#bases/postgresql", "postgresql/data", "/var/postgresql", "C:\\postgresql", "moi@postgresql", "postgresql@hote",
+            "postgresql.conf", "www.postgresql", "[[PostgreSQL]]", "[[Bases/PostgreSQL|pg]]", "[[Autre|postgresql]]",
+            "`postgresql`", "[doc](https://x/postgresql)", "[postgresql](https://x)", "[la doc postgresql ici](x)", "![postgresql](postgresql.png)",
+            "https://postgresql.org/docs", "    http://postgresql", "postgresql16",
+        ] {
+            assert_eq!(citations("PostgreSQL", &format!("avant {refusee} après\n")), [], "{refusee}");
+        }
+        // Acceptées, avec la ponctuation française et les accents.
+        for (acceptee, debut) in [
+            ("PostgreSQL", 0), ("(postgresql)", 1), ("« PostgreSQL »", 2), ("postgresql.", 0), ("postgresql, puis", 0),
+            ("l'postgresql", 2), ("POSTGRESQL !", 0), ("**postgresql**", 2), ("- [ ] postgresql", 6), ("> postgresql", 2),
+            ("# postgresql", 2), ("| a | postgresql |", 6), ("postgresql : oui", 0), ("fin postgresql", 4),
+        ] {
+            assert_eq!(citations("PostgreSQL", &format!("{acceptee}\n")), [(1, debut, debut + 10)], "{acceptee}");
+        }
+        // Accents et casse ignorés des deux côtés ; titre à plusieurs mots et à ponctuation.
+        assert_eq!(citations("Élévation de privilèges", "voir elevation de privileges ici\n"), [(1, 5, 28)]);
+        assert_eq!(citations("C++ (avancé)", "du c++ (avance) partout\n"), [(1, 3, 15)]);
+        assert_eq!(citations("Plan 30-60-90", "le plan 30-60-90.\n"), [(1, 3, 16)]);
+        // La première citation libre de la ligne, même après une citation protégée.
+        assert_eq!(citations("Redis", "[[Redis]] et `redis` puis redis enfin redis\n"), [(1, 26, 31)]);
+        // Caractères hors du plan de base : les positions sont en caractères.
+        assert_eq!(citations("Redis", "🚀🚀 redis 🚀\n"), [(1, 3, 8)]);
+    }
+
+    #[test]
+    fn les_citations_ignorent_entete_et_blocs_de_code() {
+        let texte = "---\ntitre: redis\n---\nredis un\n~~~\nredis\n~~~\n```sql\nredis\n```\nredis deux\n---\nredis trois\n";
+        assert_eq!(citations("Redis", texte).iter().map(|c| c.0).collect::<Vec<_>>(), [4, 11, 13]);
+        // Sans en-tête, une ligne `---` plus bas est un trait, pas un en-tête.
+        assert_eq!(citations("Redis", "redis\n---\nredis\n").len(), 2);
+        // Un en-tête jamais fermé ne laisse rien passer, un bloc de code jamais fermé non plus.
+        assert_eq!(citations("Redis", "---\nredis\nredis\n"), []);
+        assert_eq!(citations("Redis", "```\nredis\nredis\n"), []);
+        // Note vide, titre vide ou trop court, note qui se cite elle-même.
+        assert_eq!(citations("Redis", ""), []);
+        assert_eq!(citations("ab", "ab ab\n"), []);
+        let mut i = Index::default();
+        i.definir("e", "Redis.md", "redis redis\n", 0);
+        assert!(i.mentions("e", "Redis.md").is_empty());
+        assert!(i.mentions("e", "Absente.md").is_empty());
+        assert!(i.mentions("absent", "Redis.md").is_empty());
+    }
+
+    #[test]
+    fn les_citations_sont_plafonnees() {
+        let texte = "redis\n".repeat(500);
+        assert_eq!(citations("Redis", &texte).len(), MENTIONS_MAX);
+    }
+
+    #[test]
+    fn lier_garde_le_reste_du_texte_a_l_octet_pres() {
+        // Chaque citation relevée se lie, et le texte ne change qu'à cet endroit.
+        for texte in [
+            "redis", "redis\n", "a\nredis", "é🚀 redis ü\r\nfin\r\n", "\u{feff}# Redis\n", "- [ ] voir REDIS (2026-12-10)\n",
+            "| a | Redis |\n| b | rédis |\n", "x\n\n\nredis.\n\n", "[[Redis]] redis\n",
+        ] {
+            let mut i = Index::default();
+            i.definir("e", "Redis.md", "", 0);
+            i.definir("e", "s.md", texte, 0);
+            let mentions = i.mentions("e", "Redis.md");
+            assert!(!mentions.is_empty(), "{texte:?}");
+            for m in mentions {
+                let apres = lier(texte, m.ligne, m.debut, m.fin, "Redis", "Redis").unwrap_or_else(|| panic!("{texte:?}"));
+                let lignes = |t: &str| t.split('\n').map(str::to_string).collect::<Vec<_>>();
+                let (avant_l, apres_l) = (lignes(texte), lignes(&apres));
+                assert_eq!(avant_l.len(), apres_l.len(), "{texte:?}");
+                for (n, (a, b)) in avant_l.iter().zip(&apres_l).enumerate() {
+                    if n + 1 == m.ligne {
+                        assert!(b.contains("[[Redis") && b.len() > a.len(), "{b:?}");
+                        assert_eq!(b.replace("[[Redis\\|", "").replace("[[Redis|", "").replace("[[", "").replace("]]", "").to_lowercase().replace('é', "e"), a.replace("[[", "").replace("]]", "").to_lowercase().replace('é', "e"));
+                    } else {
+                        assert_eq!(a, b);
+                    }
+                }
+                // Une fois liée, la ligne n'est plus relevée au même endroit, et le lien est indexé.
+                let mut j = Index::default();
+                j.definir("e", "Redis.md", "", 0);
+                j.definir("e", "s.md", &apres, 0);
+                assert!(j.retroliens("e", "Redis.md").iter().any(|r| r.ligne == m.ligne), "{apres:?}");
+                assert!(!j.mentions("e", "Redis.md").iter().any(|n| n.ligne == m.ligne), "{apres:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn lier_vise_la_bonne_note_parmi_des_homonymes() {
+        let mut i = Index::default();
+        let journal = "Retour à l'accueil du projet.\n";
+        for (chemin, texte) in [("Accueil.md", ""), ("Projets/Accueil.md", ""), ("Projets/Suivi.md", "Voir accueil.\n"), ("Journal.md", journal)] {
+            i.definir("e", chemin, texte, 0);
+        }
+        // Depuis la racine, « Accueil » désignerait la note de la racine : le lien porte le chemin.
+        let m = i.mentions("e", "Projets/Accueil.md").into_iter().find(|m| m.chemin == "Journal.md").unwrap();
+        let apres = i.lier_mention("e", "Journal.md", journal, m.ligne, m.debut, m.fin, "Projets/Accueil.md").unwrap();
+        assert_eq!(apres, "Retour à l'[[Projets/Accueil|accueil]] du projet.\n");
+        // Depuis le même dossier, le titre seul suffit.
+        let m = i.mentions("e", "Projets/Accueil.md").into_iter().find(|m| m.chemin == "Projets/Suivi.md").unwrap();
+        let apres_suivi = i.lier_mention("e", "Projets/Suivi.md", "Voir accueil.\n", m.ligne, m.debut, m.fin, "Projets/Accueil.md").unwrap();
+        assert_eq!(apres_suivi, "Voir [[Accueil|accueil]].\n");
+        // Dans les deux cas, le lien écrit revient bien à la note visée, et à elle seule.
+        i.definir("e", "Journal.md", &apres, 0);
+        i.definir("e", "Projets/Suivi.md", &apres_suivi, 0);
+        let sources = |chemin: &str| i.retroliens("e", chemin).into_iter().map(|r| r.chemin).collect::<Vec<_>>();
+        assert_eq!(sources("Projets/Accueil.md"), ["Journal.md", "Projets/Suivi.md"]);
+        assert!(sources("Accueil.md").is_empty());
+        // Le fichier a changé entre-temps : rien.
+        assert_eq!(i.lier_mention("e", "Journal.md", "autre chose\n", 1, 11, 18, "Projets/Accueil.md"), None);
     }
 
     #[test]

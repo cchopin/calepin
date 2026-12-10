@@ -101,6 +101,8 @@ export interface Modification {
 }
 
 export const lireConfig = () => invoke<Config>("lire_config");
+/** Dossier proposé pour un nouvel espace, et s'il s'agit du dépôt partagé des espaces existants. */
+export const dossierDesEspaces = () => invoke<{ dossier: string; partage: boolean }>("dossier_des_espaces");
 export const rapprocherEspaces = () => invoke<Config | null>("rapprocher_espaces");
 export const ajouterEspace = (nom: string, chemin: string, distant: string | null, token: string | null) =>
   invoke<Config>("ajouter_espace", { nom, chemin, distant, token });

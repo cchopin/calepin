@@ -16,6 +16,8 @@ Pour la deuxième façon, sur le premier Mac : clonez le dépôt (`git clone git
 
 Sur les autres Mac, un seul geste suffit : ajoutez un espace, de n'importe quel nom, dans un dossier vide (par exemple `~/Carnet`) avec l'adresse du dépôt. Après le clonage, Carnet lit la liste et remplace cet espace par ceux du dépôt, avec leurs noms. Par la suite, un espace ajouté, renommé ou retiré sur un Mac l'est sur les autres à leur synchronisation suivante ; retirer un espace ne supprime jamais ses fichiers.
 
+Pour ajouter un espace à ce dépôt, « Ajouter un espace... » suffit : Carnet propose un dossier dans le dépôt, et il n'y a pas d'adresse à donner. Un espace créé dans un dossier hors du dépôt (le dialogue le signale) reste sur ce Mac tant qu'il n'a pas son propre dépôt distant.
+
 ## Ce qu'il faut
 
 - Carnet installé sur chaque Mac (voir le [README](../README.md#installer)).
