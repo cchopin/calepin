@@ -48,15 +48,22 @@ pub struct Partage {
     /// Empreinte de ce qui a été publié : la mise à jour automatique ne renvoie rien d'identique.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empreinte: Option<String>,
-    /// Noms des images jointes au gist.
+    /// Noms des images jointes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<String>,
+    /// Gist à part qui porte les images : la page de la note ne montre que la note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub images_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub images_url: Option<String>,
 }
 
 /// Empreinte de ce que montre le lien : titre, nom du fichier et texte.
 fn empreinte(titre: &str, fichier: &str, contenu: &str, images: &[Image]) -> String {
     use sha2::{Digest, Sha256};
+    // « 2 » : images dans un gist à part. Un lien publié autrement est republié une fois.
     let mut condense = Sha256::new()
+        .chain_update(b"2\0")
         .chain_update(titre.as_bytes())
         .chain_update([0])
         .chain_update(fichier.as_bytes())
@@ -191,7 +198,8 @@ impl Client {
             .map_err(|e| Erreur::message(format!("git introuvable : {e}")))?;
         if !sortie.status.success() {
             let detail = String::from_utf8_lossy(&sortie.stderr).replace(&self.token, "***");
-            let detail = detail.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
+            let lignes = || detail.lines().map(str::trim).filter(|l| !l.is_empty());
+            let detail = lignes().find(|l| l.starts_with("fatal:")).or_else(|| lignes().last()).unwrap_or("").to_string();
             return Err(Erreur::message(format!("GitHub n'a pas accepté les images de la note ({detail})")));
         }
         Ok(String::from_utf8_lossy(&sortie.stdout).into_owned())
@@ -640,20 +648,86 @@ struct Envoi<'a> {
     date: &'a str,
 }
 
+/// Gist à part qui porte les images d'une note.
+#[derive(Clone)]
+struct DepotImages {
+    id: String,
+    url: String,
+}
+
 impl Envoi<'_> {
     fn empreinte(&self) -> String {
         empreinte(&self.description, &self.fichier, self.contenu, self.images)
     }
 
-    fn partage(&self, id: String, url: String) -> Partage {
+    fn partage(&self, id: String, url: String, depot: Option<&DepotImages>) -> Partage {
         Partage {
             id,
             url,
             fichier: self.fichier.clone(),
             date: self.date.to_string(),
             empreinte: Some(self.empreinte()),
-            images: noms(self.images),
+            images: if depot.is_some() { noms(self.images) } else { Vec::new() },
+            images_id: depot.map(|d| d.id.clone()),
+            images_url: depot.map(|d| d.url.clone()),
         }
+    }
+}
+
+impl Partage {
+    fn depot_images(&self) -> Option<DepotImages> {
+        let id = self.images_id.clone().filter(|id| identifiant_valide(id))?;
+        Some(DepotImages { id, url: self.images_url.clone()? })
+    }
+}
+
+impl Client {
+    /// Supprime un gist. Vrai s'il n'existe plus après l'appel.
+    fn supprimer(&self, id: &str) -> Resultat<bool> {
+        let reponse = self.appeler("DELETE", &format!("/gists/{id}"), None)?;
+        Ok(reponse.code == 204 || reponse.code == 404)
+    }
+
+    fn creer_depot_images(&self, envoi: &Envoi) -> Resultat<DepotImages> {
+        let corps = json!({
+            "description": format!("Images de : {}", envoi.description),
+            "public": false,
+            "files": { "Images.md": { "content": "Images d'une note partagée depuis Carnet.\n" } },
+        });
+        let reponse = self.appeler("POST", "/gists", Some(&corps))?;
+        if reponse.code != 201 {
+            return Err(Client::refus(&reponse, "joindre les images"));
+        }
+        let (id, url) = Client::lu(&reponse)?;
+        Ok(DepotImages { id, url })
+    }
+
+    /// Met les images de la note dans leur gist. Renvoie ce gist (aucun sans image), et vrai
+    /// s'il vient d'être créé.
+    fn placer_images(&self, existant: &Partage, envoi: &Envoi) -> Resultat<(Option<DepotImages>, bool)> {
+        if envoi.images.is_empty() {
+            return Ok((None, false));
+        }
+        if let Some(depot) = existant.depot_images() {
+            if noms(envoi.images) == existant.images {
+                return Ok((Some(depot), false));
+            }
+            match self.pousser_images(&depot.id, envoi.images) {
+                Ok(()) => return Ok((Some(depot), false)),
+                Err(e) => {
+                    // Supprimé sur GitHub : un nouveau le remplace. Tout autre échec remonte.
+                    if self.appeler("GET", &format!("/gists/{}", depot.id), None)?.code != 404 {
+                        return Err(e);
+                    }
+                }
+            }
+        }
+        let depot = self.creer_depot_images(envoi)?;
+        if let Err(e) = self.pousser_images(&depot.id, envoi.images) {
+            let _ = self.supprimer(&depot.id);
+            return Err(e);
+        }
+        Ok((Some(depot), true))
     }
 }
 
@@ -661,26 +735,57 @@ impl Envoi<'_> {
 /// `None` : le gist n'existe plus sur GitHub.
 fn remplacer(client: &Client, existant: &Partage, envoi: &Envoi) -> Resultat<Option<Partage>> {
     // Les images d'abord : le lien ne montre jamais un texte dont les images manquent.
-    if noms(envoi.images) != existant.images {
-        if let Err(e) = client.pousser_images(&existant.id, envoi.images) {
-            let reponse = client.appeler("GET", &format!("/gists/{}", existant.id), None)?;
-            return if reponse.code == 404 { Ok(None) } else { Err(e) };
+    let (depot, cree) = client.placer_images(existant, envoi)?;
+    let abandonner = || {
+        if let Some(depot) = depot.as_ref().filter(|_| cree) {
+            let _ = client.supprimer(&depot.id);
+        }
+    };
+    let contenu = match &depot {
+        Some(depot) => avec_adresses(envoi.contenu, &depot.url, envoi.images),
+        None => envoi.contenu.to_string(),
+    };
+    // Le fichier garde sa place dans le gist, même si la note a changé de nom.
+    let note = json!({ "filename": envoi.fichier, "content": contenu });
+    let mut fichiers = json!({ existant.fichier.as_str(): note.clone() });
+    // Un lien d'avant gardait ses images à côté de la note : elles en sortent.
+    let anciennes = existant.images_id.is_none() && !existant.images.is_empty();
+    if anciennes {
+        for nom in &existant.images {
+            fichiers[nom.as_str()] = Value::Null;
         }
     }
-    let contenu = avec_adresses(envoi.contenu, &existant.url, envoi.images);
-    // Le fichier garde sa place dans le gist, même si la note a changé de nom.
-    let corps = json!({
-        "description": envoi.description,
-        "files": { existant.fichier.as_str(): { "filename": envoi.fichier, "content": contenu } },
-    });
-    let reponse = client.appeler("PATCH", &format!("/gists/{}", existant.id), Some(&corps))?;
+    let appel = |fichiers: &Value| {
+        let corps = json!({ "description": envoi.description, "files": fichiers });
+        client.appeler("PATCH", &format!("/gists/{}", existant.id), Some(&corps))
+    };
+    let mut reponse = appel(&fichiers).inspect_err(|_| abandonner())?;
+    if reponse.code == 422 && anciennes {
+        // Ces images n'y étaient déjà plus.
+        reponse = appel(&json!({ existant.fichier.as_str(): note })).inspect_err(|_| abandonner())?;
+    }
     match reponse.code {
         200 => {
-            let (id, url) = Client::lu(&reponse)?;
-            Ok(Some(envoi.partage(id, url)))
+            let (id, url) = Client::lu(&reponse).inspect_err(|_| abandonner())?;
+            let mut partage = envoi.partage(id, url, depot.as_ref());
+            // Plus d'image dans la note : leur gist disparaît. S'il résiste, il reste inscrit
+            // pour être supprimé à l'arrêt du partage.
+            if let (None, Some(ancien)) = (&depot, existant.depot_images()) {
+                if !client.supprimer(&ancien.id).unwrap_or(false) {
+                    partage.images_id = Some(ancien.id);
+                    partage.images_url = Some(ancien.url);
+                }
+            }
+            Ok(Some(partage))
         }
-        404 => Ok(None),
-        _ => Err(Client::refus(&reponse, "mettre à jour le lien")),
+        404 => {
+            abandonner();
+            Ok(None)
+        }
+        _ => {
+            abandonner();
+            Err(Client::refus(&reponse, "mettre à jour le lien"))
+        }
     }
 }
 
@@ -745,41 +850,45 @@ pub fn publier(
                 enregistrer(racine, &registre)?;
                 return Ok(Publication { partage, nouveau: false, remplace: false });
             }
-            // Le gist a été supprimé sur GitHub : un nouveau lien le remplace.
-            None => remplace = true,
+            // Le gist a été supprimé sur GitHub : un nouveau lien le remplace, images comprises.
+            None => {
+                remplace = true;
+                if let Some(depot) = existant.depot_images() {
+                    let _ = client.supprimer(&depot.id);
+                }
+            }
         }
     }
-    // L'adresse des images dépend du gist : avec des images, il est créé puis complété.
-    let premier = if images.is_empty() { contenu } else { "Publication en cours.\n" };
+    let vierge = envoi.partage(String::new(), String::new(), None);
+    let (depot, _) = client.placer_images(&vierge, &envoi)?;
+    // Un gist que Carnet ne connaîtrait pas ne pourrait plus être supprimé d'ici.
+    let abandonner = |note: Option<&str>| {
+        for id in note.into_iter().chain(depot.as_ref().map(|d| d.id.as_str())) {
+            let _ = client.supprimer(id);
+        }
+    };
+    let contenu = match &depot {
+        Some(depot) => avec_adresses(contenu, &depot.url, images),
+        None => contenu.to_string(),
+    };
     let corps = json!({
         "description": envoi.description,
         "public": false,
-        "files": { envoi.fichier.as_str(): { "content": premier } },
+        "files": { envoi.fichier.as_str(): { "content": contenu } },
     });
-    let reponse = client.appeler("POST", "/gists", Some(&corps))?;
+    let reponse = client.appeler("POST", "/gists", Some(&corps)).inspect_err(|_| abandonner(None))?;
     if reponse.code != 201 {
+        abandonner(None);
         return Err(Client::refus(&reponse, "créer le lien"));
     }
-    let (id, url) = Client::lu(&reponse)?;
-    // Un lien que Carnet ne connaîtrait pas, ou resté incomplet, ne doit pas traîner sur GitHub.
-    let abandonner = |e: Erreur| {
-        let _ = client.appeler("DELETE", &format!("/gists/{id}"), None);
-        e
-    };
-    let mut partage = envoi.partage(id.clone(), url);
-    if !images.is_empty() {
-        // Sans images connues, `remplacer` les pousse toujours.
-        let provisoire = Partage { images: Vec::new(), ..partage.clone() };
-        partage = remplacer(client, &provisoire, &envoi)
-            .and_then(|p| p.ok_or_else(|| Erreur::message("le lien créé a disparu de GitHub")))
-            .map_err(abandonner)?;
-    }
+    let (id, url) = Client::lu(&reponse).inspect_err(|_| abandonner(None))?;
+    let partage = envoi.partage(id.clone(), url, depot.as_ref());
     registre.insert(chemin.to_string(), partage.clone());
-    enregistrer(racine, &registre).map_err(abandonner)?;
+    enregistrer(racine, &registre).inspect_err(|_| abandonner(Some(&id)))?;
     Ok(Publication { partage, nouveau: true, remplace })
 }
 
-/// Supprime le lien de partage : le gist disparaît de GitHub.
+/// Supprime le lien de partage : le gist disparaît de GitHub, et celui de ses images avec lui.
 pub fn arreter(client: &Client, racine: &Path, chemin: &str) -> Resultat<()> {
     let _garde = VERROU.lock().unwrap_or_else(|e| e.into_inner());
     let mut registre = charger(racine)?;
@@ -791,6 +900,12 @@ pub fn arreter(client: &Client, racine: &Path, chemin: &str) -> Resultat<()> {
         // 404 : déjà supprimé sur GitHub.
         if reponse.code != 204 && reponse.code != 404 {
             return Err(Client::refus(&reponse, "supprimer le lien"));
+        }
+    }
+    if let Some(depot) = partage.depot_images() {
+        let reponse = client.appeler("DELETE", &format!("/gists/{}", depot.id), None)?;
+        if reponse.code != 204 && reponse.code != 404 {
+            return Err(Client::refus(&reponse, "supprimer les images du lien"));
         }
     }
     registre.remove(chemin);
@@ -1096,9 +1211,19 @@ mod tests {
         publier(&serveur.client(), racine, "projets/Plan.md", "Plan", contenu, images, &BTreeSet::new(), "2026-12-10 09:00")
     }
 
+    fn methodes(serveur: &Serveur) -> Vec<String> {
+        serveur.recues().iter().map(|r| format!("{} {}", r.methode, r.chemin)).collect()
+    }
+
+    fn tries(mut noms: Vec<String>) -> Vec<String> {
+        noms.sort();
+        noms
+    }
+
     #[test]
-    fn les_images_de_la_note_sont_jointes_au_gist_et_citees_par_leur_adresse() {
+    fn les_images_partent_dans_un_gist_a_part_et_la_note_les_cite() {
         let serveur = github();
+        // Le premier gist créé porte les images, le second la note.
         let depot = depot_du_gist(&serveur, "abc1");
         let espace = espace();
         // Octets quelconques, dont des nuls : une image n'est pas du texte.
@@ -1106,31 +1231,31 @@ mod tests {
         let contenu = "![un](carnet-image://0/) et ![deux](carnet-image://1/ \"titre\") puis ![un](carnet-image://0/)\n";
         let publication = publier_images(&serveur, espace.path(), contenu, &images).unwrap();
         assert!(publication.nouveau);
+        let partage = publication.partage;
+        assert_eq!(partage.url, "https://gist.github.com/quelquun/abc2");
+        assert_eq!(partage.images_id.as_deref(), Some("abc1"));
 
         // Le nom dans le gist vient du contenu : il ne révèle pas le nom d'origine.
-        let noms = publication.partage.images.clone();
-        assert_eq!(noms.len(), 2);
-        assert!(noms.iter().all(|n| n.starts_with("image-") && !n.contains("Capture")), "{noms:?}");
-        let png = noms.iter().find(|n| n.ends_with(".png")).unwrap();
-        let jpg = noms.iter().find(|n| n.ends_with(".jpg")).unwrap();
+        assert_eq!(partage.images.len(), 2);
+        assert!(partage.images.iter().all(|n| n.starts_with("image-") && !n.contains("Capture")));
+        let png = partage.images.iter().find(|n| n.ends_with(".png")).unwrap();
+        let jpg = partage.images.iter().find(|n| n.ends_with(".jpg")).unwrap();
 
-        // Créé avec un texte d'attente, puis complété : la note ne part qu'avec ses adresses.
+        // La note n'est créée qu'une fois, complète, et son gist ne contient qu'elle.
+        assert_eq!(methodes(&serveur), ["POST /gists", "POST /gists"]);
         let recues = serveur.recues();
-        assert_eq!(recues.iter().map(|r| r.methode.as_str()).collect::<Vec<_>>(), ["POST", "PATCH"]);
-        assert!(recues[0].corps.contains("Publication en cours"));
-        assert!(!recues[0].corps.contains("carnet-image") && !recues[0].corps.contains("![un]"));
-        let corps: Value = serde_json::from_str(&recues[1].corps).unwrap();
+        let des_images: Value = serde_json::from_str(&recues[0].corps).unwrap();
+        assert_eq!(des_images["public"], json!(false));
+        assert!(!recues[0].corps.contains("![un]"));
+        let de_la_note: Value = serde_json::from_str(&recues[1].corps).unwrap();
         let base = "https://gist.githubusercontent.com/quelquun/abc1/raw";
+        assert_eq!(de_la_note["files"].as_object().unwrap().len(), 1);
         assert_eq!(
-            corps["files"]["Plan.md"]["content"],
+            de_la_note["files"]["Plan.md"]["content"],
             json!(format!("![un]({base}/{png}) et ![deux]({base}/{jpg} \"titre\") puis ![un]({base}/{png})\n"))
         );
 
-        let mut dans_le_gist = fichiers_du_gist(&depot);
-        dans_le_gist.sort();
-        let mut attendus = vec!["Plan.md".to_string(), jpg.clone(), png.clone()];
-        attendus.sort();
-        assert_eq!(dans_le_gist, attendus);
+        assert_eq!(tries(fichiers_du_gist(&depot)), tries(vec!["Plan.md".to_string(), jpg.clone(), png.clone()]));
         let pousse = Command::new("git").current_dir(&depot).args(["show", &format!("HEAD:{png}")]).output().unwrap();
         assert_eq!(pousse.stdout, b"\x89PNG\0\0\xff un");
     }
@@ -1144,13 +1269,16 @@ mod tests {
         let contenu = "![a](carnet-image://0/) ![b](carnet-image://1/)\n";
         publier_images(&serveur, espace.path(), contenu, &images).unwrap();
         let avant = git_essai(&depot, &["rev-parse", "HEAD"]);
+        let actualise = |texte: &str, images: &[Image]| {
+            let client = serveur.client();
+            actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, images, &BTreeSet::new(), "d").unwrap()
+        };
 
-        // Texte modifié, mêmes images : le dépôt du gist n'est pas touché.
-        let client = serveur.client();
+        // Texte modifié, mêmes images : leur gist n'est pas touché.
         let plus = format!("{contenu}suite\n");
-        let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", &plus, &images, &BTreeSet::new(), "d");
-        assert_eq!(issue.unwrap(), Actualisation::Publiee);
+        assert_eq!(actualise(&plus, &images), Actualisation::Publiee);
         assert_eq!(git_essai(&depot, &["rev-parse", "HEAD"]), avant);
+        assert_eq!(methodes(&serveur).last().unwrap(), "PATCH /gists/abc2");
 
         // Rien de changé : rien ne part.
         let n = serveur.recues().len();
@@ -1160,49 +1288,104 @@ mod tests {
 
         // Une image remplacée sous le même nom de fichier, l'autre retirée de la note.
         let images = avec_images(espace.path(), &[("a.png", b"un autre")]);
+        assert_eq!(actualise("![a](carnet-image://0/)\n", &images), Actualisation::Publiee);
+        let partage = de(espace.path(), "projets/Plan.md").unwrap().unwrap();
+        assert_eq!(tries(fichiers_du_gist(&depot)), ["Plan.md".to_string(), partage.images[0].clone()]);
+        assert_eq!(partage.images_id.as_deref(), Some("abc1"));
+
+        // Plus aucune image : leur gist disparaît, la note reste.
+        assert_eq!(actualise("sans image\n", &[]), Actualisation::Publiee);
+        assert_eq!(methodes(&serveur).last().unwrap(), "DELETE /gists/abc1");
+        let partage = de(espace.path(), "projets/Plan.md").unwrap().unwrap();
+        assert!(partage.images.is_empty() && partage.images_id.is_none() && partage.images_url.is_none());
+        assert_eq!(partage.id, "abc2");
+    }
+
+    #[test]
+    fn si_les_images_ne_partent_pas_rien_n_est_publie() {
+        let serveur = github();
+        let espace = espace();
+        // Aucun dépôt pour le gist des images : le clone échoue.
+        let images = avec_images(espace.path(), &[("a.png", b"un")]);
+        let texte = "![a](carnet-image://0/)\n";
+        let erreur = publier_images(&serveur, espace.path(), texte, &images).unwrap_err();
+        assert!(erreur.to_string().contains("images"), "{erreur}");
+        assert!(!erreur.to_string().contains(TOKEN));
+        // Le gist des images, créé pour rien, est supprimé ; la note n'est jamais partie.
+        assert_eq!(methodes(&serveur), ["POST /gists", "DELETE /gists/abc1"]);
+        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), None);
+
+        // Sur un lien existant : l'erreur remonte, le texte ne part pas, la suite réessaie.
+        publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+        let n = serveur.recues().len();
+        let client = serveur.client();
+        assert!(actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d").is_err());
+        assert!(methodes(&serveur)[n..].iter().all(|m| !m.starts_with("PATCH")), "{:?}", methodes(&serveur));
+        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().images_id, None);
+
+        let depot = depot_du_gist(&serveur, "abc4");
+        let client = serveur.client();
+        let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
+        assert_eq!(issue.unwrap(), Actualisation::Publiee);
+        assert_eq!(fichiers_du_gist(&depot).len(), 2);
+        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().images_id.as_deref(), Some("abc4"));
+    }
+
+    #[test]
+    fn arreter_supprime_aussi_le_gist_des_images() {
+        let serveur = github();
+        depot_du_gist(&serveur, "abc1");
+        let espace = espace();
+        let images = avec_images(espace.path(), &[("a.png", b"un")]);
+        publier_images(&serveur, espace.path(), "![a](carnet-image://0/)\n", &images).unwrap();
+        arreter(&serveur.client(), espace.path(), "projets/Plan.md").unwrap();
+        let faites = methodes(&serveur);
+        assert_eq!(&faites[faites.len() - 2..], ["DELETE /gists/abc2", "DELETE /gists/abc1"]);
+        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), None);
+    }
+
+    #[test]
+    fn un_gist_d_images_disparu_est_recree() {
+        let serveur = github();
+        depot_du_gist(&serveur, "abc1");
+        let espace = espace();
+        let images = avec_images(espace.path(), &[("a.png", b"un")]);
+        publier_images(&serveur, espace.path(), "![a](carnet-image://0/)\n", &images).unwrap();
+        serveur.client().appeler("DELETE", "/gists/abc1", None).unwrap();
+        fs::remove_dir_all(serveur.dossier.path().join("abc1.git")).unwrap();
+
+        let depot = depot_du_gist(&serveur, "abc3");
+        let images = avec_images(espace.path(), &[("a.png", b"un autre")]);
         let client = serveur.client();
         let texte = "![a](carnet-image://0/)\n";
         let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
         assert_eq!(issue.unwrap(), Actualisation::Publiee);
         let partage = de(espace.path(), "projets/Plan.md").unwrap().unwrap();
-        let mut dans_le_gist = fichiers_du_gist(&depot);
-        dans_le_gist.sort();
-        assert_eq!(dans_le_gist, ["Plan.md".to_string(), partage.images[0].clone()]);
-
-        // Plus aucune image : les anciennes quittent le gist.
-        let client = serveur.client();
-        let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", "sans image\n", &[], &BTreeSet::new(), "d");
-        assert_eq!(issue.unwrap(), Actualisation::Publiee);
-        assert_eq!(fichiers_du_gist(&depot), ["Plan.md"]);
-        assert!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().images.is_empty());
+        assert_eq!((partage.id.as_str(), partage.images_id.as_deref()), ("abc2", Some("abc3")));
+        assert_eq!(fichiers_du_gist(&depot).len(), 2);
+        assert!(serveur.recues().last().unwrap().corps.contains("/quelquun/abc3/raw/image-"));
     }
 
     #[test]
-    fn si_les_images_ne_partent_pas_le_lien_n_est_pas_garde() {
+    fn un_lien_qui_gardait_ses_images_a_cote_de_la_note_est_remis_en_ordre() {
         let serveur = github();
         let espace = espace();
-        // Aucun dépôt pour ce gist : le clone échoue.
-        let images = avec_images(espace.path(), &[("a.png", b"un")]);
-        let erreur = publier_images(&serveur, espace.path(), "![a](carnet-image://0/)\n", &images).unwrap_err();
-        assert!(erreur.to_string().contains("images"), "{erreur}");
-        assert!(!erreur.to_string().contains(TOKEN));
-        assert_eq!(serveur.recues().last().unwrap().methode, "DELETE");
-        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), None);
-
-        // Sur un lien existant : l'erreur remonte, et la prochaine mise à jour réessaie.
-        let depot = depot_du_gist(&serveur, "abc2");
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
-        fs::rename(&depot, depot.with_extension("ailleurs")).unwrap();
+        let images = avec_images(espace.path(), &[("a.png", b"un")]);
+        // Comme l'écrivait la version précédente : images dans le gist de la note.
+        let mut registre = charger(espace.path()).unwrap();
+        registre.get_mut("projets/Plan.md").unwrap().images = noms(&images);
+        enregistrer(espace.path(), &registre).unwrap();
+
+        let depot = depot_du_gist(&serveur, "abc2");
         let client = serveur.client();
         let texte = "![a](carnet-image://0/)\n";
-        let n = serveur.recues().len();
-        assert!(actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d").is_err());
-        // Le texte n'est pas parti sans ses images.
-        assert!(serveur.recues()[n..].iter().all(|r| r.methode == "GET"));
-        fs::rename(depot.with_extension("ailleurs"), &depot).unwrap();
-        let client = serveur.client();
         let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
         assert_eq!(issue.unwrap(), Actualisation::Publiee);
+        let corps: Value = serde_json::from_str(&serveur.recues().last().unwrap().corps).unwrap();
+        // L'image quitte le gist de la note, qui la cite désormais dans l'autre.
+        assert_eq!(corps["files"][noms(&images)[0].as_str()], Value::Null);
+        assert!(corps["files"]["Plan.md"]["content"].as_str().unwrap().contains("/quelquun/abc2/raw/image-"));
         assert_eq!(fichiers_du_gist(&depot).len(), 2);
     }
 
@@ -1213,16 +1396,22 @@ mod tests {
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
         serveur.client().appeler("DELETE", "/gists/abc1", None).unwrap();
         let images = avec_images(espace.path(), &[("a.png", b"un")]);
+        depot_du_gist(&serveur, "abc2");
         let client = serveur.client();
         let texte = "![a](carnet-image://0/)\n";
         let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
         assert_eq!(issue.unwrap(), Actualisation::Disparue);
-        assert_eq!(serveur.recues().iter().filter(|r| r.methode == "POST").count(), 1);
+        // Le gist d'images préparé pour rien est supprimé, et la note n'est pas recréée.
+        let faites = methodes(&serveur);
+        assert_eq!(&faites[faites.len() - 3..], ["POST /gists", "PATCH /gists/abc1", "DELETE /gists/abc2"]);
 
         // À la main, un nouveau lien le remplace, images comprises.
-        let depot = depot_du_gist(&serveur, "abc2");
+        // Deux gists d'images sont créés : le premier pour l'ancien lien, qui se révèle disparu.
+        depot_du_gist(&serveur, "abc3");
+        let depot = depot_du_gist(&serveur, "abc4");
         let publication = publier_images(&serveur, espace.path(), texte, &images).unwrap();
         assert!(publication.nouveau && publication.remplace);
+        assert_eq!(publication.partage.images_id.as_deref(), Some("abc4"));
         assert_eq!(fichiers_du_gist(&depot).len(), 2);
     }
 

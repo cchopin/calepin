@@ -3,7 +3,7 @@
 ## 0.3.0 - 2026-12-10
 
 - Le lien de partage suit la note : une note partagée est republiée à chaque synchronisation de l'espace, seulement si son texte a changé. Aucun lien n'est créé ni recréé sans geste, et la détection de secrets retient toujours l'envoi.
-- Les images de la note partagée sont jointes au lien et s'y affichent (PNG, JPEG, GIF, WebP, SVG, AVIF, BMP ; 10 Mo par image, 30 images au plus). Une image retirée de la note quitte le lien à la mise à jour suivante.
+- Les images de la note partagée sont publiées dans un second gist secret et s'affichent dans la note (PNG, JPEG, GIF, WebP, SVG, AVIF, BMP ; 10 Mo par image, 30 images au plus). Une image retirée de la note quitte le lien à la mise à jour suivante.
 
 ## 0.2.1 - 2026-12-10
 
