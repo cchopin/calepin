@@ -28,9 +28,11 @@ export function remplacerPrefixe(chemin: string, ancien: string, nouveau: string
   return null;
 }
 
-/** Nombre de notes partagées qui se trouvaient à ce chemin ou dans ce dossier et n'existent plus. */
-export function partagesOrphelins(partages: { chemin: string; existe: boolean }[], supprime: string): number {
-  return partages.filter((p) => !p.existe && (p.chemin === supprime || p.chemin.startsWith(`${supprime}/`))).length;
+/** Notes partagées qui se trouvaient à ce chemin ou dans ce dossier et n'existent plus. */
+export function partagesOrphelins(partages: { chemin: string; existe: boolean }[], supprime: string): string[] {
+  return partages
+    .filter((p) => !p.existe && (p.chemin === supprime || p.chemin.startsWith(`${supprime}/`)))
+    .map((p) => p.chemin);
 }
 
 /** Vrai si l'adresse est bien celle d'un gist : seule une telle adresse est ouverte dans le navigateur. */

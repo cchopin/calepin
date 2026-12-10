@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.3.1 - 2026-12-10
+
+- Supprimer une note partagée, ou un dossier qui en contient, arrête son partage : le lien et ses images disparaissent de GitHub. Si GitHub est injoignable ou le token absent, Carnet le signale et le lien reste listé pour être arrêté.
+
 ## 0.3.0 - 2026-12-10
 
 - Le lien de partage suit la note : une note partagée est republiée à chaque synchronisation de l'espace, seulement si son texte a changé. Aucun lien n'est créé ni recréé sans geste, et la détection de secrets retient toujours l'envoi.

@@ -56,3 +56,32 @@ export async function actualiserPartages(espace: string, outils: Outils, dejaDit
   }
   return publiees;
 }
+
+/**
+ * Arrête le partage de notes qui viennent d'être supprimées. Renvoie la phrase à montrer,
+ * ou `null` si aucune n'était partagée. Un lien qui n'a pas pu être arrêté est signalé :
+ * il reste listé dans le dialogue de partage.
+ */
+export async function arreterPartages(chemins: string[], arreter: (chemin: string) => Promise<void>): Promise<string | null> {
+  if (chemins.length === 0) return null;
+  let restants = 0;
+  let cause = "";
+  for (const chemin of chemins) {
+    try {
+      await arreter(chemin);
+    } catch (e) {
+      restants += 1;
+      cause ||= texte(e);
+    }
+  }
+  if (restants === 0) {
+    return chemins.length === 1
+      ? "Cette note était partagée : son lien est supprimé."
+      : `${chemins.length} notes supprimées étaient partagées : leurs liens sont supprimés.`;
+  }
+  const suite = `Arrêtez-le depuis Fichier, Partager par un lien (${cause}).`;
+  if (chemins.length === 1) return `Cette note était partagée et son lien est toujours en ligne. ${suite}`;
+  return restants === 1
+    ? `Le lien d'une note supprimée est toujours en ligne. ${suite}`
+    : `Les liens de ${restants} notes supprimées sont toujours en ligne. ${suite.replace("Arrêtez-le", "Arrêtez-les")}`;
+}

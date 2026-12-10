@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actualiserPartages, type Actualisation, type Outils } from "./partage-auto";
+import { actualiserPartages, arreterPartages, type Actualisation, type Outils } from "./partage-auto";
 
 function monde(notes: Record<string, string>, issue: (chemin: string, contenu: string) => Actualisation | Error) {
   const envois: string[] = [];
@@ -72,5 +72,37 @@ describe("mise à jour automatique des liens de partage", () => {
       throw new Error("registre illisible");
     };
     expect(await actualiserPartages("pro", m.outils, new Set())).toBe(0);
+  });
+});
+
+describe("arrêt du partage des notes supprimées", () => {
+  it("ne dit rien si aucune note supprimée n'était partagée", async () => {
+    expect(await arreterPartages([], async () => {})).toBeNull();
+  });
+
+  it("arrête chaque lien et le confirme", async () => {
+    const arretes: string[] = [];
+    const arreter = async (chemin: string) => void arretes.push(chemin);
+    expect(await arreterPartages(["A.md"], arreter)).toBe("Cette note était partagée : son lien est supprimé.");
+    expect(await arreterPartages(["d/B.md", "d/C.md"], arreter)).toBe(
+      "2 notes supprimées étaient partagées : leurs liens sont supprimés.",
+    );
+    expect(arretes).toEqual(["A.md", "d/B.md", "d/C.md"]);
+  });
+
+  it("signale les liens restés en ligne, avec la cause, et continue après un échec", async () => {
+    const arretes: string[] = [];
+    const arreter = async (chemin: string) => {
+      if (chemin !== "d/C.md") throw "aucun token GitHub pour le partage";
+      arretes.push(chemin);
+    };
+    expect(await arreterPartages(["A.md"], arreter)).toBe(
+      "Cette note était partagée et son lien est toujours en ligne. Arrêtez-le depuis Fichier, Partager par un lien (aucun token GitHub pour le partage).",
+    );
+    expect(await arreterPartages(["d/B.md", "d/C.md"], arreter)).toContain("Le lien d'une note supprimée est toujours en ligne.");
+    expect(await arreterPartages(["d/A.md", "d/B.md", "d/C.md"], arreter)).toContain(
+      "Les liens de 2 notes supprimées sont toujours en ligne. Arrêtez-les",
+    );
+    expect(arretes).toEqual(["d/C.md", "d/C.md"]);
   });
 });

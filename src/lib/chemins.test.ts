@@ -39,10 +39,10 @@ describe("partage par un lien", () => {
       { chemin: "a/Reste.md", existe: true },
       { chemin: "ab/Voisin.md", existe: false },
     ];
-    expect(partagesOrphelins(partages, "a/Plan.md")).toBe(1);
-    expect(partagesOrphelins(partages, "a")).toBe(2);
-    expect(partagesOrphelins(partages, "a/Reste.md")).toBe(0);
-    expect(partagesOrphelins(partages, "z")).toBe(0);
+    expect(partagesOrphelins(partages, "a/Plan.md")).toEqual(["a/Plan.md"]);
+    expect(partagesOrphelins(partages, "a")).toHaveLength(2);
+    expect(partagesOrphelins(partages, "a/Reste.md")).toEqual([]);
+    expect(partagesOrphelins(partages, "z")).toEqual([]);
   });
 
   it("ne reconnaît que les adresses de gist", () => {
