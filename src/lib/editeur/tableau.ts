@@ -23,6 +23,7 @@ import {
 import { borner, type Largeurs } from "../tableaux/largeurs";
 import { liensDeLigne } from "./liens-internes";
 import { morceaux, peutEtreMisEnForme } from "../tableaux/enligne";
+import { tr } from "../langue";
 
 export interface EntreeMenu {
   libelle: string;
@@ -155,7 +156,7 @@ const largeursGardees = (hote: Hote) => (hote.vue && hote.largeurs?.lire(hote.vu
 function creerPoignee(hote: Hote, colonne: number): HTMLElement {
   const poignee = document.createElement("div");
   poignee.className = "cm-poignee";
-  poignee.title = "Glisser pour changer la largeur, double-clic pour la largeur naturelle";
+  poignee.title = tr("Glisser pour changer la largeur, double-clic pour la largeur naturelle");
   const fixer = (largeur: number | null, garder: boolean) => {
     const n = hote.alignements.length;
     const largeurs: Largeurs = [...(largeursGardees(hote) ?? Array<number | null>(n).fill(null))];
@@ -250,8 +251,8 @@ function rendre(hote: Hote, tableau: Tableau, source: string) {
   appliquerLargeurs(hote, largeursGardees(hote));
   hote.querySelectorAll<HTMLButtonElement>(".cm-tri").forEach((bouton, c) => {
     bouton.textContent = indicateurTri(hote, c);
-    bouton.title = "Trier selon cette colonne";
-    bouton.setAttribute("aria-label", "Trier selon cette colonne");
+    bouton.title = tr("Trier selon cette colonne");
+    bouton.setAttribute("aria-label", tr("Trier selon cette colonne"));
   });
 }
 
@@ -317,15 +318,15 @@ function entreesMenu(hote: Hote, vue: EditorView, rang: number, colonne: number)
     entrees.push({ libelle, action, separateur });
 
   if (ligne >= 0) {
-    ajouter("Insérer une ligne au-dessus", () => appliquer(hote, vue, insererLigne(t, ligne), cible(rang, colonne)));
+    ajouter(tr("Insérer une ligne au-dessus"), () => appliquer(hote, vue, insererLigne(t, ligne), cible(rang, colonne)));
   }
-  ajouter("Insérer une ligne en dessous", () =>
+  ajouter(tr("Insérer une ligne en dessous"), () =>
     appliquer(hote, vue, insererLigne(t, ligne + 1), cible(rang + 1, colonne)),
   );
-  ajouter("Insérer une colonne à gauche", () =>
+  ajouter(tr("Insérer une colonne à gauche"), () =>
     appliquer(hote, vue, insererColonne(t, colonne), cible(rang, colonne)),
   );
-  ajouter("Insérer une colonne à droite", () =>
+  ajouter(tr("Insérer une colonne à droite"), () =>
     appliquer(hote, vue, insererColonne(t, colonne + 1), cible(rang, colonne + 1)),
   );
 
@@ -335,30 +336,30 @@ function entreesMenu(hote: Hote, vue: EditorView, rang: number, colonne: number)
     premier = false;
   };
   if (ligne > 0) {
-    deplacement("Déplacer la ligne vers le haut", () =>
+    deplacement(tr("Déplacer la ligne vers le haut"), () =>
       appliquer(hote, vue, deplacerLigne(t, ligne, ligne - 1), cible(rang - 1, colonne)),
     );
   }
   if (ligne >= 0 && ligne < t.lignes.length - 1) {
-    deplacement("Déplacer la ligne vers le bas", () =>
+    deplacement(tr("Déplacer la ligne vers le bas"), () =>
       appliquer(hote, vue, deplacerLigne(t, ligne, ligne + 1), cible(rang + 1, colonne)),
     );
   }
   if (colonne > 0) {
-    deplacement("Déplacer la colonne vers la gauche", () =>
+    deplacement(tr("Déplacer la colonne vers la gauche"), () =>
       appliquer(hote, vue, deplacerColonne(t, colonne, colonne - 1), cible(rang, colonne - 1)),
     );
   }
   if (colonne < n - 1) {
-    deplacement("Déplacer la colonne vers la droite", () =>
+    deplacement(tr("Déplacer la colonne vers la droite"), () =>
       appliquer(hote, vue, deplacerColonne(t, colonne, colonne + 1), cible(rang, colonne + 1)),
     );
   }
 
   const alignements: [string, Alignement][] = [
-    ["Aligner à gauche", "gauche"],
-    ["Centrer", "centre"],
-    ["Aligner à droite", "droite"],
+    [tr("Aligner à gauche"), "gauche"],
+    [tr("Centrer"), "centre"],
+    [tr("Aligner à droite"), "droite"],
   ];
   alignements.forEach(([libelle, alignement], i) =>
     ajouter(libelle, () => appliquer(hote, vue, aligner(t, colonne, alignement), cible(rang, colonne)), i === 0),
@@ -366,19 +367,19 @@ function entreesMenu(hote: Hote, vue: EditorView, rang: number, colonne: number)
 
   if (ligne >= 0) {
     ajouter(
-      "Supprimer la ligne",
+      tr("Supprimer la ligne"),
       () => appliquer(hote, vue, supprimerLigne(t, ligne), cible(Math.min(rang, t.lignes.length - 1), colonne)),
       true,
     );
   }
   if (n > 1) {
     ajouter(
-      "Supprimer la colonne",
+      tr("Supprimer la colonne"),
       () => appliquer(hote, vue, supprimerColonne(t, colonne), cible(rang, Math.min(colonne, n - 2))),
       ligne < 0,
     );
   }
-  ajouter("Supprimer le tableau", () => {
+  ajouter(tr("Supprimer le tableau"), () => {
     const from = vue.posAtDOM(hote);
     const to = from + hote.source.length;
     if (vue.state.sliceDoc(from, to) !== hote.source) return;

@@ -231,6 +231,15 @@ Menu Carnet > « Réglages... » (Cmd+,) :
 - la recherche des nouvelles versions au lancement ;
 - le lancement à l'ouverture de session. Carnet démarre alors sans fenêtre et reste dans la barre de menus. Fermer la fenêtre la cache seulement, après enregistrement et envoi ; un clic sur l'icône du Dock la rouvre, Cmd+Q quitte. Carnet installe pour cela un agent de lancement dans `~/Library/LaunchAgents/app.carnet.bureau.plist`, retiré quand la case est décochée. macOS peut signaler l'ajout d'un élément d'arrière-plan.
 
+### Langue
+
+Carnet existe en français et en anglais : interface, menus, messages d'erreur, modèles fournis et espace d'exemple. Sans réglage, il suit la langue du système : le français si le système est en français, l'anglais pour toute autre langue. Les réglages (Cmd+,) permettent de choisir « Français » ou « English » ; le choix prend effet au prochain lancement.
+
+- Les notes ne sont jamais traduites : seuls les textes de l'application changent.
+- Les modèles fournis portent un nom par langue (« réunion » et « meeting », par exemple). Un modèle que vous avez modifié reste tel quel dans son espace.
+- En anglais, les notes de réunion vont dans le dossier `Meetings`. Si l'espace a déjà un dossier `Réunions` et pas de dossier `Meetings`, Carnet continue d'y ranger les notes, et inversement.
+- L'espace d'exemple anglais est rangé dans `~/Carnet-example`, à côté de l'exemple français (`~/Carnet-exemple`).
+
 ### Nouvelles versions
 
 Au lancement, Carnet demande à GitHub quelle est la dernière version publiée. S'il y en a une plus récente, « Version X disponible » apparaît en bas de la barre latérale. Le menu Aide > « Chercher une nouvelle version... » fait la même recherche à la demande.

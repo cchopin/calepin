@@ -8,19 +8,67 @@ use chrono::{Days, NaiveDate};
 
 use crate::config::Config;
 use crate::erreur::Resultat;
+use crate::langue::Langue;
 
-pub const NOM: &str = "Exemple";
-const DOSSIER: &str = "Carnet-exemple";
+/// Nom de l'espace d'exemple.
+pub fn nom(langue: Langue) -> &'static str {
+    match langue {
+        Langue::Fr => "Exemple",
+        Langue::En => "Example",
+    }
+}
+
+/// Note d'accueil de l'espace, mise en favori et ouverte à la création.
+pub fn accueil(langue: Langue) -> &'static str {
+    match langue {
+        Langue::Fr => "Accueil.md",
+        Langue::En => "Home.md",
+    }
+}
 
 macro_rules! notes {
-    ($($chemin:literal),* $(,)?) => {
-        [$(($chemin, include_str!(concat!("../exemple/", $chemin)))),*]
+    ($dossier:literal; $($chemin:literal),* $(,)?) => {
+        [$(($chemin, include_str!(concat!("../exemple/", $dossier, $chemin)))),*]
     };
 }
 
 /// Notes de l'espace, par chemin relatif. Les dossiers numérotés donnent l'ordre de lecture.
-pub fn notes() -> [(&'static str, &'static str); 28] {
+pub fn notes(langue: Langue) -> [(&'static str, &'static str); 28] {
+    if langue == Langue::En {
+        return notes![
+            "en/";
+            "Home.md",
+            "Keyboard shortcuts.md",
+            "1 - First steps/Writing a note.md",
+            "1 - First steps/Organizing your notes.md",
+            "1 - First steps/Finding a note.md",
+            "2 - Linking notes/Links and backlinks.md",
+            "2 - Linking notes/Tags.md",
+            "3 - Everyday work/Open actions.md",
+            "3 - Everyday work/Journal and quick capture.md",
+            "3 - Everyday work/Templates.md",
+            "3 - Everyday work/Meeting notes.md",
+            "4 - Formatting/Tables.md",
+            "4 - Formatting/Code blocks.md",
+            "4 - Formatting/Diagrams.md",
+            "4 - Formatting/Images and attachments.md",
+            "5 - Syncing and protecting/Git sync.md",
+            "5 - Syncing and protecting/SSH key or GitHub token.md",
+            "5 - Syncing and protecting/Secret detection.md",
+            "5 - Syncing and protecting/Encryption.md",
+            "5 - Syncing and protecting/Note history.md",
+            "6 - Sharing/Sharing by link.md",
+            "6 - Sharing/Exports.md",
+            "6 - Sharing/Email summary.md",
+            "Example project/Project Atlas.md",
+            "Example project/Decision - hosting Atlas.md",
+            "Example project/Incident - failed backup.md",
+            "Example project/Atlas check-in.md",
+            "Example project/Camille Martin.md",
+        ];
+    }
     notes![
+        "";
         "Accueil.md",
         "Raccourcis clavier.md",
         "1 - Premiers pas/Écrire une note.md",
@@ -53,18 +101,23 @@ pub fn notes() -> [(&'static str, &'static str); 28] {
 }
 
 /// Dossier de l'espace d'exemple : à côté de `~/Carnet`, jamais dedans, pour ne pas entrer dans
-/// un dépôt synchronisé. `CARNET_EXEMPLE_ESSAI` le déplace (tests, essais).
-pub fn dossier(domicile: &Path) -> PathBuf {
+/// un dépôt synchronisé. Chaque langue a le sien : l'exemple d'une langue ne masque pas celui de
+/// l'autre. `CARNET_EXEMPLE_ESSAI` le déplace (tests, essais).
+pub fn dossier(domicile: &Path, langue: Langue) -> PathBuf {
     match std::env::var_os("CARNET_EXEMPLE_ESSAI") {
         Some(d) => PathBuf::from(d),
-        None => domicile.join(DOSSIER),
+        None => domicile.join(match langue {
+            Langue::Fr => "Carnet-exemple",
+            Langue::En => "Carnet-example",
+        }),
     }
 }
 
 /// Nom à donner à l'espace : « Exemple », ou « Exemple 2 » si un autre espace le porte déjà.
-pub fn nom_libre(config: &Config) -> String {
+pub fn nom_libre(config: &Config, langue: Langue) -> String {
+    let base = nom(langue);
     let pris = |nom: &str| config.espaces.iter().any(|e| e.nom.eq_ignore_ascii_case(nom));
-    (1..).map(|n| if n == 1 { NOM.to_string() } else { format!("{NOM} {n}") }).find(|nom| !pris(nom)).expect("un nom libre")
+    (1..).map(|n| if n == 1 { base.to_string() } else { format!("{base} {n}") }).find(|nom| !pris(nom)).expect("un nom libre")
 }
 
 /// Les notes sont écrites pour macOS ; voici ce qui se dit autrement sous Windows.
@@ -80,6 +133,19 @@ const VOCABULAIRE: [(&str, &str); 9] = [
     ("Option+", "Alt+"),
 ];
 
+/// Le même vocabulaire pour les notes en anglais.
+const VOCABULARY: [(&str, &str); 9] = [
+    ("macOS Keychain", "Windows Credential Manager"),
+    ("Keychain", "Credential Manager"),
+    ("macOS menu bar", "Windows notification area"),
+    ("menu bar", "notification area"),
+    ("this Mac", "this PC"),
+    ("the Finder", "File Explorer"),
+    ("macOS", "Windows"),
+    ("Cmd+", "Ctrl+"),
+    ("Option+", "Alt+"),
+];
+
 /// Texte d'une note tel qu'il sera écrit : dates calculées, vocabulaire du système.
 pub fn preparer(texte: &str, aujourdhui: NaiveDate, windows: bool) -> String {
     let jour = |date: Option<NaiveDate>| date.unwrap_or(aujourdhui).format("%Y-%m-%d").to_string();
@@ -89,7 +155,7 @@ pub fn preparer(texte: &str, aujourdhui: NaiveDate, windows: bool) -> String {
         .replace("{{demain}}", &jour(aujourdhui.checked_add_days(Days::new(1))))
         .replace("{{semaine}}", &jour(aujourdhui.checked_add_days(Days::new(7))));
     if windows {
-        for (mac, pc) in VOCABULAIRE {
+        for (mac, pc) in VOCABULAIRE.iter().chain(VOCABULARY.iter()) {
             texte = texte.replace(mac, pc);
         }
     }
@@ -103,11 +169,11 @@ fn occupe(dossier: &Path) -> bool {
 
 /// Écrit l'espace d'exemple dans `dossier`, sauf s'il contient déjà quelque chose : un exemple
 /// déjà modifié n'est jamais écrasé. Vrai si les notes ont été écrites.
-pub fn ecrire(dossier: &Path, aujourdhui: NaiveDate, windows: bool) -> Resultat<bool> {
+pub fn ecrire(dossier: &Path, aujourdhui: NaiveDate, windows: bool, langue: Langue) -> Resultat<bool> {
     if occupe(dossier) {
         return Ok(false);
     }
-    for (chemin, texte) in notes() {
+    for (chemin, texte) in notes(langue) {
         let fichier = chemin.split('/').fold(dossier.to_path_buf(), |d, partie| d.join(partie));
         if let Some(parent) = fichier.parent() {
             fs::create_dir_all(parent)?;
@@ -115,7 +181,8 @@ pub fn ecrire(dossier: &Path, aujourdhui: NaiveDate, windows: bool) -> Resultat<
         fs::write(fichier, preparer(texte, aujourdhui, windows))?;
     }
     fs::create_dir_all(dossier.join(".carnet"))?;
-    fs::write(dossier.join(".carnet").join("reglages.json"), "{\n  \"favoris\": [\n    \"Accueil.md\"\n  ]\n}\n")?;
+    let reglages = format!("{{\n  \"favoris\": [\n    \"{}\"\n  ]\n}}\n", accueil(langue));
+    fs::write(dossier.join(".carnet").join("reglages.json"), reglages)?;
     Ok(true)
 }
 
@@ -148,7 +215,7 @@ mod tests {
     fn ecrit_les_notes_une_seule_fois() {
         let d = tempfile::tempdir().unwrap();
         let racine = d.path().join("exemple");
-        assert!(ecrire(&racine, jour(), false).unwrap());
+        assert!(ecrire(&racine, jour(), false, Langue::Fr).unwrap());
         assert!(racine.join("Accueil.md").is_file());
         assert!(racine.join("Exemple de projet").join("Projet Atlas.md").is_file());
         assert_eq!(crate::favoris::lister(&racine), ["Accueil.md"]);
@@ -156,32 +223,62 @@ mod tests {
         assert!(actions.contains("(2026-12-30)") && !actions.contains("{{hier}}"));
         // Un exemple déjà là, même modifié, est gardé.
         fs::write(racine.join("Accueil.md"), "à moi").unwrap();
-        assert!(!ecrire(&racine, jour(), false).unwrap());
+        assert!(!ecrire(&racine, jour(), false, Langue::Fr).unwrap());
         assert_eq!(fs::read_to_string(racine.join("Accueil.md")).unwrap(), "à moi");
     }
 
+    const LANGUES: [Langue; 2] = [Langue::Fr, Langue::En];
+
     #[test]
     fn les_liens_menent_tous_a_une_note() {
-        let chemins: Vec<&str> = notes().iter().map(|(chemin, _)| *chemin).collect();
-        for (chemin, texte) in notes() {
-            for lien in crate::liens::extraire(texte) {
-                // Seul lien volontairement sans note : il montre la création par un clic.
-                if lien.cible == "Ma première note" {
-                    continue;
+        for langue in LANGUES {
+            let chemins: Vec<&str> = notes(langue).iter().map(|(chemin, _)| *chemin).collect();
+            for (chemin, texte) in notes(langue) {
+                for lien in crate::liens::extraire(texte) {
+                    // Seul lien volontairement sans note : il montre la création par un clic.
+                    if lien.cible == "Ma première note" || lien.cible == "My first note" {
+                        continue;
+                    }
+                    assert!(
+                        crate::liens::resoudre(&lien.cible, chemin, chemins.iter().copied()).is_some(),
+                        "{chemin}, ligne {} : [[{}]] ne mène nulle part",
+                        lien.ligne,
+                        lien.cible
+                    );
                 }
-                assert!(
-                    crate::liens::resoudre(&lien.cible, chemin, chemins.iter().copied()).is_some(),
-                    "{chemin}, ligne {} : [[{}]] ne mène nulle part",
-                    lien.ligne,
-                    lien.cible
-                );
             }
         }
     }
 
     #[test]
+    fn l_exemple_anglais_suit_l_exemple_francais() {
+        let (francais, anglais) = (notes(Langue::Fr), notes(Langue::En));
+        for ((chemin_fr, fr), (chemin_en, en)) in francais.iter().zip(anglais.iter()) {
+            assert_eq!(chemin_fr.matches('/').count(), chemin_en.matches('/').count(), "{chemin_en}");
+            let compter = |texte: &str, motif: &str| texte.matches(motif).count();
+            for motif in ["{{", "- [ ]", "- [x]", "[[", "```", "\n## "] {
+                assert_eq!(compter(fr, motif), compter(en, motif), "{chemin_en} : {motif}");
+            }
+            assert!(!en.chars().any(|c| "éèêàùçôî«»".contains(c)), "{chemin_en} : reste du français");
+        }
+        let d = tempfile::tempdir().unwrap();
+        assert!(ecrire(d.path(), jour(), false, Langue::En).unwrap());
+        assert_eq!(crate::favoris::lister(d.path()), ["Home.md"]);
+        assert!(d.path().join("Example project").join("Project Atlas.md").is_file());
+    }
+
+    #[test]
+    fn l_anglais_parle_aussi_comme_windows() {
+        let texte = "Cmd+Option+S, the macOS Keychain, this Mac, the Finder, the macOS menu bar";
+        assert_eq!(
+            preparer(texte, jour(), true),
+            "Ctrl+Alt+S, the Windows Credential Manager, this PC, File Explorer, the Windows notification area"
+        );
+    }
+
+    #[test]
     fn aucune_note_ne_declenche_la_detection_de_secrets() {
-        for (chemin, texte) in notes() {
+        for (chemin, texte) in LANGUES.iter().flat_map(|langue| notes(*langue)) {
             for windows in [false, true] {
                 let trouves = crate::secrets::analyser(chemin, &preparer(texte, jour(), windows), &BTreeSet::new());
                 assert!(trouves.is_empty(), "{chemin}, ligne {} : {}", trouves[0].ligne, trouves[0].regle);
@@ -191,7 +288,7 @@ mod tests {
 
     #[test]
     fn respecte_les_regles_des_textes() {
-        for (chemin, texte) in notes() {
+        for (chemin, texte) in LANGUES.iter().flat_map(|langue| notes(*langue)) {
             assert!(!texte.contains('—') && !texte.contains('–'), "{chemin} : tiret long");
             assert!(texte.starts_with("# ") || texte.starts_with("---\n"), "{chemin} : pas de titre");
             for partie in chemin.split('/') {
@@ -203,9 +300,10 @@ mod tests {
     #[test]
     fn propose_un_nom_libre() {
         let mut config: Config = serde_json::from_str("{}").unwrap();
-        assert_eq!(nom_libre(&config), "Exemple");
+        assert_eq!(nom_libre(&config, Langue::Fr), "Exemple");
+        assert_eq!(nom_libre(&config, Langue::En), "Example");
         let d = tempfile::tempdir().unwrap();
         crate::espaces::ajouter(&mut config, "exemple", &d.path().join("a").to_string_lossy(), d.path()).unwrap();
-        assert_eq!(nom_libre(&config), "Exemple 2");
+        assert_eq!(nom_libre(&config, Langue::Fr), "Exemple 2");
     }
 }

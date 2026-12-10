@@ -1,3 +1,4 @@
+import { tr } from "./langue";
 // Habillage des espaces : une couleur stable et une initiale pour les repérer d'un coup d'œil.
 
 const COULEURS = ["#3b82c4", "#2f9e6e", "#d9822b", "#8b5fc7", "#c9507a", "#2a9d9d", "#b8912a"];
@@ -11,24 +12,24 @@ export function couleurEspace(id: string): string {
 
 /** Icônes proposées pour un espace, à la place de l'initiale. */
 export const ICONES_ESPACE = [
-  ["maison", "Maison"],
-  ["mallette", "Travail"],
-  ["personne", "Personne"],
+  ["maison", tr("Maison")],
+  ["mallette", tr("Travail")],
+  ["personne", tr("Personne")],
   ["coeur", "Cœur"],
-  ["livre", "Livre"],
-  ["carnet", "Carnet"],
-  ["dossier", "Dossier"],
-  ["etoile", "Étoile"],
-  ["ampoule", "Idée"],
-  ["fiole", "Laboratoire"],
-  ["graphique", "Graphique"],
-  ["globe", "Globe"],
-  ["code", "Code"],
-  ["terminal", "Terminal"],
-  ["base", "Base de données"],
-  ["serveur", "Serveur"],
-  ["bouclier", "Sécurité"],
-  ["cadenas", "Cadenas"],
+  ["livre", tr("Livre")],
+  ["carnet", tr("Carnet")],
+  ["dossier", tr("Dossier")],
+  ["etoile", tr("Étoile")],
+  ["ampoule", tr("Idée")],
+  ["fiole", tr("Laboratoire")],
+  ["graphique", tr("Graphique")],
+  ["globe", tr("Globe")],
+  ["code", tr("Code")],
+  ["terminal", tr("Terminal")],
+  ["base", tr("Base de données")],
+  ["serveur", tr("Serveur")],
+  ["bouclier", tr("Sécurité")],
+  ["cadenas", tr("Cadenas")],
 ] as const;
 
 export type IconeEspace = (typeof ICONES_ESPACE)[number][0];

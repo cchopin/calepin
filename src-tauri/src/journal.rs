@@ -7,6 +7,7 @@ use std::path::Path;
 use chrono::{Datelike, NaiveDate, NaiveDateTime};
 
 use crate::erreur::{Erreur, Resultat};
+use crate::langue::{self, Langue};
 use crate::reunions::appliquer_modele;
 
 const JOURS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
@@ -15,17 +16,27 @@ const MOIS: [&str; 12] = [
     "décembre",
 ];
 
+const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS: [&str; 12] = [
+    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+    "December",
+];
+
 pub const MODELE: &str = "# {{titre}}\n\n";
 pub const BOITE: &str = "Inbox.md";
 
-/// « Mercredi 9 décembre 2026 ».
-pub fn date_longue(date: NaiveDate) -> String {
-    let jour = if date.day() == 1 { "1er".to_string() } else { date.day().to_string() };
+/// « Mercredi 9 décembre 2026 », ou « Wednesday 9 December 2026 » en anglais.
+pub fn date_longue(date: NaiveDate, langue: Langue) -> String {
+    let (jours, mois) = match langue {
+        Langue::Fr => (JOURS, MOIS),
+        Langue::En => (DAYS, MONTHS),
+    };
+    let jour = if date.day() == 1 && langue == Langue::Fr { "1er".to_string() } else { date.day().to_string() };
     format!(
         "{} {} {} {}",
-        JOURS[date.weekday().num_days_from_monday() as usize],
+        jours[date.weekday().num_days_from_monday() as usize],
         jour,
-        MOIS[date.month0() as usize],
+        mois[date.month0() as usize],
         date.year()
     )
 }
@@ -44,7 +55,7 @@ pub fn ouvrir(racine: &Path, maintenant: NaiveDateTime) -> Resultat<String> {
     let contenu = appliquer_modele(
         &modele,
         &[
-            ("titre", date_longue(date)),
+            ("titre", date_longue(date, langue::actuelle())),
             ("date", date.format("%Y-%m-%d").to_string()),
             ("heure", maintenant.format("%H:%M").to_string()),
         ],
@@ -91,8 +102,10 @@ mod tests {
 
     #[test]
     fn ecrit_la_date_en_toutes_lettres() {
-        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2026, 12, 9).unwrap()), "Mercredi 9 décembre 2026");
-        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2027, 8, 1).unwrap()), "Dimanche 1er août 2027");
+        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2026, 12, 9).unwrap(), Langue::Fr), "Mercredi 9 décembre 2026");
+        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2027, 8, 1).unwrap(), Langue::Fr), "Dimanche 1er août 2027");
+        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2026, 12, 9).unwrap(), Langue::En), "Wednesday 9 December 2026");
+        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2027, 8, 1).unwrap(), Langue::En), "Sunday 1 August 2027");
     }
 
     #[test]

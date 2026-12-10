@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
@@ -78,7 +79,7 @@
 
 <div class="voile" role="presentation" onclick={fermer}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="recherche" role="dialog" aria-modal="true" aria-label="Rechercher dans les notes" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={touche}>
+  <div class="recherche" role="dialog" aria-modal="true" aria-label={tr("Rechercher dans les notes")} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={touche}>
     <div class="barre">
       <input
         bind:this={champ}
@@ -87,10 +88,10 @@
         type="text"
         spellcheck="false"
         autocomplete="off"
-        placeholder="Rechercher dans les notes"
+        placeholder={tr("Rechercher dans les notes")}
       />
-      <select bind:value={espace} onchange={() => void chercher()} aria-label="Espace">
-        <option value="">Tous les espaces</option>
+      <select bind:value={espace} onchange={() => void chercher()} aria-label={tr("Espace")}>
+        <option value="">{tr("Tous les espaces")}</option>
         {#each etat.espaces as e (e.id)}<option value={e.id}>{e.nom}</option>{/each}
       </select>
     </div>
@@ -102,11 +103,11 @@
             <strong>{titre(nomDeBase(resultat.chemin))}</strong>
             <span>{[nomEspace(resultat.espace), dossierParent(resultat.chemin)].filter(Boolean).join(" / ")}</span>
             {#if resultat.lignes > resultat.extraits.length}
-              <span class="compte">{resultat.lignes} lignes</span>
+              <span class="compte">{tr("{0} lignes", resultat.lignes)}</span>
             {/if}
           </button>
           {#each resultat.extraits as extrait (extrait.ligne)}
-            <button class="extrait" title="Ouvrir la note à cette ligne" onclick={() => ouvrir(resultat, extrait.ligne)}>
+            <button class="extrait" title={tr("Ouvrir la note à cette ligne")} onclick={() => ouvrir(resultat, extrait.ligne)}>
               <span class="numero">{extrait.ligne}</span>
               <span class="texte">
                 {#each decouper(extrait.texte, extrait.marques) as morceau}{#if morceau.marque}<mark>{morceau.texte}</mark>{:else}{morceau.texte}{/if}{/each}
@@ -117,9 +118,9 @@
       {:else}
         <p>
           {#if cherche}
-            Aucune note ne contient ces mots.
+            {tr("Aucune note ne contient ces mots.")}
           {:else}
-            Tous les mots tapés doivent être dans la note. Les accents et les majuscules ne comptent pas ; des guillemets cherchent une expression exacte.
+            {tr("Tous les mots tapés doivent être dans la note. Les accents et les majuscules ne comptent pas ; des guillemets cherchent une expression exacte.")}
           {/if}
         </p>
       {/each}

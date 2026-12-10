@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touches, tr } from "../langue";
   import { s } from "../plateforme";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
@@ -10,6 +11,7 @@
   let lancement = $state(etat.lancementSession);
   let rappel = $state(etat.rappelActions);
   let versions = $state(etat.verifierVersions);
+  let langue = $state(etat.langue ?? "");
   /** Vrai pendant qu'on attend la frappe du nouveau raccourci. */
   let saisie = $state(false);
   let enCours = $state(false);
@@ -39,7 +41,7 @@
     e.preventDefault();
     if (enCours) return;
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 240) {
-        erreur = "Le délai va de 1 à 240 minutes.";
+        erreur = tr("Le délai va de 1 à 240 minutes.");
         return;
     }
     enCours = true;
@@ -52,6 +54,7 @@
         lancementSession: lancement,
         rappelActions: rappel,
         verifierVersions: versions,
+        langue: langue || null,
       });
       etat.inactiviteMinutes = config.inactivite_minutes;
       etat.raccourciReunion = config.raccourci_reunion;
@@ -59,6 +62,7 @@
       etat.lancementSession = config.lancement_session;
       etat.rappelActions = config.rappel_actions;
       etat.verifierVersions = config.verifier_versions;
+      etat.langue = config.langue ?? null;
       fermer();
     } catch (e) {
       erreur = typeof e === "string" ? e : String(e);
@@ -79,32 +83,32 @@
     onsubmit={valider}
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-dialogue-reglages">Réglages</h2>
+    <h2 id="titre-dialogue-reglages">{tr("Réglages")}</h2>
 
     <label>
-      Synchronisation automatique après
+      {tr("Synchronisation automatique après")}
       <span class="ligne">
         <input type="number" min="1" max="240" step="1" bind:value={minutes} required />
-        minutes sans modification
+        {tr("minutes sans modification")}
       </span>
     </label>
 
     <div class="champ">
-      Raccourci de la note de réunion
+      {tr("Raccourci de la note de réunion")}
       <span class="ligne">
-        <kbd class:attente={saisie}>{saisie ? "Tapez le raccourci" : raccourci ? lisible(raccourci) : "Aucun"}</kbd>
-        <button type="button" onclick={() => (saisie = !saisie)}>{saisie ? "Annuler" : "Modifier"}</button>
+        <kbd class:attente={saisie}>{saisie ? tr("Tapez le raccourci") : raccourci ? touches(lisible(raccourci)) : tr("Aucun")}</kbd>
+        <button type="button" onclick={() => (saisie = !saisie)}>{saisie ? tr("Annuler") : tr("Modifier")}</button>
         {#if raccourci && !saisie}
-          <button type="button" onclick={() => (raccourci = "")}>Retirer</button>
+          <button type="button" onclick={() => (raccourci = "")}>{tr("Retirer")}</button>
         {/if}
       </span>
-      <p>Il fonctionne même quand Carnet est en arrière-plan, et passe alors avant celui des autres applications.</p>
+      <p>{tr("Il fonctionne même quand Carnet est en arrière-plan, et passe alors avant celui des autres applications.")}</p>
     </div>
 
     <label>
-      Espace des notes de réunion
+      {tr("Espace des notes de réunion")}
       <select bind:value={espaceReunions}>
-        <option value="">Automatique (espace pro, sinon l'espace affiché)</option>
+        <option value="">{tr("Automatique (espace pro, sinon l'espace affiché)")}</option>
         {#each etat.espaces as espace (espace.id)}
           <option value={espace.id}>{espace.nom}</option>
         {/each}
@@ -113,32 +117,40 @@
 
     <label class="case">
       <input type="checkbox" bind:checked={lancement} />
-      Lancer Carnet à l'ouverture de session
+      {tr("Lancer Carnet à l'ouverture de session")}
     </label>
     <p>
-      Carnet démarre alors sans fenêtre et reste dans la {s("barre de menus")} : la capture rapide est toujours
-      disponible. Fermer la fenêtre ne quitte plus Carnet, {s("Cmd")}+Q le quitte.
+      {tr("Carnet démarre alors sans fenêtre et reste dans la barre de menus : la capture rapide est toujours disponible. Fermer la fenêtre ne quitte plus Carnet, Cmd+Q le quitte.")}
     </p>
 
     <label class="case">
       <input type="checkbox" bind:checked={rappel} />
-      Rappeler le matin les actions du jour et en retard
+      {tr("Rappeler le matin les actions du jour et en retard")}
     </label>
-    <p>Une notification de {s("macOS")}, une fois par jour à partir de 8 heures, si Carnet est lancé.</p>
+    <p>{tr("Une notification de macOS, une fois par jour à partir de 8 heures, si Carnet est lancé.")}</p>
 
     <label class="case">
       <input type="checkbox" bind:checked={versions} />
-      Chercher les nouvelles versions au lancement
+      {tr("Chercher les nouvelles versions au lancement")}
     </label>
     <p>
-      Carnet interroge alors GitHub, sans rien envoyer d'autre que la demande, et propose l'installation. Rien ne
-      s'installe sans votre accord. Le menu Aide permet aussi de chercher à la demande.
+      {tr("Carnet interroge alors GitHub, sans rien envoyer d'autre que la demande, et propose l'installation. Rien ne s'installe sans votre accord. Le menu Aide permet aussi de chercher à la demande.")}
     </p>
+
+    <label>
+      {tr("Langue")}
+      <select bind:value={langue}>
+        <option value="">{tr("Celle du système")}</option>
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <p>{tr("La langue change au prochain lancement de Carnet.")}</p>
 
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">
-      <button type="button" onclick={fermer}>Annuler</button>
-      <button type="submit" class="principal" disabled={enCours || saisie}>Enregistrer</button>
+      <button type="button" onclick={fermer}>{tr("Annuler")}</button>
+      <button type="submit" class="principal" disabled={enCours || saisie}>{tr("Enregistrer")}</button>
     </div>
   </form>
 </div>

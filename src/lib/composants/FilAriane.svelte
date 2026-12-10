@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { titre } from "../chemins";
   import { couleurEspace } from "../espaces";
   import { actualiserPartagees, basculerFavori, estPartagee, etat, ongletActif, renommerChemin } from "../etat.svelte";
@@ -9,7 +10,7 @@
   const espace = $derived(etat.espaces.find((e) => e.id === onglet?.espace));
   const parties = $derived(onglet ? onglet.chemin.split("/") : []);
   // Note de réunion : `type: réunion` dans l'en-tête YAML.
-  const reunion = $derived(/^---\r?\n(?:.*\r?\n)*?type:\s*["']?r[ée]union\b/.test(onglet?.contenu ?? ""));
+  const reunion = $derived(/^---\r?\n(?:.*\r?\n)*?type:\s*["']?(?:r[ée]union|meeting)\b/.test(onglet?.contenu ?? ""));
 
   const favori = $derived(!!onglet && onglet.espace === etat.espaceActif && etat.favoris.includes(onglet.chemin));
 
@@ -49,7 +50,7 @@
 />
 
 {#if onglet}
-  <nav aria-label="Emplacement de la note">
+  <nav aria-label={tr("Emplacement de la note")}>
     <span class="point" style:background={couleurEspace(onglet.espace)}></span>
     <span>{espace?.nom ?? onglet.espace}</span>
     {#each parties as partie, i (i)}
@@ -59,7 +60,7 @@
       {:else if etat.renommage}
         <input
           type="text"
-          aria-label="Nouveau nom de la note"
+          aria-label={tr("Nouveau nom de la note")}
           value={titre(partie)}
           use:preparer
           onkeydown={(e) => {
@@ -74,7 +75,7 @@
         />
       {:else}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <span class="courant" title="Double-clic ou F2 pour renommer" ondblclick={() => (etat.renommage = true)}>
+        <span class="courant" title={tr("Double-clic ou F2 pour renommer")} ondblclick={() => (etat.renommage = true)}>
           {titre(partie)}
         </span>
       {/if}
@@ -83,8 +84,8 @@
       <button
         class="etoile"
         class:favori
-        title={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
-        aria-label={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+        title={favori ? tr("Retirer des favoris") : tr("Ajouter aux favoris")}
+        aria-label={favori ? tr("Retirer des favoris") : tr("Ajouter aux favoris")}
         aria-pressed={favori}
         onclick={() => void basculerFavori(onglet.espace, onglet.chemin)}
       >
@@ -93,20 +94,20 @@
     {/if}
     <span class="pousse"></span>
     {#if reunion}
-      <button title="Préparer un mail avec les décisions et les actions" onclick={() => (etat.dialogueCompteRendu = true)}>
-        Compte rendu par mail
+      <button title={tr("Préparer un mail avec les décisions et les actions")} onclick={() => (etat.dialogueCompteRendu = true)}>
+        {tr("Compte rendu par mail")}
       </button>
     {/if}
     <button
       class="partage"
       class:partagee
       title={partagee
-        ? "Cette note est lisible par un lien : le copier, le mettre à jour ou arrêter le partage"
-        : "Partager cette note par un lien"}
+        ? tr("Cette note est lisible par un lien : le copier, le mettre à jour ou arrêter le partage")
+        : tr("Partager cette note par un lien")}
       onclick={() => (etat.dialoguePartage = true)}
     >
       <Icone nom="lien" taille={12} />
-      {partagee ? "Partagée" : "Partager"}
+      {partagee ? tr("Partagée") : tr("Partager")}
     </button>
   </nav>
 {/if}

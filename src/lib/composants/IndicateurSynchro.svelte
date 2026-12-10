@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { etat, ouvrirMenu } from "../etat.svelte";
   import { indicateur } from "../synchro";
   import { agir, synchro, synchroniser } from "../synchro.svelte";
@@ -15,9 +16,9 @@
     const id = espace;
     if (!id) return;
     ouvrirMenu(e.clientX, e.clientY, [
-      { libelle: "Synchroniser maintenant", action: () => void synchroniser(id, true) },
-      { libelle: "Dépôt distant...", action: () => (synchro.dialogueDistant = true) },
-      { libelle: "Chiffrement de l'espace...", action: () => (synchro.chiffrement = id) },
+      { libelle: tr("Synchroniser maintenant"), action: () => void synchroniser(id, true) },
+      { libelle: tr("Dépôt distant..."), action: () => (synchro.dialogueDistant = true) },
+      { libelle: tr("Chiffrement de l'espace..."), action: () => (synchro.chiffrement = id) },
     ]);
   }
 </script>
@@ -25,7 +26,7 @@
 {#if espace}
   <button
     class="indicateur {info.voyant}"
-    title={[info.detail, "Clic droit : autres actions."].filter(Boolean).join("\n")}
+    title={[info.detail, tr("Clic droit : autres actions.")].filter(Boolean).join("\n")}
     aria-live="polite"
     onclick={() => agir(espace)}
     oncontextmenu={menu}

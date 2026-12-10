@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "./lib/langue";
   import { onMount } from "svelte";
   import BarreEtat from "./lib/composants/BarreEtat.svelte";
   import BarreLaterale from "./lib/composants/BarreLaterale.svelte";
@@ -41,20 +42,18 @@
     <div class="glisser" data-tauri-drag-region></div>
     <div class="carte">
       <span class="logo"><Icone nom="carnet" taille={34} /></span>
-      <h1>Bienvenue dans Carnet</h1>
+      <h1>{tr("Bienvenue dans Carnet")}</h1>
       <p>
-        Vos notes sont de simples fichiers Markdown, rangés dans des espaces. Un espace est un dossier
-        de votre Mac, par exemple un pour le travail et un pour le reste.
+        {tr("Vos notes sont de simples fichiers Markdown, rangés dans des espaces. Un espace est un dossier de votre Mac, par exemple un pour le travail et un pour le reste.")}
       </p>
       <div class="boutons">
-        <button class="principal" onclick={() => void creerEspacesParDefaut()}>Créer les espaces par défaut</button>
-        <button onclick={() => (etat.dialogueEspace = true)}>Choisir un dossier</button>
+        <button class="principal" onclick={() => void creerEspacesParDefaut()}>{tr("Créer les espaces par défaut")}</button>
+        <button onclick={() => (etat.dialogueEspace = true)}>{tr("Choisir un dossier")}</button>
       </div>
-      <p class="precision">Les espaces par défaut sont pro, perso et autres, rangés dans ~/Carnet.</p>
+      <p class="precision">{tr("Les espaces par défaut sont pro, perso et autres, rangés dans ~/Carnet.")}</p>
       <p class="precision">
-        Pour découvrir l'application :
-        <button class="lien" onclick={() => void ouvrirEspaceExemple()}>ouvrir l'espace d'exemple</button>, un mode
-        d'emploi fait de notes.
+        {tr("Pour découvrir l'application :")}
+        <button class="lien" onclick={() => void ouvrirEspaceExemple()}>{tr("ouvrir l'espace d'exemple")}</button>{tr(", un mode d'emploi fait de notes.")}
       </p>
     </div>
   </div>
@@ -98,8 +97,8 @@
 {#if synchro.fermeture}
   <div class="fermeture" role="status">
     <div>
-      <strong>Enregistrement et envoi des notes...</strong>
-      <span>Carnet se ferme juste après. Quittez de nouveau pour ne pas attendre.</span>
+      <strong>{tr("Enregistrement et envoi des notes...")}</strong>
+      <span>{tr("Carnet se ferme juste après. Quittez de nouveau pour ne pas attendre.")}</span>
     </div>
   </div>
 {/if}
@@ -107,7 +106,7 @@
 {#if etat.erreur}
   <div class="bandeau-erreur" role="alert">
     <span>{etat.erreur}</span>
-    <button onclick={() => (etat.erreur = null)}>Fermer</button>
+    <button onclick={() => (etat.erreur = null)}>{tr("Fermer")}</button>
   </div>
 {/if}
 

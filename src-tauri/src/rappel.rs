@@ -1,6 +1,7 @@
 //! Rappel du matin : une notification de macOS annonce les actions à faire aujourd'hui et
 //! celles en retard, une fois par jour, à partir de 8 heures ou au premier lancement ensuite.
 
+use crate::langue::Langue;
 use std::fs;
 use std::time::Duration;
 
@@ -32,12 +33,16 @@ fn actions(n: usize) -> String {
 }
 
 /// Texte du rappel, ou `None` s'il n'y a rien à annoncer.
-pub fn message(du_jour: usize, en_retard: usize) -> Option<String> {
+pub fn message(du_jour: usize, en_retard: usize, langue: Langue) -> Option<String> {
+    let (aujourdhui, retard) = match langue {
+        Langue::Fr => ("à faire aujourd'hui", "en retard"),
+        Langue::En => ("due today", "overdue"),
+    };
     match (du_jour, en_retard) {
         (0, 0) => None,
-        (jour, 0) => Some(format!("{} à faire aujourd'hui", actions(jour))),
-        (0, retard) => Some(format!("{} en retard", actions(retard))),
-        (jour, retard) => Some(format!("{} à faire aujourd'hui, {retard} en retard", actions(jour))),
+        (jour, 0) => Some(format!("{} {aujourdhui}", actions(jour))),
+        (0, n) => Some(format!("{} {retard}", actions(n))),
+        (jour, n) => Some(format!("{} {aujourdhui}, {n} {retard}", actions(jour))),
     }
 }
 
@@ -87,7 +92,7 @@ fn verifier(app: &AppHandle) {
     // Le jour est noté même sans rien à annoncer : un seul relevé par jour.
     let _ = fs::create_dir_all(&etat.dossier_config);
     let _ = fs::write(&fichier, &aujourdhui);
-    if let Some(texte) = message(du_jour, en_retard) {
+    if let Some(texte) = message(du_jour, en_retard, crate::langue::actuelle()) {
         envoyer(app, &texte);
     }
 }
@@ -122,10 +127,12 @@ mod tests {
 
     #[test]
     fn redige_le_message() {
-        assert_eq!(message(0, 0), None);
-        assert_eq!(message(1, 0).unwrap(), "1 action à faire aujourd'hui");
-        assert_eq!(message(0, 3).unwrap(), "3 actions en retard");
-        assert_eq!(message(2, 1).unwrap(), "2 actions à faire aujourd'hui, 1 en retard");
+        assert_eq!(message(0, 0, Langue::Fr), None);
+        assert_eq!(message(1, 0, Langue::Fr).unwrap(), "1 action à faire aujourd'hui");
+        assert_eq!(message(0, 3, Langue::Fr).unwrap(), "3 actions en retard");
+        assert_eq!(message(2, 1, Langue::Fr).unwrap(), "2 actions à faire aujourd'hui, 1 en retard");
+        assert_eq!(message(1, 0, Langue::En).unwrap(), "1 action due today");
+        assert_eq!(message(2, 3, Langue::En).unwrap(), "2 actions due today, 3 overdue");
     }
 
     #[test]

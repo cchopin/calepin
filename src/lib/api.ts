@@ -1,4 +1,11 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as appeler, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
+import { traduireErreur } from "./langue";
+
+/** Appel d'une commande Rust. Les messages d'erreur, écrits en français, sont mis dans la langue de l'interface. */
+const invoke = <T>(commande: string, arguments_?: InvokeArgs, options?: InvokeOptions): Promise<T> =>
+  appeler<T>(commande, arguments_, options).catch((e: unknown) => {
+    throw typeof e === "string" ? traduireErreur(e) : e;
+  });
 
 export interface Espace {
   id: string;
@@ -18,6 +25,8 @@ export interface Config {
   lancement_session: boolean;
   rappel_actions: boolean;
   verifier_versions: boolean;
+  /** « fr », « en », ou absent : la langue du système. */
+  langue?: string | null;
 }
 
 /** Réunion du Calendrier proposée pour une note. Les heures sont locales, `AAAA-MM-JJTHH:MM`. */
@@ -309,7 +318,12 @@ export interface Reglages {
   lancementSession: boolean;
   rappelActions: boolean;
   verifierVersions: boolean;
+  /** « fr », « en », ou `null` pour suivre le système. Prend effet au prochain lancement. */
+  langue: string | null;
 }
+
+/** Langue de l'interface, « fr » ou « en », d'après le réglage et la langue du système. */
+export const langueInterface = (systeme: string) => appeler<string>("langue_interface", { systeme });
 
 export const definirReglages = (reglages: Reglages) => invoke<Config>("definir_reglages", { reglages });
 

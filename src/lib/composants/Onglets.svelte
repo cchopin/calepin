@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { estWindows, s, touchePrincipale } from "../plateforme";
   import { nomDeBase, titre } from "../chemins";
   import { etat, fermerOnglet, garderOnglet, menuOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
@@ -55,8 +56,8 @@
         <button
           class="fermer"
           class:modifie={onglet.modifie}
-          title={s("Fermer l'onglet (Cmd+W)")}
-          aria-label="Fermer l'onglet"
+          title={tr("Fermer l'onglet (Cmd+W)")}
+          aria-label={tr("Fermer l'onglet")}
           onclick={(e) => {
             e.stopPropagation();
             void fermerOnglet(onglet.id);

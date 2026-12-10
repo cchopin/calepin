@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "./lib/langue";
   import { s } from "./lib/plateforme";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -71,21 +72,21 @@
 <svelte:window onkeydown={touche} />
 
 <div class="capture">
-  <textarea bind:this={champ} bind:value={texte} placeholder="Une idée, une tâche, un lien..." spellcheck="true"></textarea>
+  <textarea bind:this={champ} bind:value={texte} placeholder={tr("Une idée, une tâche, un lien...")} spellcheck="true"></textarea>
   {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
   <div class="pied">
     {#if espaces.length === 0}
-      <span>Aucun espace : ouvrez Carnet pour en créer un.</span>
+      <span>{tr("Aucun espace : ouvrez Carnet pour en créer un.")}</span>
     {:else}
       <label>
-        <span>Inbox de</span>
+        <span>{tr("Inbox de")}</span>
         <select bind:value={espace}>
           {#each espaces as e (e.id)}<option value={e.id}>{e.nom}</option>{/each}
         </select>
       </label>
     {/if}
-    <span class="aide">{s("Cmd")} Entrée</span>
-    <button class="principal" disabled={envoi || texte.trim() === "" || espace === ""} onclick={() => void ajouter()}>Ajouter</button>
+    <span class="aide">{tr("Cmd Entrée")}</span>
+    <button class="principal" disabled={envoi || texte.trim() === "" || espace === ""} onclick={() => void ajouter()}>{tr("Ajouter")}</button>
   </div>
 </div>
 

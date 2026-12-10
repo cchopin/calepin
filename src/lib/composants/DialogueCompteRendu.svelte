@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { nomDeBase } from "../chemins";
   import { compteRendu, lienMailto } from "../compte-rendu";
@@ -16,9 +17,9 @@
   async function copier() {
     try {
       await navigator.clipboard.writeText(`Objet : ${objet}\n\n${corps}`);
-      message = "Brouillon copié dans le presse-papiers.";
+      message = tr("Brouillon copié dans le presse-papiers.");
     } catch {
-      message = "La copie a échoué.";
+      message = tr("La copie a échoué.");
     }
   }
 
@@ -27,7 +28,7 @@
       await openUrl(lienMailto({ objet, corps }));
       fermer();
     } catch (e) {
-      message = `La messagerie n'a pas pu être ouverte : ${typeof e === "string" ? e : String(e)}`;
+      message = tr("La messagerie n'a pas pu être ouverte : {0}", typeof e === "string" ? e : String(e));
     }
   }
 </script>
@@ -48,24 +49,23 @@
     aria-labelledby="titre-dialogue-compte-rendu"
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-dialogue-compte-rendu">Compte rendu par mail</h2>
+    <h2 id="titre-dialogue-compte-rendu">{tr("Compte rendu par mail")}</h2>
     <label>
-      Objet
+      {tr("Objet")}
       <input type="text" bind:value={objet} spellcheck="false" />
     </label>
     <label>
-      Message
+      {tr("Message")}
       <textarea bind:value={corps} rows="14" spellcheck="false"></textarea>
     </label>
     <p>
-      Le brouillon reprend les sections « Décisions » et « Actions » de la note. Rien n'est envoyé : la messagerie
-      s'ouvre sur un brouillon, à vous d'ajouter les destinataires.
+      {tr("Le brouillon reprend les sections « Décisions » et « Actions » de la note. Rien n'est envoyé : la messagerie s'ouvre sur un brouillon, à vous d'ajouter les destinataires.")}
     </p>
     {#if message}<p role="status">{message}</p>{/if}
     <div class="boutons">
-      <button onclick={fermer}>Fermer</button>
-      <button onclick={() => void copier()}>Copier</button>
-      <button class="principal" onclick={() => void envoyer()}>Ouvrir dans la messagerie</button>
+      <button onclick={fermer}>{tr("Fermer")}</button>
+      <button onclick={() => void copier()}>{tr("Copier")}</button>
+      <button class="principal" onclick={() => void envoyer()}>{tr("Ouvrir dans la messagerie")}</button>
     </div>
   </div>
 </div>

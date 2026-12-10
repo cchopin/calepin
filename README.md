@@ -1,5 +1,7 @@
 # Carnet
 
+**Français** | [English](README.en.md)
+
 **Vos notes en Markdown, sur votre Mac, synchronisées par Git. Rien d'autre entre vous et vos fichiers.**
 
 Carnet est une application macOS de prise de notes pensée pour les métiers techniques : administration de bases de données, exploitation, sécurité. Tout ce dont on a besoin au quotidien est intégré d'office, sans extension à installer ni compte à créer.
@@ -12,6 +14,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 - **Git fait la synchronisation.** Chaque espace est un dépôt : historique complet, retour en arrière, plusieurs Mac, sans service tiers.
 - **Rien ne sort sans vous.** Aucune télémétrie, aucun serveur. Les seuls accès réseau sont celui de Git vers le dépôt que vous avez choisi, celui de GitHub quand vous décidez de partager une note par un lien, et la recherche d'une nouvelle version sur GitHub au lancement, qui se désactive dans les réglages.
 - **Tout au clavier.** Une palette de commandes, des raccourcis pour chaque geste, et l'aide qui les rappelle.
+- **En français ou en anglais.** L'interface, les menus, les modèles et l'espace d'exemple suivent la langue du système, ou celle choisie dans les réglages.
 
 ## Ce que vous pouvez faire
 

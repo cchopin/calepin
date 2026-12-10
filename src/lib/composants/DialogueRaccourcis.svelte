@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touches, tr } from "../langue";
   import { s } from "../plateforme";
   import { etat } from "../etat.svelte";
   import { lisible } from "../raccourcis";
@@ -7,53 +8,53 @@
 
   const groupes = $derived([
     {
-      titre: "Aller et venir",
+      titre: tr("Aller et venir"),
       lignes: [
-        ["Cmd+K", "Palette : ouvrir une note, lancer une commande"],
-        ["Cmd+Maj+O", "Plan de la note : aller à un titre"],
-        ["Cmd+Maj+F", "Rechercher dans toutes les notes"],
-        ["Cmd+F", "Rechercher dans la note, Cmd+G pour la suite"],
-        ["Cmd+Option+Gauche / Droite", "Note précédente / suivante"],
-        ["Ctrl+Tab", "Onglet suivant, avec Maj le précédent"],
-        ["Cmd+1 à Cmd+9", "Aller à un onglet, Cmd+9 au dernier"],
-        ["Cmd+Option+S", "Afficher ou masquer la barre latérale"],
+        ["Cmd+K", tr("Palette : ouvrir une note, lancer une commande")],
+        ["Cmd+Maj+O", tr("Plan de la note : aller à un titre")],
+        ["Cmd+Maj+F", tr("Rechercher dans toutes les notes")],
+        ["Cmd+F", tr("Rechercher dans la note, Cmd+G pour la suite")],
+        ["Cmd+Option+Gauche / Droite", tr("Note précédente / suivante")],
+        ["Ctrl+Tab", tr("Onglet suivant, avec Maj le précédent")],
+        ["Cmd+1 à Cmd+9", tr("Aller à un onglet, Cmd+9 au dernier")],
+        ["Cmd+Option+S", tr("Afficher ou masquer la barre latérale")],
       ],
     },
     {
-      titre: "Écrire",
+      titre: tr("Écrire"),
       lignes: [
-        ["Cmd+B", "Gras"],
-        ["Cmd+I", "Italique"],
-        ["Cmd+E", "Code"],
-        ["Cmd+Maj+X", "Barré"],
-        ["Cmd+Entrée", "Cocher, décocher ou créer une case"],
-        ["Cmd+Option+T", "Insérer un tableau"],
-        ["[[", "Lien vers une note, avec suggestions"],
-        ["#", "Tag, avec suggestions"],
+        ["Cmd+B", tr("Gras")],
+        ["Cmd+I", tr("Italique")],
+        ["Cmd+E", tr("Code")],
+        ["Cmd+Maj+X", tr("Barré")],
+        ["Cmd+Entrée", tr("Cocher, décocher ou créer une case")],
+        ["Cmd+Option+T", tr("Insérer un tableau")],
+        ["[[", tr("Lien vers une note, avec suggestions")],
+        ["#", tr("Tag, avec suggestions")],
       ],
     },
     {
-      titre: "Notes",
+      titre: tr("Notes"),
       lignes: [
-        ["Cmd+N", "Nouvelle note"],
-        ["Cmd+Maj+N", "Nouveau dossier"],
-        ["Cmd+J", "Journal du jour"],
-        [etat.raccourciReunion ? lisible(etat.raccourciReunion) : "Aucun raccourci", "Note de réunion, depuis n'importe quelle application"],
-        ["F2", "Renommer la note ouverte ou l'élément sélectionné"],
-        ["Cmd+W", "Fermer l'onglet"],
-        ["Cmd+S", "Enregistrer tout de suite"],
+        ["Cmd+N", tr("Nouvelle note")],
+        ["Cmd+Maj+N", tr("Nouveau dossier")],
+        ["Cmd+J", tr("Journal du jour")],
+        [etat.raccourciReunion ? touches(lisible(etat.raccourciReunion)) : tr("Aucun raccourci"), tr("Note de réunion, depuis n'importe quelle application")],
+        ["F2", tr("Renommer la note ouverte ou l'élément sélectionné")],
+        ["Cmd+W", tr("Fermer l'onglet")],
+        ["Cmd+S", tr("Enregistrer tout de suite")],
       ],
     },
     {
-      titre: "Vues et espace",
+      titre: tr("Vues et espace"),
       lignes: [
-        ["Cmd+Maj+A", "Actions ouvertes"],
-        ["Cmd+Maj+T", "Tags"],
-        ["Cmd+Maj+B", "Rétroliens"],
-        ["Cmd+Maj+H", "Historique de la note"],
-        ["Cmd+Maj+S", "Synchroniser maintenant"],
-        ["Cmd+Plus / Moins / 0", "Agrandir, réduire, taille normale"],
-        ["Cmd+,", "Réglages"],
+        ["Cmd+Maj+A", tr("Actions ouvertes")],
+        ["Cmd+Maj+T", tr("Tags")],
+        ["Cmd+Maj+B", tr("Rétroliens")],
+        ["Cmd+Maj+H", tr("Historique de la note")],
+        ["Cmd+Maj+S", tr("Synchroniser maintenant")],
+        ["Cmd+Plus / Moins / 0", tr("Agrandir, réduire, taille normale")],
+        ["Cmd+,", tr("Réglages")],
       ],
     },
   ]);
@@ -69,16 +70,16 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
   <div class="cadre" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="titre-raccourcis" onclick={(e) => e.stopPropagation()}>
     <header>
-      <h2 id="titre-raccourcis">Raccourcis clavier</h2>
-      <button onclick={fermer}>Fermer</button>
+      <h2 id="titre-raccourcis">{tr("Raccourcis clavier")}</h2>
+      <button onclick={fermer}>{tr("Fermer")}</button>
     </header>
     <div class="groupes">
       {#each groupes as groupe (groupe.titre)}
         <section>
           <h3>{groupe.titre}</h3>
           <dl>
-            {#each groupe.lignes as [touches, effet] (effet)}
-              <dt><kbd>{s(touches)}</kbd></dt>
+            {#each groupe.lignes as [combinaison, effet] (effet)}
+              <dt><kbd>{touches(combinaison)}</kbd></dt>
               <dd>{effet}</dd>
             {/each}
           </dl>

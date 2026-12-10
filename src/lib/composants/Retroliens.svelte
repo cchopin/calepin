@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { s } from "../plateforme";
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
@@ -39,16 +40,16 @@
 {#if onglet && etat.panneauRetroliens}
   <section aria-labelledby="titre-retroliens">
     <header>
-      <h2 id="titre-retroliens">Rétroliens</h2>
+      <h2 id="titre-retroliens">{tr("Rétroliens")}</h2>
       <span class="compte">{etat.retroliens.length}</span>
       <span class="pousse"></span>
-      <button class="fermer" title={s("Masquer les rétroliens (Cmd+Maj+B)")} aria-label="Masquer les rétroliens" onclick={basculerRetroliens}>
+      <button class="fermer" title={tr("Masquer les rétroliens (Cmd+Maj+B)")} aria-label={tr("Masquer les rétroliens")} onclick={basculerRetroliens}>
         <Icone nom="croix" taille={12} />
       </button>
     </header>
     <div class="liste">
       {#each etat.retroliens as lien (lien.espace + ":" + lien.chemin + ":" + lien.ligne)}
-        <button title="Ouvrir la note à cette ligne" onclick={() => void ouvrirA(lien.espace, lien.chemin, lien.ligne)}>
+        <button title={tr("Ouvrir la note à cette ligne")} onclick={() => void ouvrirA(lien.espace, lien.chemin, lien.ligne)}>
           <strong>{titre(nomDeBase(lien.chemin))}</strong>
           {#if lien.espace !== onglet.espace}
             <span class="dossier">{etat.espaces.find((e) => e.id === lien.espace)?.nom ?? lien.espace}</span>
@@ -57,19 +58,19 @@
           <span class="texte">{lien.texte}</span>
         </button>
       {:else}
-        <p>Aucune autre note ne cite celle-ci. Un lien s'écrit <code>[[titre de la note]]</code>.</p>
+        <p>{tr("Aucune autre note ne cite celle-ci. Un lien s'écrit")} <code>{tr("[[titre de la note]]")}</code>.</p>
       {/each}
       {#if etat.mentions.length > 0}
-        <h3>Citations sans lien <span class="compte">{etat.mentions.length}</span></h3>
+        <h3>{tr("Citations sans lien")} <span class="compte">{etat.mentions.length}</span></h3>
         {#each etat.mentions as mention (mention.chemin + ":" + mention.ligne)}
           <div class="mention">
-            <button title="Ouvrir la note à cette ligne" onclick={() => void ouvrirA(onglet.espace, mention.chemin, mention.ligne)}>
+            <button title={tr("Ouvrir la note à cette ligne")} onclick={() => void ouvrirA(onglet.espace, mention.chemin, mention.ligne)}>
               <strong>{titre(nomDeBase(mention.chemin))}</strong>
               {#if dossierParent(mention.chemin)}<span class="dossier">{dossierParent(mention.chemin)}</span>{/if}
               <span class="texte">{mention.texte}</span>
             </button>
-            <button class="lier" title="Transformer cette citation en lien vers la note ouverte" onclick={() => void lierMention(mention)}>
-              Lier
+            <button class="lier" title={tr("Transformer cette citation en lien vers la note ouverte")} onclick={() => void lierMention(mention)}>
+              {tr("Lier")}
             </button>
           </div>
         {/each}

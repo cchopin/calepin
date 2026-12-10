@@ -111,6 +111,28 @@ pub fn lire_config(etat: State<'_, Etat>) -> Config {
     etat.config.lock().unwrap().clone()
 }
 
+/// Met les menus dans la langue voulue, si elle a changé.
+fn appliquer_langue(app: &AppHandle, langue: crate::langue::Langue) {
+    if langue == crate::langue::actuelle() {
+        return;
+    }
+    crate::langue::definir(langue);
+    let menus = crate::menu::construire(app).and_then(|menu| app.set_menu(menu)).and_then(|_| crate::barre_menus::traduire(app));
+    if let Err(e) = menus {
+        eprintln!("menus non traduits : {e}");
+    }
+}
+
+/// Langue de l'interface (« fr » ou « en ») : celle du réglage, sinon celle du système, que
+/// l'interface annonce. Les menus sont mis dans cette langue.
+#[tauri::command]
+pub fn langue_interface(app: AppHandle, etat: State<'_, Etat>, systeme: String) -> String {
+    let reglage = etat.config.lock().unwrap().langue.clone();
+    let langue = crate::langue::voulue(reglage.as_deref(), &systeme);
+    appliquer_langue(&app, langue);
+    langue.code().to_string()
+}
+
 fn non_vide(valeur: Option<String>) -> Option<String> {
     valeur.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
@@ -182,7 +204,8 @@ pub fn creer_espaces_par_defaut(app: AppHandle, etat: State<'_, Etat>) -> Result
 #[tauri::command(async)]
 pub fn creer_espace_exemple(app: AppHandle, etat: State<'_, Etat>) -> Resultat<Config> {
     let domicile = config::domicile()?;
-    let dossier = exemple::dossier(&domicile);
+    let langue = crate::langue::actuelle();
+    let dossier = exemple::dossier(&domicile, langue);
     let connu = etat.config.lock().unwrap().espaces.iter().find(|e| e.chemin == dossier).map(|e| e.id.clone());
     if let Some(id) = connu {
         return etat.modifier(|c| {
@@ -190,9 +213,9 @@ pub fn creer_espace_exemple(app: AppHandle, etat: State<'_, Etat>) -> Resultat<C
             Ok(())
         });
     }
-    exemple::ecrire(&dossier, chrono::Local::now().date_naive(), cfg!(windows))?;
+    exemple::ecrire(&dossier, chrono::Local::now().date_naive(), cfg!(windows), langue)?;
     let config = etat.modifier(|c| {
-        let nom = exemple::nom_libre(c);
+        let nom = exemple::nom_libre(c, langue);
         let espace = espaces::ajouter(c, &nom, &dossier.to_string_lossy(), &domicile)?;
         c.espace_actif = Some(espace.id);
         if let Err(e) = git::initialiser(&dossier) {
@@ -641,6 +664,8 @@ pub struct Reglages {
     lancement_session: bool,
     rappel_actions: bool,
     verifier_versions: bool,
+    /// « fr », « en », ou rien pour suivre la langue du système.
+    langue: Option<String>,
 }
 
 /// Enregistre les réglages généraux. Le raccourci global est rebranché tout de suite ; s'il est
@@ -648,8 +673,19 @@ pub struct Reglages {
 #[tauri::command(async)]
 pub fn definir_reglages(app: AppHandle, etat: State<'_, Etat>, reglages: Reglages) -> Resultat<Config> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
-    let Reglages { inactivite_minutes, raccourci_reunion, espace_reunions, lancement_session, rappel_actions, verifier_versions } =
-        reglages;
+    let Reglages {
+        inactivite_minutes,
+        raccourci_reunion,
+        espace_reunions,
+        lancement_session,
+        rappel_actions,
+        verifier_versions,
+        langue,
+    } = reglages;
+    let langue = non_vide(langue);
+    if langue.as_deref().is_some_and(|l| !crate::langue::reglage_valide(l)) {
+        return Err(Erreur::message("langue inconnue"));
+    }
     if !(1..=240).contains(&inactivite_minutes) {
         return Err(Erreur::message("le délai d'inactivité va de 1 à 240 minutes"));
     }
@@ -672,6 +708,7 @@ pub fn definir_reglages(app: AppHandle, etat: State<'_, Etat>, reglages: Reglage
         }
     }
     crate::lancement::appliquer(lancement_session)?;
+    // La langue change au prochain lancement : l'interface ouverte reste cohérente d'ici là.
     etat.modifier(|c| {
         if let Some(id) = &espace_reunions {
             c.espace(id)?;
@@ -682,6 +719,7 @@ pub fn definir_reglages(app: AppHandle, etat: State<'_, Etat>, reglages: Reglage
         c.lancement_session = lancement_session;
         c.rappel_actions = rappel_actions;
         c.verifier_versions = verifier_versions;
+        c.langue = langue.clone();
         Ok(())
     })
 }

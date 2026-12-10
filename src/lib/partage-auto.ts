@@ -1,3 +1,4 @@
+import { tr } from "./langue";
 /** Mise à jour automatique des liens de partage, à chaque synchronisation de l'espace. */
 
 export type Actualisation = "non_partagee" | "inchangee" | "sans_token" | "publiee" | "disparue";
@@ -43,10 +44,10 @@ export async function actualiserPartages(espace: string, outils: Outils, dejaDit
       const issue = await outils.actualiser(espace, chemin, titre, contenu, images);
       if (issue === "publiee") publiees += 1;
       if (issue === "disparue") {
-        probleme = `Le lien de « ${nom(chemin)} » n'existe plus sur GitHub : recréez-le ou arrêtez le partage depuis le bouton « Partagée ».`;
+        probleme = tr("Le lien de « {0} » n'existe plus sur GitHub : recréez-le ou arrêtez le partage depuis le bouton « Partagée ».", nom(chemin));
       }
     } catch (e) {
-      probleme = `Le lien de « ${nom(chemin)} » n'a pas été mis à jour : ${texte(e)}`;
+      probleme = tr("Le lien de « {0} » n'a pas été mis à jour : {1}", nom(chemin), texte(e));
     }
     for (const dit of [...dejaDit]) if (dit.startsWith(cle) && dit !== cle + probleme) dejaDit.delete(dit);
     if (probleme && !dejaDit.has(cle + probleme)) {
@@ -76,12 +77,13 @@ export async function arreterPartages(chemins: string[], arreter: (chemin: strin
   }
   if (restants === 0) {
     return chemins.length === 1
-      ? "Cette note était partagée : son lien est supprimé."
-      : `${chemins.length} notes supprimées étaient partagées : leurs liens sont supprimés.`;
+      ? tr("Cette note était partagée : son lien est supprimé.")
+      : tr("{0} notes supprimées étaient partagées : leurs liens sont supprimés.", chemins.length);
   }
-  const suite = `Arrêtez-le depuis Fichier, Partager par un lien (${cause}).`;
-  if (chemins.length === 1) return `Cette note était partagée et son lien est toujours en ligne. ${suite}`;
+  const suite = tr("Arrêtez-le depuis Fichier, Partager par un lien ({0}).", cause);
+  const suites = tr("Arrêtez-les depuis Fichier, Partager par un lien ({0}).", cause);
+  if (chemins.length === 1) return tr("Cette note était partagée et son lien est toujours en ligne. {0}", suite);
   return restants === 1
-    ? `Le lien d'une note supprimée est toujours en ligne. ${suite}`
-    : `Les liens de ${restants} notes supprimées sont toujours en ligne. ${suite.replace("Arrêtez-le", "Arrêtez-les")}`;
+    ? tr("Le lien d'une note supprimée est toujours en ligne. {0}", suite)
+    : tr("Les liens de {0} notes supprimées sont toujours en ligne. {1}", restants, suites);
 }

@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use crate::langue::tr as t;
+use tauri::menu::Menu;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const FENETRE: &str = "capture";
@@ -71,10 +73,34 @@ pub fn montrer_principale(app: &AppHandle) {
     }
 }
 
+const ICONE_BARRE: &str = "carnet";
+
+fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    MenuBuilder::new(app)
+        .item(&MenuItemBuilder::with_id("barre-capture", t("Capture rapide")).build(app)?)
+        .item(&MenuItemBuilder::with_id("barre-reunion", t("Note de réunion")).build(app)?)
+        .separator()
+        .item(&MenuItemBuilder::with_id("barre-ouvrir", t("Ouvrir Carnet")).build(app)?)
+        .item(&MenuItemBuilder::with_id("barre-quitter", t("Quitter Carnet")).build(app)?)
+        .build()
+}
+
+/// Remet le menu de l'icône et le titre de la fenêtre de capture dans la langue en cours.
+pub fn traduire(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(icone) = app.tray_by_id(ICONE_BARRE) {
+        icone.set_menu(Some(menu(app)?))?;
+        icone.set_tooltip(Some(t("Carnet : capture rapide")))?;
+    }
+    if let Some(capture) = app.get_webview_window(FENETRE) {
+        capture.set_title(t("Capture rapide"))?;
+    }
+    Ok(())
+}
+
 pub fn installer(app: &AppHandle) -> tauri::Result<()> {
     // Fenêtre créée cachée dès le lancement : elle s'affiche ensuite sans délai.
     WebviewWindowBuilder::new(app, FENETRE, WebviewUrl::App("index.html".into()))
-        .title("Capture rapide")
+        .title(t("Capture rapide"))
         .inner_size(LARGEUR, HAUTEUR)
         .resizable(false)
         .decorations(false)
@@ -83,18 +109,12 @@ pub fn installer(app: &AppHandle) -> tauri::Result<()> {
         .visible(false)
         .build()?;
 
-    let menu = MenuBuilder::new(app)
-        .item(&MenuItemBuilder::with_id("barre-capture", "Capture rapide").build(app)?)
-        .item(&MenuItemBuilder::with_id("barre-reunion", "Note de réunion").build(app)?)
-        .separator()
-        .item(&MenuItemBuilder::with_id("barre-ouvrir", "Ouvrir Carnet").build(app)?)
-        .item(&MenuItemBuilder::with_id("barre-quitter", "Quitter Carnet").build(app)?)
-        .build()?;
+    let menu = menu(app)?;
 
-    TrayIconBuilder::with_id("carnet")
+    TrayIconBuilder::with_id(ICONE_BARRE)
         // Image modèle : macOS l'adapte au thème clair ou sombre de la barre de menus.
         .icon_templated(Image::from_bytes(ICONE)?)
-        .tooltip("Carnet : capture rapide")
+        .tooltip(t("Carnet : capture rapide"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, evenement| match evenement.id().as_ref() {

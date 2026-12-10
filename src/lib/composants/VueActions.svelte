@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { aplatir, compterDues, dateLisible, enRetard, filtrer, filtresVides, jour, personnes, type ActionSituee } from "../actions";
@@ -47,35 +48,35 @@
 
 <section class="vue" aria-labelledby="titre-actions">
   <header>
-    <h1 id="titre-actions">Actions ouvertes</h1>
+    <h1 id="titre-actions">{tr("Actions ouvertes")}</h1>
     <span class="compte">{visibles.length}{visibles.length === dansLeFiltre ? "" : ` sur ${dansLeFiltre}`}</span>
     <span class="pousse"></span>
-    <select aria-label="Espace" bind:value={filtres.espace}>
-      <option value={null}>Tous les espaces</option>
+    <select aria-label={tr("Espace")} bind:value={filtres.espace}>
+      <option value={null}>{tr("Tous les espaces")}</option>
       {#each etat.espaces as espace (espace.id)}
         <option value={espace.id}>{espace.nom}</option>
       {/each}
     </select>
-    <select aria-label="Personne" bind:value={filtres.personne}>
-      <option value={null}>Tout le monde</option>
+    <select aria-label={tr("Personne")} bind:value={filtres.personne}>
+      <option value={null}>{tr("Tout le monde")}</option>
       {#each noms as nom (nom)}
         <option value={nom}>@{nom}</option>
       {/each}
     </select>
-    <select aria-label="Échéance" bind:value={filtres.echeance}>
-      <option value="toutes">Toutes les échéances</option>
-      <option value="afaire">Aujourd'hui et en retard</option>
-      <option value="retard">En retard</option>
-      <option value="aujourdhui">Aujourd'hui</option>
-      <option value="semaine">Dans les 7 jours</option>
-      <option value="sans">Sans échéance</option>
+    <select aria-label={tr("Échéance")} bind:value={filtres.echeance}>
+      <option value="toutes">{tr("Toutes les échéances")}</option>
+      <option value="afaire">{tr("Aujourd'hui et en retard")}</option>
+      <option value="retard">{tr("En retard")}</option>
+      <option value="aujourdhui">{tr("Aujourd'hui")}</option>
+      <option value="semaine">{tr("Dans les 7 jours")}</option>
+      <option value="sans">{tr("Sans échéance")}</option>
     </select>
-    <button title="Relire les notes" onclick={() => void charger()}>Actualiser</button>
+    <button title={tr("Relire les notes")} onclick={() => void charger()}>{tr("Actualiser")}</button>
   </header>
 
   <div class="liste">
     {#each visibles as action (action.espace + ":" + action.chemin + ":" + action.ligne)}
-      <button class="action" title="Ouvrir la note à cette ligne" onclick={() => void ouvrir(action)}>
+      <button class="action" title={tr("Ouvrir la note à cette ligne")} onclick={() => void ouvrir(action)}>
         <span class="case" aria-hidden="true"></span>
         <span class="texte">{action.texte}</span>
         {#if action.echeance}
@@ -92,8 +93,8 @@
       {#if charge}
         <div class="vide">
           <Icone nom="coche" taille={28} />
-          <p>{toutes.length === 0 ? "Aucune action ouverte." : "Aucune action ne correspond à ces filtres."}</p>
-          <p class="aide">Une action s'écrit <code>- [ ] @personne tâche (AAAA-MM-JJ)</code> dans une note.</p>
+          <p>{toutes.length === 0 ? tr("Aucune action ouverte.") : tr("Aucune action ne correspond à ces filtres.")}</p>
+          <p class="aide">{tr("Une action s'écrit")} <code>{tr("- [ ] @personne tâche (AAAA-MM-JJ)")}</code> {tr("dans une note.")}</p>
         </div>
       {/if}
     {/each}

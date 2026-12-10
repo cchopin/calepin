@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { s } from "../plateforme";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
@@ -48,14 +49,14 @@
     onsubmit={valider}
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-dialogue-distant">Dépôt distant de l'espace {espace?.nom ?? ""}</h2>
+    <h2 id="titre-dialogue-distant">{tr("Dépôt distant de l'espace {0}", espace?.nom ?? "")}</h2>
     <label>
-      Adresse du dépôt
+      {tr("Adresse du dépôt")}
       <!-- svelte-ignore a11y_autofocus -->
       <input
         type="text"
         bind:value={url}
-        placeholder="git@github.com:compte/notes.git"
+        placeholder={tr("git@github.com:compte/notes.git")}
         autofocus
         autocomplete="off"
         spellcheck="false"
@@ -63,20 +64,19 @@
     </label>
     {#if https}
       <label>
-        Token GitHub (facultatif)
+        {tr("Token GitHub (facultatif)")}
         <input type="password" bind:value={token} autocomplete="off" spellcheck="false" />
       </label>
-      <p>Le token est rangé dans le {s("Trousseau de macOS")}. Carnet ne l'écrit dans aucun fichier.</p>
+      <p>{tr("Le token est rangé dans le Trousseau de macOS. Carnet ne l'écrit dans aucun fichier.")}</p>
     {:else}
       <p>
-        Une adresse SSH utilise vos clés habituelles, par l'agent SSH. Une adresse https:// permet d'utiliser
-        un token GitHub. Laissez le champ vide pour ne garder les versions que sur {s("ce Mac")}.
+        {tr("Une adresse SSH utilise vos clés habituelles, par l'agent SSH. Une adresse https:// permet d'utiliser un token GitHub. Laissez le champ vide pour ne garder les versions que sur ce Mac.")}
       </p>
     {/if}
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">
-      <button type="button" onclick={fermer}>Annuler</button>
-      <button type="submit" class="principal" disabled={enCours}>Enregistrer et synchroniser</button>
+      <button type="button" onclick={fermer}>{tr("Annuler")}</button>
+      <button type="submit" class="principal" disabled={enCours}>{tr("Enregistrer et synchroniser")}</button>
     </div>
   </form>
 </div>

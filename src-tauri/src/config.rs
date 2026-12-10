@@ -44,6 +44,9 @@ pub struct Config {
     /// Au lancement, Carnet demande à GitHub s'il existe une version plus récente.
     #[serde(default = "oui")]
     pub verifier_versions: bool,
+    /// Langue de l'interface : « fr » ou « en ». Absente : celle du système.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub langue: Option<String>,
 }
 
 fn oui() -> bool {
@@ -69,6 +72,7 @@ impl Default for Config {
             lancement_session: false,
             rappel_actions: true,
             verifier_versions: true,
+            langue: None,
         }
     }
 }
@@ -164,6 +168,7 @@ mod tests {
             lancement_session: true,
             rappel_actions: false,
             verifier_versions: false,
+            langue: Some("en".into()),
         };
         enregistrer(d.path(), &config).unwrap();
         assert_eq!(charger(d.path()).unwrap(), config);

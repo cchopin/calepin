@@ -13,6 +13,7 @@ pub mod ordre;
 pub mod fichiers;
 pub mod git;
 pub mod journal;
+pub mod langue;
 pub mod lancement;
 pub mod liens;
 pub mod maj;
@@ -50,14 +51,24 @@ pub fn run() {
         .setup(|app| {
             let dossier_config = config::dossier_config()?;
             let (config, ecartee) = config::charger_ou_ecarter(&dossier_config);
+            // Langue du réglage dès le lancement ; sans réglage, l'interface annonce celle du système.
+            if let Some(reglage) = config.langue.as_deref() {
+                langue::definir(langue::voulue(Some(reglage), ""));
+            }
             if let Some(ecartee) = ecartee {
                 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
                 app.dialog()
-                    .message(format!(
-                        "Le fichier de configuration de Carnet était illisible. Il a été mis de côté ici :\n{}\n\nCarnet repart sans espace. Vos notes ne sont pas touchées : ajoutez de nouveau leurs dossiers comme espaces.",
-                        ecartee.display()
-                    ))
-                    .title("Configuration illisible")
+                    .message(match langue::actuelle() {
+                        langue::Langue::Fr => format!(
+                            "Le fichier de configuration de Carnet était illisible. Il a été mis de côté ici :\n{}\n\nCarnet repart sans espace. Vos notes ne sont pas touchées : ajoutez de nouveau leurs dossiers comme espaces.",
+                            ecartee.display()
+                        ),
+                        langue::Langue::En => format!(
+                            "Carnet's configuration file could not be read. It has been set aside here:\n{}\n\nCarnet starts again with no space. Your notes are untouched: add their folders again as spaces.",
+                            ecartee.display()
+                        ),
+                    })
+                    .title(langue::tr("Configuration illisible"))
                     .kind(MessageDialogKind::Warning)
                     .show(|_| {});
             }
@@ -91,6 +102,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commandes::lire_config,
+            commandes::langue_interface,
             commandes::ajouter_espace,
             commandes::creer_espaces_par_defaut,
             commandes::creer_espace_exemple,

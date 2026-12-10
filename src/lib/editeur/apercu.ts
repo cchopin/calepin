@@ -10,6 +10,7 @@ import { analyser } from "../tableaux/modele";
 import { liensDeLigne, tagsDeLigne } from "./liens-internes";
 import { DiagrammeWidget, type Exporter, stylesMermaid } from "./mermaid";
 import { type OuvrirMenu, stylesTableau, TableauWidget, type LargeursTableau } from "./tableau";
+import { tr } from "../langue";
 
 export interface OptionsApercu {
   /** Adresse affichable d'une image locale, ou `null` si elle ne doit pas être rendue. */
@@ -79,7 +80,7 @@ class Case extends WidgetType {
     case_.type = "checkbox";
     case_.className = "cm-case";
     case_.checked = this.cochee;
-    case_.setAttribute("aria-label", this.cochee ? "Tâche terminée" : "Tâche à faire");
+    case_.setAttribute("aria-label", this.cochee ? tr("Tâche terminée") : tr("Tâche à faire"));
     case_.addEventListener("mousedown", (e) => e.preventDefault());
     case_.addEventListener("click", (e) => {
       e.preventDefault();
@@ -133,16 +134,16 @@ class OutilsCode extends WidgetType {
     }
     const bouton = document.createElement("button");
     bouton.type = "button";
-    bouton.textContent = "Copier";
-    bouton.title = "Copier le bloc de code";
+    bouton.textContent = tr("Copier");
+    bouton.title = tr("Copier le bloc de code");
     bouton.addEventListener("mousedown", (e) => e.preventDefault());
     bouton.addEventListener("click", () => {
       let noeud: SyntaxNode | null = syntaxTree(vue.state).resolveInner(vue.posAtDOM(outils), -1);
       while (noeud && noeud.name !== "FencedCode") noeud = noeud.parent;
       if (!noeud) return;
       void copier(texteDuBloc(vue.state, noeud));
-      bouton.textContent = "Copié";
-      setTimeout(() => (bouton.textContent = "Copier"), 1500);
+      bouton.textContent = tr("Copié");
+      setTimeout(() => (bouton.textContent = tr("Copier")), 1500);
     });
     outils.append(bouton);
     return outils;
@@ -169,7 +170,7 @@ class Image extends WidgetType {
     image.addEventListener("load", () => vue.requestMeasure());
     image.addEventListener("error", () => {
       cadre.classList.add("cm-image-absente");
-      cadre.textContent = `Image introuvable : ${this.src}`;
+      cadre.textContent = tr("Image introuvable : {0}", this.src);
       vue.requestMeasure();
     });
     image.src = this.url;

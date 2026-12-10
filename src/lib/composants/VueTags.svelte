@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import * as api from "../api";
   import { dossierParent, nomDeBase, titre } from "../chemins";
   import { couleurEspace } from "../espaces";
@@ -43,11 +44,11 @@
 
 <section class="vue" aria-labelledby="titre-tags">
   <header>
-    <h1 id="titre-tags">Tags</h1>
+    <h1 id="titre-tags">{tr("Tags")}</h1>
     <span class="compte">{tags.length}</span>
     <span class="pousse"></span>
-    <select aria-label="Espace" bind:value={espace}>
-      <option value={null}>Tous les espaces</option>
+    <select aria-label={tr("Espace")} bind:value={espace}>
+      <option value={null}>{tr("Tous les espaces")}</option>
       {#each etat.espaces as e (e.id)}
         <option value={e.id}>{e.nom}</option>
       {/each}
@@ -78,9 +79,9 @@
     </div>
   {:else if charge}
     <div class="vide">
-      <p>Aucun tag pour le moment.</p>
+      <p>{tr("Aucun tag pour le moment.")}</p>
       <p class="aide">
-        Un tag s'écrit <code>#projet</code> dans le texte, ou <code>tags: [projet, prod]</code> dans l'en-tête de la note.
+        {tr("Un tag s'écrit")} <code>{tr("#projet")}</code> {tr("dans le texte, ou")} <code>{tr("tags: [projet, prod]")}</code> {tr("dans l'en-tête de la note.")}
       </p>
     </div>
   {/if}

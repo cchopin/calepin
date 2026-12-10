@@ -10,6 +10,7 @@ import type { EntreeMenu } from "./editeur/tableau";
 import { aplatir, compterDues, jour } from "./actions";
 import { borneLargeur, LARGEUR_BARRE, ongletsAFermer, type Portee } from "./onglets";
 import { ajouterRecent, lireLieux, Parcours, type Lieu } from "./navigation";
+import { tr } from "./langue";
 
 export interface Onglet {
   id: number;
@@ -62,6 +63,8 @@ export const etat = $state({
   /** Envoyer le matin une notification des actions du jour et en retard. */
   rappelActions: true,
   verifierVersions: true,
+  /** Réglage de langue : « fr », « en », ou `null` pour suivre le système. */
+  langue: null as string | null,
   /** Version plus récente trouvée sur GitHub. */
   miseAJour: null as api.MiseAJour | null,
   dialogueMiseAJour: false,
@@ -255,6 +258,7 @@ function appliquerConfig(config: api.Config) {
   etat.lancementSession = config.lancement_session;
   etat.rappelActions = config.rappel_actions;
   etat.verifierVersions = config.verifier_versions;
+  etat.langue = config.langue ?? null;
   etat.espaceReunions = config.espace_reunions;
   const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
   etat.espaceActif = actif?.id ?? null;
@@ -327,8 +331,8 @@ export function menuFavori(x: number, y: number, chemin: string) {
   const espace = etat.espaceActif;
   if (!espace) return;
   ouvrirMenu(x, y, [
-    { libelle: "Ouvrir", action: () => void ouvrirNote(espace, chemin) },
-    { libelle: "Retirer des favoris", action: () => void basculerFavori(espace, chemin) },
+    { libelle: tr("Ouvrir"), action: () => void ouvrirNote(espace, chemin) },
+    { libelle: tr("Retirer des favoris"), action: () => void basculerFavori(espace, chemin) },
   ]);
 }
 
@@ -380,7 +384,7 @@ export async function chercherMiseAJour(aLaDemande = false) {
   }
   if (!aLaDemande) return;
   if (etat.miseAJour) etat.dialogueMiseAJour = true;
-  else informer("Carnet est à jour.");
+  else informer(tr("Carnet est à jour."));
 }
 
 /** Affiche l'espace d'exemple, créé au besoin, sur sa note d'accueil. */
@@ -390,8 +394,9 @@ export async function ouvrirEspaceExemple() {
   appliquerConfig(config);
   etat.vue = "notes";
   await rafraichirArbre();
-  if (etat.espaceActif && etat.arbre.some((n) => n.chemin === "Accueil.md")) {
-    await ouvrirNote(etat.espaceActif, "Accueil.md", true);
+  const accueil = etat.arbre.find((n) => n.chemin === "Accueil.md" || n.chemin === "Home.md");
+  if (etat.espaceActif && accueil) {
+    await ouvrirNote(etat.espaceActif, accueil.chemin, true);
   }
 }
 
@@ -427,8 +432,8 @@ async function retirerEspaceActif() {
   const espace = etat.espaces.find((e) => e.id === etat.espaceActif);
   if (!espace) return;
   const accord = await ask(
-    `Retirer l'espace « ${espace.nom} » de Carnet ? Les fichiers restent dans ${espace.chemin}.`,
-    { title: "Retirer l'espace", kind: "warning", okLabel: "Retirer", cancelLabel: "Annuler" },
+    tr("Retirer l'espace « {0} » de Carnet ? Les fichiers restent dans {1}.", espace.nom, espace.chemin),
+    { title: tr("Retirer l'espace"), kind: "warning", okLabel: tr("Retirer"), cancelLabel: tr("Annuler") },
   );
   if (!accord) return;
   await enregistrerTout();
@@ -513,15 +518,15 @@ export function menuOnglet(x: number, y: number, id: number) {
   const place = etat.onglets.indexOf(onglet);
   const seul = etat.onglets.length === 1;
   ouvrirMenu(x, y, [
-    ...(onglet.provisoire ? [{ libelle: "Garder cet onglet ouvert", action: () => garderOnglet(id) }] : []),
-    { libelle: "Fermer cet onglet", action: () => void fermerOnglets(id, "celui-ci") },
-    ...(seul ? [] : [{ libelle: "Fermer les autres onglets", action: () => void fermerOnglets(id, "autres") }]),
+    ...(onglet.provisoire ? [{ libelle: tr("Garder cet onglet ouvert"), action: () => garderOnglet(id) }] : []),
+    { libelle: tr("Fermer cet onglet"), action: () => void fermerOnglets(id, "celui-ci") },
+    ...(seul ? [] : [{ libelle: tr("Fermer les autres onglets"), action: () => void fermerOnglets(id, "autres") }]),
     ...(place < etat.onglets.length - 1
-      ? [{ libelle: "Fermer les onglets à droite", action: () => void fermerOnglets(id, "a-droite") }]
+      ? [{ libelle: tr("Fermer les onglets à droite"), action: () => void fermerOnglets(id, "a-droite") }]
       : []),
-    ...(seul ? [] : [{ libelle: "Fermer tous les onglets", action: () => void fermerOnglets(id, "tous") }]),
+    ...(seul ? [] : [{ libelle: tr("Fermer tous les onglets"), action: () => void fermerOnglets(id, "tous") }]),
     {
-      libelle: "Montrer dans la barre latérale",
+      libelle: tr("Montrer dans la barre latérale"),
       action: () => void montrerDansArbre(onglet.espace, onglet.chemin),
       separateur: true,
     },
@@ -603,7 +608,7 @@ async function noteReunion() {
       evenements = reponse.evenements;
       if (!reponse.acces) {
         etat.erreur =
-          "Carnet n'a pas accès au Calendrier : la note est vierge. L'accès se règle dans Réglages Système, Confidentialité et sécurité, Calendriers.";
+          tr("Carnet n'a pas accès au Calendrier : la note est vierge. L'accès se règle dans Réglages Système, Confidentialité et sécurité, Calendriers.");
       }
     } catch (e) {
       signaler(e);
@@ -835,13 +840,13 @@ export function basculerSectionModeles() {
 /** Menu d'un modèle de la barre latérale. */
 export function menuModele(x: number, y: number, modele: api.Modele) {
   ouvrirMenu(x, y, [
-    { libelle: "Nouvelle note depuis ce modèle", action: () => void nouvelleNote(etat.dossierCourant, modele.nom) },
-    { libelle: "Ouvrir le modèle", action: () => void voirModele(modele) },
-    ...(modele.chemin && !modele.fourni ? [{ libelle: "Renommer", action: () => (etat.modeleEdite = modele.nom), separateur: true }] : []),
+    { libelle: tr("Nouvelle note depuis ce modèle"), action: () => void nouvelleNote(etat.dossierCourant, modele.nom) },
+    { libelle: tr("Ouvrir le modèle"), action: () => void voirModele(modele) },
+    ...(modele.chemin && !modele.fourni ? [{ libelle: tr("Renommer"), action: () => (etat.modeleEdite = modele.nom), separateur: true }] : []),
     ...(modele.chemin
       ? [
           {
-            libelle: modele.fourni ? "Revenir au modèle fourni" : "Mettre à la corbeille",
+            libelle: modele.fourni ? tr("Revenir au modèle fourni") : tr("Mettre à la corbeille"),
             action: () => void supprimerModele(modele),
             separateur: modele.fourni,
           },
@@ -898,11 +903,11 @@ export function menuEspaces(x: number, y: number) {
       coche: espace.id === etat.espaceActif,
       action: () => void changerEspace(espace.id),
     })),
-    { libelle: "Ajouter un espace...", action: () => (etat.dialogueEspace = true), separateur: true },
-    { libelle: "Dépôt distant...", action: () => crochets.menu("depot-distant") },
-    { libelle: "Chiffrement de l'espace...", action: () => crochets.menu("chiffrement") },
-    { libelle: "Nom et icône de l'espace...", action: () => (etat.dialogueRenommerEspace = true) },
-    { libelle: "Retirer cet espace de Carnet", action: () => void retirerEspaceActif() },
+    { libelle: tr("Ajouter un espace..."), action: () => (etat.dialogueEspace = true), separateur: true },
+    { libelle: tr("Dépôt distant..."), action: () => crochets.menu("depot-distant") },
+    { libelle: tr("Chiffrement de l'espace..."), action: () => crochets.menu("chiffrement") },
+    { libelle: tr("Nom et icône de l'espace..."), action: () => (etat.dialogueRenommerEspace = true) },
+    { libelle: tr("Retirer cet espace de Carnet"), action: () => void retirerEspaceActif() },
   ]);
 }
 
@@ -910,32 +915,32 @@ export function menuEspaces(x: number, y: number) {
 export function menuArbre(x: number, y: number, noeud: api.Noeud | null) {
   if (!noeud) {
     ouvrirMenu(x, y, [
-      { libelle: "Nouvelle note", action: () => void nouvelleNote("") },
-      { libelle: "Nouvelle note depuis un modèle...", action: () => setTimeout(() => menuNouvelleNote(x, y, "")) },
-      { libelle: "Nouveau dossier", action: () => void nouveauDossier("") },
-      { libelle: "Ranger par ordre alphabétique", action: () => void ordreAlphabetique(""), separateur: true },
+      { libelle: tr("Nouvelle note"), action: () => void nouvelleNote("") },
+      { libelle: tr("Nouvelle note depuis un modèle..."), action: () => setTimeout(() => menuNouvelleNote(x, y, "")) },
+      { libelle: tr("Nouveau dossier"), action: () => void nouveauDossier("") },
+      { libelle: tr("Ranger par ordre alphabétique"), action: () => void ordreAlphabetique(""), separateur: true },
     ]);
     return;
   }
   const communes: EntreeMenu[] = [
-    { libelle: "Renommer", action: () => (etat.edition = noeud.chemin), separateur: true },
-    { libelle: "Mettre à la corbeille", action: () => void supprimer(noeud) },
+    { libelle: tr("Renommer"), action: () => (etat.edition = noeud.chemin), separateur: true },
+    { libelle: tr("Mettre à la corbeille"), action: () => void supprimer(noeud) },
   ];
   const propres: EntreeMenu[] = noeud.dossier
     ? [
-        { libelle: "Nouvelle note ici", action: () => void nouvelleNote(noeud.chemin) },
-        { libelle: "Nouvelle note depuis un modèle...", action: () => setTimeout(() => menuNouvelleNote(x, y, noeud.chemin)) },
-        { libelle: "Nouveau dossier ici", action: () => void nouveauDossier(noeud.chemin) },
+        { libelle: tr("Nouvelle note ici"), action: () => void nouvelleNote(noeud.chemin) },
+        { libelle: tr("Nouvelle note depuis un modèle..."), action: () => setTimeout(() => menuNouvelleNote(x, y, noeud.chemin)) },
+        { libelle: tr("Nouveau dossier ici"), action: () => void nouveauDossier(noeud.chemin) },
         {
-          libelle: "Modèle par défaut...",
+          libelle: tr("Modèle par défaut..."),
           action: () => ouvrirPalette({ genre: "modele-dossier", dossier: noeud.chemin }),
         },
-        { libelle: "Ranger par ordre alphabétique", action: () => void ordreAlphabetique(noeud.chemin) },
+        { libelle: tr("Ranger par ordre alphabétique"), action: () => void ordreAlphabetique(noeud.chemin) },
       ]
     : [
-        { libelle: "Ouvrir", action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) },
+        { libelle: tr("Ouvrir"), action: () => etat.espaceActif && void ouvrirNote(etat.espaceActif, noeud.chemin) },
         {
-          libelle: etat.favoris.includes(noeud.chemin) ? "Retirer des favoris" : "Ajouter aux favoris",
+          libelle: etat.favoris.includes(noeud.chemin) ? tr("Retirer des favoris") : tr("Ajouter aux favoris"),
           action: () => etat.espaceActif && void basculerFavori(etat.espaceActif, noeud.chemin),
         },
       ];
@@ -960,7 +965,7 @@ function deplier(dossier: string) {
 export async function nouvelleNote(dossier: string = etat.dossierCourant, modele: string | null = null) {
   const espace = etat.espaceActif;
   if (!espace) return;
-  const chemin = await essayer(() => api.creerNote(espace, dossier, "Sans titre", modele));
+  const chemin = await essayer(() => api.creerNote(espace, dossier, tr("Sans titre"), modele));
   if (chemin === undefined) return;
   fraiches.add(`${espace}:${chemin}`);
   deplier(dossier);
@@ -972,7 +977,7 @@ export async function nouvelleNote(dossier: string = etat.dossierCourant, modele
 export async function nouveauDossier(dossier: string = etat.dossierCourant) {
   const espace = etat.espaceActif;
   if (!espace) return;
-  const chemin = await essayer(() => api.creerDossier(espace, dossier, "Nouveau dossier"));
+  const chemin = await essayer(() => api.creerDossier(espace, dossier, tr("Nouveau dossier")));
   if (chemin === undefined) return;
   deplier(dossier);
   await rafraichirArbre();
@@ -1063,11 +1068,11 @@ export async function supprimer(noeud: api.Noeud, genre: "note" | "modele" = "no
   if (!espace) return;
   const accord = await ask(
     noeud.dossier
-      ? `Mettre le dossier « ${noeud.nom} » et son contenu à la corbeille ?`
+      ? tr("Mettre le dossier « {0} » et son contenu à la corbeille ?", noeud.nom)
       : genre === "modele"
-        ? `Mettre le modèle « ${titre(noeud.nom)} » à la corbeille ?`
-        : `Mettre la note « ${titre(noeud.nom)} » à la corbeille ?`,
-    { title: "Mettre à la corbeille", kind: "warning", okLabel: "Mettre à la corbeille", cancelLabel: "Annuler" },
+        ? tr("Mettre le modèle « {0} » à la corbeille ?", titre(noeud.nom))
+        : tr("Mettre la note « {0} » à la corbeille ?", titre(noeud.nom)),
+    { title: tr("Mettre à la corbeille"), kind: "warning", okLabel: tr("Mettre à la corbeille"), cancelLabel: tr("Annuler") },
   );
   if (!accord) return;
   // Les onglets concernés sont fermés sans sauvegarde, une fois les écritures en cours terminées,

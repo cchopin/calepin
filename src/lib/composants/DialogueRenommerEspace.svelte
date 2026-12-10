@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { couleurEspace, ICONES_ESPACE, iconeEspace, initiale } from "../espaces";
   import { definirIconeEspaceActif, etat, renommerEspaceActif } from "../etat.svelte";
   import Icone from "./Icone.svelte";
@@ -39,9 +40,9 @@
     onsubmit={valider}
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-renommer-espace">Nom et icône de l'espace</h2>
+    <h2 id="titre-renommer-espace">{tr("Nom et icône de l'espace")}</h2>
     <label>
-      Nom
+      {tr("Nom")}
       <!-- svelte-ignore a11y_autofocus -->
       <input
         type="text"
@@ -54,13 +55,13 @@
       />
     </label>
     <div class="champ">
-      Icône
-      <div class="icones" role="radiogroup" aria-label="Icône de l'espace">
+      {tr("Icône")}
+      <div class="icones" role="radiogroup" aria-label={tr("Icône de l'espace")}>
         <button
           type="button"
           role="radio"
           aria-checked={icone === null}
-          title="Initiale du nom"
+          title={tr("Initiale du nom")}
           style:--couleur={couleurEspace(espace?.id ?? "")}
           onclick={() => (icone = null)}
         >
@@ -82,13 +83,12 @@
       </div>
     </div>
     <p>
-      Seul le nom affiché change : le dossier et le dépôt distant restent les mêmes. Les liens
-      écrits avec l'ancien nom sont corrigés dans tous les espaces.
+      {tr("Seul le nom affiché change : le dossier et le dépôt distant restent les mêmes. Les liens écrits avec l'ancien nom sont corrigés dans tous les espaces.")}
     </p>
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">
-      <button type="button" onclick={fermer}>Annuler</button>
-      <button type="submit" class="principal" disabled={enCours || nom.trim() === ""}>Enregistrer</button>
+      <button type="button" onclick={fermer}>{tr("Annuler")}</button>
+      <button type="submit" class="principal" disabled={enCours || nom.trim() === ""}>{tr("Enregistrer")}</button>
     </div>
   </form>
 </div>

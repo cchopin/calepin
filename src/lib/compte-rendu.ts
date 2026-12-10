@@ -1,4 +1,5 @@
 import { dateLisible } from "./actions";
+import { tr } from "./langue";
 
 /** Brouillon de compte rendu de réunion, tiré des sections « Décisions » et « Actions » d'une note. */
 export interface CompteRendu {
@@ -53,7 +54,7 @@ function actions(lignes: string[]): string[] {
     const echeance = ECHEANCE.exec(texte);
     if (echeance) texte = texte.slice(0, echeance.index).trim();
     if (texte === "") continue;
-    const precisions = [echeance ? `échéance : ${dateLisible(echeance[1])}` : "", coche[1] === " " ? "" : "fait"].filter(Boolean);
+    const precisions = [echeance ? tr("échéance : {0}", dateLisible(echeance[1])) : "", coche[1] === " " ? "" : tr("fait")].filter(Boolean);
     sortie.push(`- ${texte}${precisions.length > 0 ? ` (${precisions.join(", ")})` : ""}`);
   }
   return sortie;
@@ -71,21 +72,22 @@ export function compteRendu(texte: string, nomFichier: string): CompteRendu {
 
   const lesDecisions = decisions(section(lignes, /^decisions?$/));
   const lesActions = actions(section(lignes, /^actions?$/));
-  const quand = date ? ` du ${dateLisible(date)}` : "";
   return {
-    objet: `Compte rendu : ${titre}${date ? ` (${dateLisible(date)})` : ""}`,
+    objet: date ? tr("Compte rendu : {0} ({1})", titre, dateLisible(date)) : tr("Compte rendu : {0}", titre),
     corps: [
-      "Bonjour,",
+      tr("Bonjour,"),
       "",
-      `Voici le compte rendu de la réunion « ${titre} »${quand}.`,
+      date
+        ? tr("Voici le compte rendu de la réunion « {0} » du {1}.", titre, dateLisible(date))
+        : tr("Voici le compte rendu de la réunion « {0} ».", titre),
       "",
-      lesDecisions.length > 0 ? "Décisions :" : "Décisions : aucune.",
+      lesDecisions.length > 0 ? tr("Décisions :") : tr("Décisions : aucune."),
       ...lesDecisions,
       "",
-      lesActions.length > 0 ? "Actions :" : "Actions : aucune.",
+      lesActions.length > 0 ? tr("Actions :") : tr("Actions : aucune."),
       ...lesActions,
       "",
-      "Bonne journée",
+      tr("Bonne journée"),
       "",
     ].join("\n"),
   };

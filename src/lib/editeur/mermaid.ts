@@ -4,6 +4,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { tr } from "../langue";
 
 /** Enregistre un fichier exporté ; l'emplacement est choisi par l'utilisateur. */
 export type Exporter = (nom: string, octets: Uint8Array) => Promise<void>;
@@ -50,9 +51,9 @@ export function messageErreur(erreur: unknown): string {
   const ligne = /line (\d+)/i.exec(lignes[0] ?? "");
   if (/^(Parse|Lexical) error/i.test(lignes[0] ?? "")) {
     const extrait = lignes.slice(1, 3).join("\n");
-    return `Erreur de syntaxe${ligne ? ` à la ligne ${ligne[1]}` : ""}\n${extrait}`.trimEnd();
+    return `${ligne ? tr("Erreur de syntaxe à la ligne {0}", ligne[1]) : tr("Erreur de syntaxe")}\n${extrait}`.trimEnd();
   }
-  return lignes.filter((l) => l.trim() !== "").slice(0, 4).join("\n") || "Diagramme invalide";
+  return lignes.filter((l) => l.trim() !== "").slice(0, 4).join("\n") || tr("Diagramme invalide");
 }
 
 /**
@@ -67,7 +68,7 @@ export function rendre(code: string, clair = false): Promise<Resultat> {
   const tache = file.then(async (): Promise<Resultat> => {
     let resultat: Resultat;
     if (code.trim() === "") {
-      resultat = { erreur: "Diagramme vide" };
+      resultat = { erreur: tr("Diagramme vide") };
     } else {
       const id = `carnet-mermaid-${++compteur}`;
       try {
@@ -116,7 +117,7 @@ async function versPng(svg: string, largeur: number, hauteur: number): Promise<U
   const image = new Image();
   await new Promise<void>((resolve, reject) => {
     image.onload = () => resolve();
-    image.onerror = () => reject(new Error("conversion du diagramme en image impossible"));
+    image.onerror = () => reject(new Error(tr("conversion du diagramme en image impossible")));
     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
   const toile = document.createElement("canvas");
@@ -127,7 +128,7 @@ async function versPng(svg: string, largeur: number, hauteur: number): Promise<U
   contexte.fillRect(0, 0, toile.width, toile.height);
   contexte.drawImage(image, 0, 0, toile.width, toile.height);
   const png = await new Promise<Blob | null>((resolve) => toile.toBlob(resolve, "image/png"));
-  if (!png) throw new Error("conversion du diagramme en image impossible");
+  if (!png) throw new Error(tr("conversion du diagramme en image impossible"));
   return new Uint8Array(await png.arrayBuffer());
 }
 
@@ -198,7 +199,7 @@ function basculerSource(hote: Hote, vue: EditorView) {
 async function exporter(hote: Hote, format: "svg" | "png", enregistrer: Exporter) {
   if (!hote.svg) return;
   const dimensionne = dimensionnerSvg(hote.svg);
-  if (!dimensionne) throw new Error("diagramme sans dimensions exploitables");
+  if (!dimensionne) throw new Error(tr("diagramme sans dimensions exploitables"));
   const octets =
     format === "svg"
       ? new TextEncoder().encode(dimensionne.svg)
@@ -247,8 +248,8 @@ export class DiagrammeWidget extends WidgetType {
     bouton("", "cm-mermaid-bascule", () => basculerSource(hote, vue));
     const exporterEn = (format: "svg" | "png") => () =>
       void exporter(hote, format, this.enregistrer).catch(this.signaler);
-    bouton("SVG", "cm-mermaid-export", exporterEn("svg")).title = "Exporter le diagramme en SVG";
-    bouton("PNG", "cm-mermaid-export", exporterEn("png")).title = "Exporter le diagramme en PNG";
+    bouton("SVG", "cm-mermaid-export", exporterEn("svg")).title = tr("Exporter le diagramme en SVG");
+    bouton("PNG", "cm-mermaid-export", exporterEn("png")).title = tr("Exporter le diagramme en PNG");
 
     const dessin = document.createElement("div");
     dessin.className = "cm-mermaid-dessin";

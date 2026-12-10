@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touches, tr } from "../langue";
   import { s } from "../plateforme";
   import { ecrireLargeurs, lireLargeurs } from "../tableaux/largeurs";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -51,23 +52,23 @@
 
   /** Textes de la recherche dans la note. */
   const PHRASES = {
-    Find: "Rechercher",
-    Replace: "Remplacer par",
-    next: "Suivant",
-    previous: "Précédent",
-    all: "Tout sélectionner",
-    "match case": "Respecter la casse",
-    "by word": "Mot entier",
-    regexp: "Expression régulière",
-    replace: "Remplacer",
-    "replace all": "Tout remplacer",
-    close: "Fermer",
-    "current match": "résultat courant",
-    "replaced $ matches": "$ remplacements faits",
-    "replaced match on line $": "remplacement fait ligne $",
+    Find: tr("Rechercher"),
+    Replace: tr("Remplacer par"),
+    next: tr("Suivant"),
+    previous: tr("Précédent"),
+    all: tr("Tout sélectionner"),
+    "match case": tr("Respecter la casse"),
+    "by word": tr("Mot entier"),
+    regexp: tr("Expression régulière"),
+    replace: tr("Remplacer"),
+    "replace all": tr("Tout remplacer"),
+    close: tr("Fermer"),
+    "current match": tr("résultat courant"),
+    "replaced $ matches": tr("$ remplacements faits"),
+    "replaced match on line $": tr("remplacement fait ligne $"),
     "on line": "ligne",
-    "Go to line": "Aller à la ligne",
-    go: "Aller",
+    "Go to line": tr("Aller à la ligne"),
+    go: tr("Aller"),
   };
 
   /** Marque les remplacements venus du disque, qui ne doivent pas déclencher de sauvegarde. */
@@ -111,7 +112,7 @@
             octets = new Uint8Array(await fichier.arrayBuffer());
           } catch {
             // Un dossier déposé depuis le Finder ne se lit pas comme un fichier.
-            throw new Error(`« ${fichier.name} » ne peut pas être joint : seuls les fichiers le sont, pas les dossiers.`);
+            throw new Error(tr("« {0} » ne peut pas être joint : seuls les fichiers le sont, pas les dossiers.", fichier.name));
           }
           const nom = nomPiece(fichier.name, new Date());
           const chemin = await api.enregistrerPiece(onglet.espace, dossierParent(onglet.chemin), nom, octets);
@@ -404,20 +405,20 @@
 {#if etat.actif === null}
   <div class="vide">
     <span class="logo"><Icone nom="carnet" taille={30} /></span>
-    <h2>Aucune note ouverte</h2>
-    <p>Choisissez une note dans la barre latérale ou commencez-en une nouvelle.</p>
-    <button class="principal" onclick={() => void nouvelleNote()}>Nouvelle note</button>
+    <h2>{tr("Aucune note ouverte")}</h2>
+    <p>{tr("Choisissez une note dans la barre latérale ou commencez-en une nouvelle.")}</p>
+    <button class="principal" onclick={() => void nouvelleNote()}>{tr("Nouvelle note")}</button>
     <dl>
-      <dt><kbd>{s("Cmd")}</kbd> <kbd>K</kbd></dt>
-      <dd>Palette de commandes</dd>
-      <dt><kbd>{s("Cmd")}</kbd> <kbd>N</kbd></dt>
-      <dd>Nouvelle note</dd>
-      <dt><kbd>{s("Cmd")}</kbd> <kbd>Maj</kbd> <kbd>N</kbd></dt>
-      <dd>Nouveau dossier</dd>
-      <dt><kbd>{s("Cmd")}</kbd> <kbd>{s("Option")}</kbd> <kbd>T</kbd></dt>
-      <dd>Insérer un tableau</dd>
-      <dt><kbd>{s("Cmd")}</kbd> <kbd>W</kbd></dt>
-      <dd>Fermer l'onglet</dd>
+      <dt><kbd>{touches("Cmd")}</kbd> <kbd>K</kbd></dt>
+      <dd>{tr("Palette de commandes")}</dd>
+      <dt><kbd>{touches("Cmd")}</kbd> <kbd>N</kbd></dt>
+      <dd>{tr("Nouvelle note")}</dd>
+      <dt><kbd>{touches("Cmd")}</kbd> <kbd>{touches("Maj")}</kbd> <kbd>N</kbd></dt>
+      <dd>{tr("Nouveau dossier")}</dd>
+      <dt><kbd>{touches("Cmd")}</kbd> <kbd>{touches("Option")}</kbd> <kbd>T</kbd></dt>
+      <dd>{tr("Insérer un tableau")}</dd>
+      <dt><kbd>{touches("Cmd")}</kbd> <kbd>W</kbd></dt>
+      <dd>{tr("Fermer l'onglet")}</dd>
     </dl>
   </div>
 {/if}

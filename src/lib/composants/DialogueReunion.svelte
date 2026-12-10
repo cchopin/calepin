@@ -1,14 +1,15 @@
 <script lang="ts">
+  import { langueActuelle, tr } from "../langue";
   import type { Evenement } from "../api";
   import { creerNoteReunion, etat } from "../etat.svelte";
 
   const evenements = $derived(etat.dialogueReunion ?? []);
   const fermer = () => (etat.dialogueReunion = null);
-  const heure = (instant: string) => instant.slice(11, 16).replace(":", " h ");
+  const heure = (instant: string) => (langueActuelle() === "en" ? instant.slice(11, 16) : instant.slice(11, 16).replace(":", " h "));
 
   function precision(e: Evenement): string {
-    const quand = e.en_cours ? `En cours depuis ${heure(e.debut)}` : `À ${heure(e.debut)}`;
-    const qui = e.participants.length > 0 ? `, ${e.participants.length} participant${e.participants.length > 1 ? "s" : ""}` : "";
+    const quand = e.en_cours ? tr("En cours depuis {0}", heure(e.debut)) : tr("À {0}", heure(e.debut));
+    const qui = e.participants.length > 0 ? e.participants.length > 1 ? tr(", {0} participants", e.participants.length) : tr(", 1 participant") : "";
     return quand + qui + (e.lieu ? `, ${e.lieu}` : "");
   }
 </script>
@@ -29,20 +30,20 @@
     aria-labelledby="titre-dialogue-reunion"
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-dialogue-reunion">Note de réunion</h2>
-    <p>Plusieurs réunions sont en cours ou commencent dans l'heure. Laquelle voulez-vous noter ?</p>
+    <h2 id="titre-dialogue-reunion">{tr("Note de réunion")}</h2>
+    <p>{tr("Plusieurs réunions sont en cours ou commencent dans l'heure. Laquelle voulez-vous noter ?")}</p>
     <div class="liste">
       {#each evenements as evenement, i (i)}
         <!-- svelte-ignore a11y_autofocus -->
         <button autofocus={i === 0} onclick={() => void creerNoteReunion(evenement)}>
-          <strong>{evenement.titre || "Sans titre"}</strong>
+          <strong>{evenement.titre || tr("Sans titre")}</strong>
           <span>{precision(evenement)}</span>
         </button>
       {/each}
     </div>
     <div class="boutons">
-      <button onclick={fermer}>Annuler</button>
-      <button onclick={() => void creerNoteReunion(null)}>Note vierge</button>
+      <button onclick={fermer}>{tr("Annuler")}</button>
+      <button onclick={() => void creerNoteReunion(null)}>{tr("Note vierge")}</button>
     </div>
   </div>
 </div>

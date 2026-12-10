@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touches, tr } from "../langue";
   import { s } from "../plateforme";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
@@ -83,25 +84,25 @@
   const commandes = $derived.by((): Ligne[] => {
     const ouverte = etat.actif !== null;
     return [
-      simple("Nouvelle note", "nouvelle-note", "Cmd N"),
+      simple(tr("Nouvelle note"), "nouvelle-note", "Cmd N"),
       {
         cle: "c:depuis-modele",
         genre: "Commande",
-        libelle: "Nouvelle note depuis un modèle...",
+        libelle: tr("Nouvelle note depuis un modèle..."),
         action: () => passer({ genre: "depuis-modele" }),
       },
-      simple("Journal du jour", "journal", "Cmd J"),
-      simple("Note de réunion", "note-reunion", "Cmd Maj M"),
-      simple("Rechercher dans les notes", "rechercher", "Cmd Maj F"),
-      simple("Actions ouvertes", "actions-ouvertes", "Cmd Maj A"),
-      simple("Tags", "tags", "Cmd Maj T"),
-      { cle: "c:capture", genre: "Commande", libelle: "Capture rapide", action: () => void api.ouvrirCapture() },
+      simple(tr("Journal du jour"), "journal", "Cmd J"),
+      simple(tr("Note de réunion"), "note-reunion", "Cmd Maj M"),
+      simple(tr("Rechercher dans les notes"), "rechercher", "Cmd Maj F"),
+      simple(tr("Actions ouvertes"), "actions-ouvertes", "Cmd Maj A"),
+      simple(tr("Tags"), "tags", "Cmd Maj T"),
+      { cle: "c:capture", genre: "Commande", libelle: tr("Capture rapide"), action: () => void api.ouvrirCapture() },
       ...(ouverte
         ? [
             {
               cle: "c:deplacer",
               genre: "Commande" as const,
-              libelle: "Déplacer la note vers...",
+              libelle: tr("Déplacer la note vers..."),
               action: () => {
                 void choisirDeplacement();
                 return true;
@@ -110,57 +111,57 @@
             {
               cle: "c:retroliens",
               genre: "Commande" as const,
-              libelle: etat.panneauRetroliens ? "Masquer les rétroliens" : "Afficher les rétroliens",
+              libelle: etat.panneauRetroliens ? tr("Masquer les rétroliens") : tr("Afficher les rétroliens"),
               raccourci: "Cmd Maj B",
               action: basculerRetroliens,
             },
-            simple("Compte rendu par mail", "compte-rendu"),
-            simple("Note précédente", "note-precedente", "Cmd Option Gauche"),
-            simple("Note suivante", "note-suivante", "Cmd Option Droite"),
+            simple(tr("Compte rendu par mail"), "compte-rendu"),
+            simple(tr("Note précédente"), "note-precedente", "Cmd Option Gauche"),
+            simple(tr("Note suivante"), "note-suivante", "Cmd Option Droite"),
             {
               cle: "c:plan",
               genre: "Commande" as const,
-              libelle: "Plan de la note",
+              libelle: tr("Plan de la note"),
               raccourci: "Cmd Maj O",
               action: () => passer({ genre: "plan" }),
             },
-            simple("Rechercher dans la note", "chercher-note", "Cmd F"),
-            simple("Renommer la note", "renommer-note", "F2"),
+            simple(tr("Rechercher dans la note"), "chercher-note", "Cmd F"),
+            simple(tr("Renommer la note"), "renommer-note", "F2"),
             simple(
               etat.favoris.includes(ongletActif()?.chemin ?? "") && ongletActif()?.espace === etat.espaceActif
-                ? "Retirer la note des favoris"
-                : "Ajouter la note aux favoris",
+                ? tr("Retirer la note des favoris")
+                : tr("Ajouter la note aux favoris"),
               "favori",
             ),
-            simple("Historique de la note", "historique", "Cmd Maj H"),
-            simple("Exporter la note en HTML", "exporter-html"),
-            simple("Exporter la note en PDF", "exporter-pdf"),
-            simple("Exporter la note en Markdown", "exporter-md"),
-            simple("Partager la note par un lien", "partager"),
-            simple("Insérer un tableau", "inserer-tableau", "Cmd Option T"),
-            simple("Fermer l'onglet", "fermer-onglet", "Cmd W"),
+            simple(tr("Historique de la note"), "historique", "Cmd Maj H"),
+            simple(tr("Exporter la note en HTML"), "exporter-html"),
+            simple(tr("Exporter la note en PDF"), "exporter-pdf"),
+            simple(tr("Exporter la note en Markdown"), "exporter-md"),
+            simple(tr("Partager la note par un lien"), "partager"),
+            simple(tr("Insérer un tableau"), "inserer-tableau", "Cmd Option T"),
+            simple(tr("Fermer l'onglet"), "fermer-onglet", "Cmd W"),
           ]
         : []),
-      simple("Nouveau dossier", "nouveau-dossier", "Cmd Maj N"),
-      { cle: "c:modeles", genre: "Commande", libelle: "Modifier un modèle...", action: () => passer({ genre: "modeles" }) },
+      simple(tr("Nouveau dossier"), "nouveau-dossier", "Cmd Maj N"),
+      { cle: "c:modeles", genre: "Commande", libelle: tr("Modifier un modèle..."), action: () => passer({ genre: "modeles" }) },
       {
         cle: "c:modele-espace",
         genre: "Commande",
-        libelle: "Modèle par défaut de l'espace...",
+        libelle: tr("Modèle par défaut de l'espace..."),
         action: () => passer({ genre: "modele-dossier", dossier: "" }),
       },
-      simple("Synchroniser maintenant", "synchroniser", "Cmd Maj S"),
-      simple("Afficher ou masquer la barre latérale", "volet-lateral", "Cmd Option S"),
-      simple("Raccourcis clavier", "raccourcis"),
-      simple("Ouvrir l'espace d'exemple", "espace-exemple"),
-      simple("Chercher une nouvelle version", "mise-a-jour"),
-      simple("Réglages", "reglages", "Cmd ,"),
-      simple("Dépôt distant...", "depot-distant"),
-      simple("Chiffrement de l'espace...", "chiffrement"),
+      simple(tr("Synchroniser maintenant"), "synchroniser", "Cmd Maj S"),
+      simple(tr("Afficher ou masquer la barre latérale"), "volet-lateral", "Cmd Option S"),
+      simple(tr("Raccourcis clavier"), "raccourcis"),
+      simple(tr("Ouvrir l'espace d'exemple"), "espace-exemple"),
+      simple(tr("Chercher une nouvelle version"), "mise-a-jour"),
+      simple(tr("Réglages"), "reglages", "Cmd ,"),
+      simple(tr("Dépôt distant..."), "depot-distant"),
+      simple(tr("Chiffrement de l'espace..."), "chiffrement"),
       {
         cle: "c:espace",
         genre: "Commande",
-        libelle: "Ajouter un espace...",
+        libelle: tr("Ajouter un espace..."),
         action: () => void (etat.dialogueEspace = true),
       },
       ...etat.espaces
@@ -169,14 +170,14 @@
           (e): Ligne => ({
             cle: `e:${e.id}`,
             genre: "Espace",
-            libelle: `Changer d'espace : ${e.nom}`,
+            libelle: tr("Changer d'espace : {0}", e.nom),
             action: () => void changerEspace(e.id),
           }),
         ),
     ];
   });
 
-  const origine = (m: api.Modele) => (!m.fourni ? "personnel" : m.personnalise ? "fourni, modifié" : "fourni");
+  const origine = (m: api.Modele) => (!m.fourni ? tr("personnel") : m.personnalise ? tr("fourni, modifié") : tr("fourni"));
 
   const lignes = $derived.by((): Ligne[] => {
     const courant = mode;
@@ -188,7 +189,7 @@
           (d): Ligne => ({
             cle: `d:${d}`,
             genre: "Dossier",
-            libelle: d === "" ? "Racine de l'espace" : d,
+            libelle: d === "" ? tr("Racine de l'espace") : d,
             action: () => void deplacer(source, d),
           }),
         ),
@@ -244,7 +245,7 @@
       );
       const nom = requete.trim();
       if (nom !== "" && !modeles.modeles.some((m) => plier(m.nom) === plier(nom))) {
-        trouves.push({ cle: "creer", genre: "Créer", libelle: `Créer le modèle « ${nom} »`, action: () => void ouvrirModele(nom) });
+        trouves.push({ cle: "creer", genre: "Créer", libelle: tr("Créer le modèle « {0} »", nom), action: () => void ouvrirModele(nom) });
       }
       return trouves;
     }
@@ -256,8 +257,8 @@
           {
             cle: "aucun",
             genre: "Modèle" as const,
-            libelle: "Aucun modèle",
-            detail: actuel === null ? "choix actuel" : undefined,
+            libelle: tr("Aucun modèle"),
+            detail: actuel === null ? tr("choix actuel") : undefined,
             action: () => void associerModele(dossier, null),
           },
           ...modeles.modeles.map(
@@ -265,7 +266,7 @@
               cle: `m:${m.nom}`,
               genre: "Modèle",
               libelle: m.nom,
-              detail: actuel !== null && plier(actuel) === plier(m.nom) ? "choix actuel" : origine(m),
+              detail: actuel !== null && plier(actuel) === plier(m.nom) ? tr("choix actuel") : origine(m),
               action: () => void associerModele(dossier, m.nom),
             }),
           ),
@@ -306,7 +307,7 @@
       trouvees.push({
         cle: "creer",
         genre: "Créer",
-        libelle: `Créer la note « ${nom} »`,
+        libelle: tr("Créer la note « {0} »", nom),
         detail: [nomEspace(etat.espaceActif), etat.dossierCourant].filter(Boolean).join(" / "),
         action: () => void creerNoteNommee(nom),
       });
@@ -317,19 +318,19 @@
   const invite = $derived.by(() => {
     switch (mode.genre) {
       case "deplacer":
-        return `Déplacer « ${titre(nomDeBase(mode.chemin))} » vers...`;
+        return tr("Déplacer « {0} » vers...", titre(nomDeBase(mode.chemin)));
       case "plan":
-        return "Aller à un titre de la note...";
+        return tr("Aller à un titre de la note...");
       case "depuis-modele":
-        return "Nouvelle note depuis le modèle...";
+        return tr("Nouvelle note depuis le modèle...");
       case "modeles":
-        return "Modèle à modifier, ou nom d'un nouveau modèle...";
+        return tr("Modèle à modifier, ou nom d'un nouveau modèle...");
       case "modele-dossier":
         return mode.dossier === ""
-          ? "Modèle des nouvelles notes de l'espace..."
-          : `Modèle des nouvelles notes de « ${mode.dossier} »...`;
+          ? tr("Modèle des nouvelles notes de l'espace...")
+          : tr("Modèle des nouvelles notes de « {0} »...", mode.dossier);
       default:
-        return "Ouvrir une note, lancer une commande, créer une note...";
+        return tr("Ouvrir une note, lancer une commande, créer une note...");
     }
   });
 
@@ -367,7 +368,7 @@
 
 <div class="voile" role="presentation" onclick={fermer}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="palette" role="dialog" aria-modal="true" aria-label="Palette de commandes" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+  <div class="palette" role="dialog" aria-modal="true" aria-label={tr("Palette de commandes")} tabindex="-1" onclick={(e) => e.stopPropagation()}>
     <input
       bind:this={champ}
       bind:value={requete}
@@ -387,13 +388,13 @@
           onmousemove={() => (choisie = i)}
           onclick={() => executer(ligne)}
         >
-          <span class="genre">{ligne.genre}</span>
+          <span class="genre">{tr(ligne.genre)}</span>
           <span class="libelle">{ligne.libelle}</span>
           {#if ligne.detail}<span class="detail">{ligne.detail}</span>{/if}
-          {#if ligne.raccourci}<span class="raccourci">{s(ligne.raccourci)}</span>{/if}
+          {#if ligne.raccourci}<span class="raccourci">{touches(ligne.raccourci)}</span>{/if}
         </button>
       {:else}
-        <p>Aucun résultat.</p>
+        <p>{tr("Aucun résultat.")}</p>
       {/each}
     </div>
   </div>

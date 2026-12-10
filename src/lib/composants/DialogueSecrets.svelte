@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, traduireErreur } from "../langue";
   import * as api from "../api";
   import { etat, signaler } from "../etat.svelte";
   import { ouvrirSecret, synchro, synchroniser } from "../synchro.svelte";
@@ -50,39 +51,38 @@
     aria-labelledby="titre-dialogue-secrets"
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-dialogue-secrets">Envoi bloqué : secret détecté</h2>
+    <h2 id="titre-dialogue-secrets">{tr("Envoi bloqué : secret détecté")}</h2>
     <p>
-      Les notes de l'espace {nomEspace} ne sont ni enregistrées dans l'historique ni envoyées tant que ces secrets
-      sont présents. Retirez-les des notes, ou ignorez ceux qui n'en sont pas.
+      {tr("Les notes de l'espace {0} ne sont ni enregistrées dans l'historique ni envoyées tant que ces secrets sont présents. Retirez-les des notes, ou ignorez ceux qui n'en sont pas.", nomEspace)}
     </p>
     <ul>
       {#each trouvailles as trouvaille (trouvaille.chemin + ":" + trouvaille.ligne)}
         <li>
           <div class="ou">
             <strong>{trouvaille.chemin}</strong>
-            <span>ligne {trouvaille.ligne}</span>
+            <span>{tr("ligne {0}", trouvaille.ligne)}</span>
           </div>
-          <div class="quoi">{trouvaille.regle} <code>{trouvaille.extrait}</code></div>
+          <div class="quoi">{traduireErreur(trouvaille.regle)} <code>{trouvaille.extrait}</code></div>
           <div class="actions">
             {#if trouvaille.chemin.endsWith(".md")}
-              <button onclick={() => void ouvrirSecret(espace, trouvaille.chemin, trouvaille.ligne)}>Ouvrir la note</button>
+              <button onclick={() => void ouvrirSecret(espace, trouvaille.chemin, trouvaille.ligne)}>{tr("Ouvrir la note")}</button>
             {/if}
             <button
               disabled={occupe}
-              title="Ce secret ne bloquera plus l'envoi. Seule son empreinte est consignée, jamais sa valeur."
+              title={tr("Ce secret ne bloquera plus l'envoi. Seule son empreinte est consignée, jamais sa valeur.")}
               onclick={() => void ignorer(trouvaille)}
             >
-              Ignorer ce secret
+              {tr("Ignorer ce secret")}
             </button>
           </div>
         </li>
       {:else}
-        <li class="vide">Plus aucun secret signalé.</li>
+        <li class="vide">{tr("Plus aucun secret signalé.")}</li>
       {/each}
     </ul>
     <div class="boutons">
-      <button onclick={fermer}>Fermer</button>
-      <button class="principal" onclick={reessayer}>Réessayer</button>
+      <button onclick={fermer}>{tr("Fermer")}</button>
+      <button class="principal" onclick={reessayer}>{tr("Réessayer")}</button>
     </div>
   </div>
 </div>

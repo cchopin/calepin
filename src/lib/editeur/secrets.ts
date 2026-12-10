@@ -3,6 +3,7 @@
 
 import { StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { tr, traduireErreur } from "../langue";
 
 export interface SecretTrouve {
   /** Ligne du secret, numérotée à partir de 1. */
@@ -31,7 +32,7 @@ export function decorer(etat: EditorState, secrets: SecretTrouve[]): DecorationS
         Decoration.line({
           class: "cm-secret",
           attributes: {
-            title: `Secret détecté (${[...new Set(regles)].join(", ")}). La synchronisation sera bloquée tant qu'il est là.`,
+            title: tr("Secret détecté ({0}). La synchronisation sera bloquée tant qu'il est là.", [...new Set(regles)].map((regle) => traduireErreur(regle)).join(", ")),
           },
         }).range(etat.doc.line(ligne).from),
       ),

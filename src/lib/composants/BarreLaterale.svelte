@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { s } from "../plateforme";
   import { compterNotes, couleurEspace, iconeEspace, initiale } from "../espaces";
   import { LARGEUR_BARRE } from "../onglets";
@@ -78,8 +79,8 @@
     class:tire
     role="separator"
     aria-orientation="vertical"
-    aria-label="Largeur de la barre latérale"
-    title="Glisser pour changer la largeur, double-clic pour la largeur d'origine"
+    aria-label={tr("Largeur de la barre latérale")}
+    title={tr("Glisser pour changer la largeur, double-clic pour la largeur d'origine")}
     onpointerdown={tirer}
     ondblclick={() => largeurBarre(LARGEUR_BARRE, true)}
   ></div>
@@ -87,7 +88,7 @@
   <div class="titre" data-tauri-drag-region></div>
 
   {#if espace}
-    <button class="espace" onclick={ouvrirEspaces} aria-haspopup="menu" title="Changer d'espace">
+    <button class="espace" onclick={ouvrirEspaces} aria-haspopup="menu" title={tr("Changer d'espace")}>
       <span class="pastille" style:background={couleurEspace(espace.id)}>
         {#if iconeEspace(espace.icone)}<Icone nom={iconeEspace(espace.icone)!} taille={15} />{:else}{initiale(espace.nom)}{/if}
       </span>
@@ -96,36 +97,36 @@
     </button>
   {/if}
 
-  <button class="raccourci" title={s("Recherche dans toutes les notes (Cmd+Maj+F)")} onclick={() => commande("rechercher")}>
+  <button class="raccourci" title={tr("Recherche dans toutes les notes (Cmd+Maj+F)")} onclick={() => commande("rechercher")}>
     <Icone nom="loupe" taille={15} />
-    Rechercher
+    {tr("Rechercher")}
   </button>
-  <button class="raccourci" title={s("Note du jour (Cmd+J)")} onclick={() => commande("journal")}>
+  <button class="raccourci" title={tr("Note du jour (Cmd+J)")} onclick={() => commande("journal")}>
     <Icone nom="jour" taille={15} />
-    Journal du jour
+    {tr("Journal du jour")}
   </button>
   <button
     class="raccourci"
     class:actif={etat.vue === "actions"}
-    title={s("Toutes les cases non cochées (Cmd+Maj+A)")}
+    title={tr("Toutes les cases non cochées (Cmd+Maj+A)")}
     onclick={() => (etat.vue = etat.vue === "actions" ? "notes" : "actions")}
   >
     <Icone nom="coche" taille={15} />
-    Actions ouvertes
+    {tr("Actions ouvertes")}
     {#if etat.actionsDues > 0}
       <span class="pousse"></span>
-      <span class="dues" title="À faire aujourd'hui ou en retard">{etat.actionsDues}</span>
+      <span class="dues" title={tr("À faire aujourd'hui ou en retard")}>{etat.actionsDues}</span>
     {/if}
   </button>
 
   <button
     class="raccourci"
     class:actif={etat.vue === "tags"}
-    title={s("Notes par tag (Cmd+Maj+T)")}
+    title={tr("Notes par tag (Cmd+Maj+T)")}
     onclick={() => (etat.vue = etat.vue === "tags" ? "notes" : "tags")}
   >
     <Icone nom="tag" taille={15} />
-    Tags
+    {tr("Tags")}
   </button>
 
   {#if etat.favoris.length > 0}
@@ -133,11 +134,11 @@
       <button
         class="repli"
         aria-expanded={etat.sectionFavoris}
-        title={etat.sectionFavoris ? "Replier les favoris" : "Déplier les favoris"}
+        title={etat.sectionFavoris ? tr("Replier les favoris") : tr("Déplier les favoris")}
         onclick={basculerSectionFavoris}
       >
         <Icone nom={etat.sectionFavoris ? "chevron-bas" : "chevron-droit"} taille={11} />
-        <span class="libelle">Favoris</span>
+        <span class="libelle">{tr("Favoris")}</span>
       </button>
       <span class="compte">{etat.favoris.length}</span>
     </div>
@@ -159,16 +160,16 @@
   {/if}
 
   <div class="section">
-    <span class="libelle">Notes</span>
+    <span class="libelle">{tr("Notes")}</span>
     <span class="compte">{total}</span>
     <span class="pousse"></span>
-    <button class="outil" title={s("Nouvelle note (Cmd+N)")} aria-label="Nouvelle note" onclick={() => void nouvelleNote("")}>
+    <button class="outil" title={tr("Nouvelle note (Cmd+N)")} aria-label={tr("Nouvelle note")} onclick={() => void nouvelleNote("")}>
       <Icone nom="note-plus" />
     </button>
     <button
       class="outil etroit"
-      title="Nouvelle note depuis un modèle"
-      aria-label="Nouvelle note depuis un modèle"
+      title={tr("Nouvelle note depuis un modèle")}
+      aria-label={tr("Nouvelle note depuis un modèle")}
       aria-haspopup="menu"
       onclick={(e) => {
         e.stopPropagation();
@@ -178,7 +179,7 @@
     >
       <Icone nom="chevron-bas" taille={12} />
     </button>
-    <button class="outil" title={s("Nouveau dossier (Cmd+Maj+N)")} aria-label="Nouveau dossier" onclick={() => void nouveauDossier("")}>
+    <button class="outil" title={tr("Nouveau dossier (Cmd+Maj+N)")} aria-label={tr("Nouveau dossier")} onclick={() => void nouveauDossier("")}>
       <Icone nom="dossier-plus" />
     </button>
   </div>
@@ -188,7 +189,7 @@
     class:survol={survolRacine}
     role="tree"
     tabindex="-1"
-    aria-label="Notes de l'espace"
+    aria-label={tr("Notes de l'espace")}
     onclick={() => (etat.dossierCourant = "")}
     onkeydown={() => {}}
     oncontextmenu={(e) => {
@@ -208,16 +209,16 @@
     {:else}
       <div class="vide">
         <Icone nom="note" taille={28} />
-        <p>Cet espace est vide.</p>
-        <button onclick={() => void nouvelleNote("")}>Créer une note</button>
+        <p>{tr("Cet espace est vide.")}</p>
+        <button onclick={() => void nouvelleNote("")}>{tr("Créer une note")}</button>
       </div>
     {/each}
   </div>
 
   {#if etat.miseAJour}
-    <button class="version" title="Voir et installer la nouvelle version" onclick={() => (etat.dialogueMiseAJour = true)}>
+    <button class="version" title={tr("Voir et installer la nouvelle version")} onclick={() => (etat.dialogueMiseAJour = true)}>
       <span class="point"></span>
-      Version {etat.miseAJour.version} disponible
+      {tr("Version {0} disponible", etat.miseAJour.version)}
     </button>
   {/if}
 
@@ -227,15 +228,15 @@
         <button
           class="repli"
           aria-expanded={etat.sectionModeles}
-          title={etat.sectionModeles ? "Replier les modèles" : "Déplier les modèles"}
+          title={etat.sectionModeles ? tr("Replier les modèles") : tr("Déplier les modèles")}
           onclick={basculerSectionModeles}
         >
           <Icone nom={etat.sectionModeles ? "chevron-bas" : "chevron-droit"} taille={11} />
-          <span class="libelle">Modèles</span>
+          <span class="libelle">{tr("Modèles")}</span>
         </button>
         <span class="compte">{etat.modeles.length}</span>
         <span class="pousse"></span>
-        <button class="outil" title="Nouveau modèle" aria-label="Nouveau modèle" onclick={() => ouvrirPalette({ genre: "modeles" })}>
+        <button class="outil" title={tr("Nouveau modèle")} aria-label={tr("Nouveau modèle")} onclick={() => ouvrirPalette({ genre: "modeles" })}>
           <Icone nom="plus" taille={14} />
         </button>
       </div>
@@ -248,7 +249,7 @@
                   <Icone nom="note" taille={15} />
                   <input
                     type="text"
-                    aria-label="Nouveau nom du modèle"
+                    aria-label={tr("Nouveau nom du modèle")}
                     value={modele.nom}
                     use:preparerSaisie
                     onkeydown={(e) => {
@@ -267,7 +268,7 @@
               {:else}
                 <button
                   class="raccourci"
-                  title="Ouvrir le modèle"
+                  title={tr("Ouvrir le modèle")}
                   onclick={() => void voirModele(modele)}
                   oncontextmenu={(e) => {
                     e.preventDefault();
@@ -278,19 +279,19 @@
                   <span class="texte">{modele.nom}</span>
                 </button>
                 <span class="outils">
-                  <button class="outil" title="Nouvelle note depuis ce modèle" aria-label={`Nouvelle note depuis le modèle ${modele.nom}`} onclick={() => void nouvelleNote(etat.dossierCourant, modele.nom)}>
+                  <button class="outil" title={tr("Nouvelle note depuis ce modèle")} aria-label={`Nouvelle note depuis le modèle ${modele.nom}`} onclick={() => void nouvelleNote(etat.dossierCourant, modele.nom)}>
                     <Icone nom="note-plus" taille={14} />
                   </button>
                   {#if modele.chemin && !modele.fourni}
-                    <button class="outil" title="Renommer le modèle" aria-label={`Renommer le modèle ${modele.nom}`} onclick={() => (etat.modeleEdite = modele.nom)}>
+                    <button class="outil" title={tr("Renommer le modèle")} aria-label={`Renommer le modèle ${modele.nom}`} onclick={() => (etat.modeleEdite = modele.nom)}>
                       <Icone nom="crayon" taille={13} />
                     </button>
                   {/if}
                   {#if modele.chemin}
                     <button
                       class="outil"
-                      title={modele.fourni ? "Revenir au modèle fourni" : "Mettre le modèle à la corbeille"}
-                      aria-label={`Mettre à la corbeille le modèle ${modele.nom}`}
+                      title={modele.fourni ? tr("Revenir au modèle fourni") : tr("Mettre le modèle à la corbeille")}
+                      aria-label={tr("Mettre à la corbeille le modèle {0}", modele.nom)}
                       onclick={() => void supprimerModele(modele)}
                     >
                       <Icone nom="corbeille" taille={13} />

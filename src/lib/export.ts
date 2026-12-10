@@ -2,6 +2,7 @@
 // fichier, qui s'ouvre sans Carnet et sans réseau. Le même rendu sert à l'export PDF.
 
 import { Marked, type Tokens } from "marked";
+import { tr } from "./langue";
 
 export interface Ressources {
   /** Image locale sous forme d'adresse `data:`, ou `null` pour la laisser telle quelle. */
@@ -193,7 +194,7 @@ export async function markdownPartage(
     }
     imagesOmises++;
     const nom = image.texte.trim() || decodeURIComponentSur(image.src).split("/").pop() || "image";
-    return `*(image non partagée : ${nom.replace(/[*_`\[\]]/g, "")})*`;
+    return `*(${tr("image non partagée : {0}", nom.replace(/[*_`\[\]]/g, ""))})*`;
   });
   return { texte, images, imagesOmises };
 }

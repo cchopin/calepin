@@ -71,8 +71,53 @@ tags: [incident]
 - [ ] 
 ";
 
+pub const INCIDENT_EN: &str = "\
+---
+date: {{date}}
+type: incident
+tags: [incident]
+---
+# {{titre}}
+
+## Context
+
+## Timeline
+
+- {{heure}}: 
+
+## Impact
+
+## Cause
+
+## Resolution
+
+## Actions
+
+- [ ] 
+";
+
 /// Modèles fournis d'office. Un fichier du même nom dans l'espace les remplace.
 pub fn fournis() -> [(&'static str, &'static str); 11] {
+    fournis_en(crate::langue::actuelle())
+}
+
+/// Modèles fournis dans une langue donnée.
+pub fn fournis_en(langue: crate::langue::Langue) -> [(&'static str, &'static str); 11] {
+    if langue == crate::langue::Langue::En {
+        return [
+            ("simple note", NOTE_SIMPLE),
+            ("meeting", crate::reunions::MODELE_EN),
+            ("incident", INCIDENT_EN),
+            ("journal", crate::journal::MODELE),
+            ("decision", include_str!("../modeles/en/decision.md")),
+            ("release", include_str!("../modeles/en/release.md")),
+            ("one-on-one", include_str!("../modeles/en/one-on-one.md")),
+            ("post-mortem", include_str!("../modeles/en/post-mortem.md")),
+            ("procedure", include_str!("../modeles/en/procedure.md")),
+            ("project", include_str!("../modeles/en/project.md")),
+            ("weekly review", include_str!("../modeles/en/weekly-review.md")),
+        ];
+    }
     [
         ("note simple", NOTE_SIMPLE),
         ("réunion", crate::reunions::MODELE),
@@ -490,5 +535,17 @@ mod tests {
         assert_eq!(preparer(d.path(), "Audit").unwrap().chemin, ".carnet/modeles/Audit.md");
         assert_eq!(lire(d.path(), "audit").as_deref(), Some(NOTE_SIMPLE));
         assert!(preparer(d.path(), "a/b").is_err());
+    }
+
+    #[test]
+    fn les_modeles_anglais_gardent_les_variables_et_n_ont_plus_de_francais() {
+        let francais = fournis_en(crate::langue::Langue::Fr);
+        let anglais = fournis_en(crate::langue::Langue::En);
+        for ((_, fr), (nom, en)) in francais.iter().zip(anglais.iter()) {
+            let variables = |texte: &str| texte.matches("{{").count();
+            assert_eq!(variables(fr), variables(en), "{nom}");
+            assert!(!en.chars().any(|c| "éèêàùçôî".contains(c)), "{nom}");
+            assert_eq!(fr.lines().count(), en.lines().count(), "{nom}");
+        }
     }
 }

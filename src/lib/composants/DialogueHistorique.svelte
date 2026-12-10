@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from "../langue";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { nomDeBase, titre } from "../chemins";
@@ -27,11 +28,11 @@
   const texte = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
   const fermer = () => (etat.dialogueHistorique = false);
 
-  const jour = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
-  const heure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const jour = new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+  const heure = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" });
   const dater = (iso: string) => {
     const date = new Date(iso);
-    return Number.isNaN(date.getTime()) ? iso : `${jour.format(date)} à ${heure.format(date)}`;
+    return Number.isNaN(date.getTime()) ? iso : tr("{0} à {1}", jour.format(date), heure.format(date));
   };
 
   onMount(async () => {
@@ -81,7 +82,7 @@
       pont.remplacer(onglet.id, ancien);
       onglet.contenu = ancien;
       onglet.modifie = false;
-      informer(`Version du ${choisie ? dater(choisie.date) : ""} restaurée.`);
+      informer(tr("Version du {0} restaurée.", choisie ? dater(choisie.date) : ""));
       fermer();
     } catch (e) {
       erreur = texte(e);
@@ -115,7 +116,7 @@
     onclick={(e) => e.stopPropagation()}
   >
     <header>
-      <h2 id="titre-dialogue-historique">Historique de {nom}</h2>
+      <h2 id="titre-dialogue-historique">{tr("Historique de {0}", nom)}</h2>
       {#if versions.length > 0}
         <span class="compte">{versions.length} {versions.length > 1 ? "versions" : "version"}</span>
       {/if}
@@ -123,12 +124,11 @@
 
     {#if charge && versions.length === 0 && !erreur}
       <p class="vide">
-        Cette note n'a pas encore de version enregistrée. Une version est créée à chaque synchronisation de
-        l'espace.
+        {tr("Cette note n'a pas encore de version enregistrée. Une version est créée à chaque synchronisation de l'espace.")}
       </p>
     {:else}
       <div class="corps">
-        <ul class="liste" aria-label="Versions">
+        <ul class="liste" aria-label={tr("Versions")}>
           {#each versions as version (version.commit)}
             <li>
               <button class:choisie={version === choisie} onclick={() => void choisir(version)}>
@@ -144,7 +144,7 @@
         <div class="volets" bind:this={volets}>
           {#if comparaison}
             <section>
-              <h3>{choisie ? `Version du ${dater(choisie.date)}` : ""}</h3>
+              <h3>{choisie ? tr("Version du {0}", dater(choisie.date)) : ""}</h3>
               <div class="texte">
                 {#each comparaison.gauche as ligne}
                   <div class="ligne" class:change={ligne.change}>{ligne.texte || " "}</div>
@@ -152,7 +152,7 @@
               </div>
             </section>
             <section>
-              <h3>Version actuelle</h3>
+              <h3>{tr("Version actuelle")}</h3>
               <div class="texte">
                 {#each comparaison.droite as ligne}
                   <div class="ligne" class:change={ligne.change}>{ligne.texte || " "}</div>
@@ -170,19 +170,19 @@
       {#if comparaison}
         <span class="bilan">
           {identique
-            ? "Cette version est identique à la note actuelle."
-            : `${differences} ${differences > 1 ? "lignes diffèrent" : "ligne diffère"}.`}
+            ? tr("Cette version est identique à la note actuelle.")
+            : differences > 1 ? tr("{0} lignes diffèrent.", differences) : tr("{0} ligne diffère.", differences)}
         </span>
       {/if}
       <span class="pousse"></span>
-      <button onclick={fermer}>Fermer</button>
+      <button onclick={fermer}>{tr("Fermer")}</button>
       <button
         class="principal"
         disabled={occupe || ancien === null || identique}
-        title="Le texte actuel est d'abord enregistré dans l'historique, puis remplacé par cette version."
+        title={tr("Le texte actuel est d'abord enregistré dans l'historique, puis remplacé par cette version.")}
         onclick={() => void restaurer()}
       >
-        Restaurer cette version
+        {tr("Restaurer cette version")}
       </button>
     </footer>
   </div>

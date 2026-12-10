@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { s } from "../plateforme";
   import { open } from "@tauri-apps/plugin-dialog";
   import * as api from "../api";
@@ -25,7 +26,7 @@
 
   async function choisirDossier() {
     try {
-      const choix = await open({ directory: true, canCreateDirectories: true, title: "Dossier de l'espace" });
+      const choix = await open({ directory: true, canCreateDirectories: true, title: tr("Dossier de l'espace") });
       if (typeof choix === "string") {
         cheminSaisi = choix;
         if (nom.trim() === "") nom = choix.split("/").filter(Boolean).pop() ?? "";
@@ -64,14 +65,14 @@
     onsubmit={valider}
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-dialogue-espace">Ajouter un espace</h2>
+    <h2 id="titre-dialogue-espace">{tr("Ajouter un espace")}</h2>
     <label>
-      Nom
+      {tr("Nom")}
       <!-- svelte-ignore a11y_autofocus -->
-      <input type="text" bind:value={nom} placeholder="pro" autofocus autocomplete="off" spellcheck="false" />
+      <input type="text" bind:value={nom} placeholder={tr("pro")} autofocus autocomplete="off" spellcheck="false" />
     </label>
     <label>
-      Dossier
+      {tr("Dossier")}
       <span class="dossier">
         <input
           type="text"
@@ -80,48 +81,45 @@
           autocomplete="off"
           spellcheck="false"
         />
-        <button type="button" onclick={() => void choisirDossier()}>Choisir</button>
+        <button type="button" onclick={() => void choisirDossier()}>{tr("Choisir")}</button>
       </span>
     </label>
-    <p>Le dossier est créé s'il n'existe pas. Un dossier contenant déjà des notes est repris tel quel.</p>
+    <p>{tr("Le dossier est créé s'il n'existe pas. Un dossier contenant déjà des notes est repris tel quel.")}</p>
     {#if dansLeDepot}
       <p>
-        Cet espace est rangé dans le dépôt de vos notes{#if base.distant}{" "}(<span class="adresse">{base.distant}</span>){/if} :
-        il est synchronisé avec les autres espaces et apparaîtra sur {s("vos autres Mac")}. Aucune adresse à donner.
+        {tr("Cet espace est rangé dans le dépôt de vos notes")}{#if base.distant}{" "}(<span class="adresse">{base.distant}</span>){/if} {tr(": il est synchronisé avec les autres espaces et apparaîtra sur vos autres Mac. Aucune adresse à donner.")}
       </p>
     {:else}
       {#if base.partage && chemin.trim() !== ""}
         <p class="alerte">
-          Ce dossier est hors du dépôt de vos notes ({base.dossier}) : l'espace restera sur {s("ce Mac")}, sauf si vous lui
-          donnez son propre dépôt distant.
+          {tr("Ce dossier est hors du dépôt de vos notes ({0}) : l'espace restera sur ce Mac, sauf si vous lui donnez son propre dépôt distant.", base.dossier)}
         </p>
       {/if}
       <label>
-        Dépôt distant (facultatif)
+        {tr("Dépôt distant (facultatif)")}
         <input
           type="text"
           bind:value={distant}
-          placeholder="git@github.com:compte/notes.git"
+          placeholder={tr("git@github.com:compte/notes.git")}
           autocomplete="off"
           spellcheck="false"
         />
       </label>
       {#if https}
         <label>
-          Token GitHub (facultatif)
+          {tr("Token GitHub (facultatif)")}
           <input type="password" bind:value={token} autocomplete="off" spellcheck="false" />
         </label>
-        <p>Le token est rangé dans le {s("Trousseau de macOS")}. Carnet ne l'écrit dans aucun fichier.</p>
+        <p>{tr("Le token est rangé dans le Trousseau de macOS. Carnet ne l'écrit dans aucun fichier.")}</p>
       {/if}
       <p>
-        Avec une adresse, le dépôt est cloné si le dossier est vide ; sinon le dossier est relié au dépôt et les
-        notes des deux côtés sont réunies. Sans adresse, les versions restent sur {s("ce Mac")}.
+        {tr("Avec une adresse, le dépôt est cloné si le dossier est vide ; sinon le dossier est relié au dépôt et les notes des deux côtés sont réunies. Sans adresse, les versions restent sur ce Mac.")}
       </p>
     {/if}
     <div class="boutons">
-      <button type="button" onclick={fermer}>Annuler</button>
+      <button type="button" onclick={fermer}>{tr("Annuler")}</button>
       <button type="submit" class="principal" disabled={!valide || enCours}>
-        {enCours ? "Préparation..." : "Ajouter"}
+        {enCours ? tr("Préparation...") : tr("Ajouter")}
       </button>
     </div>
   </form>

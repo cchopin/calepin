@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { s } from "../plateforme";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
@@ -113,25 +114,24 @@
 <div class="voile" role="presentation">
   <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="titre-dialogue-conflits">
     <header>
-      <h2 id="titre-dialogue-conflits">Conflit de synchronisation</h2>
+      <h2 id="titre-dialogue-conflits">{tr("Conflit de synchronisation")}</h2>
       {#if courant}
-        <span class="compte">{resolus + 1} sur {resolus + conflits.length}</span>
+        <span class="compte">{tr("{0} sur {1}", resolus + 1, resolus + conflits.length)}</span>
       {/if}
     </header>
 
     {#if courant}
       <p>
-        <strong>{courant.chemin}</strong> (espace {nomEspace}) a été modifié sur {s("ce Mac")} et dans le dépôt distant.
-        Rien n'est écrasé tant que vous n'avez pas choisi.
+        <strong>{courant.chemin}</strong> {tr("(espace {0}) a été modifié sur ce Mac et dans le dépôt distant. Rien n'est écrasé tant que vous n'avez pas choisi.", nomEspace)}
       </p>
       <div class="versions" bind:this={versions}>
-        {#each [{ titre: s("Sur ce Mac"), contenu: courant.locale, lignes: comparaison?.gauche, choix: "locale" }, { titre: "Dans le dépôt distant", contenu: courant.distante, lignes: comparaison?.droite, choix: "distante" }] as cote (cote.choix)}
+        {#each [{ titre: tr("Sur ce Mac"), contenu: courant.locale, lignes: comparaison?.gauche, choix: "locale" }, { titre: tr("Dans le dépôt distant"), contenu: courant.distante, lignes: comparaison?.droite, choix: "distante" }] as cote (cote.choix)}
           <section>
             <h3>{cote.titre}</h3>
             {#if courant.binaire}
-              <div class="absent">Fichier non textuel : son contenu ne peut pas être affiché.</div>
+              <div class="absent">{tr("Fichier non textuel : son contenu ne peut pas être affiché.")}</div>
             {:else if cote.contenu === null}
-              <div class="absent">Fichier supprimé de ce côté.</div>
+              <div class="absent">{tr("Fichier supprimé de ce côté.")}</div>
             {:else}
               <div class="texte">
                 {#each cote.lignes ?? cote.contenu.split("\n").map((l) => ({ texte: l, change: false })) as ligne, i (i)}
@@ -139,14 +139,14 @@
                 {/each}
               </div>
             {/if}
-            <button disabled={occupe} onclick={() => void choisir(cote.choix as api.Choix)}>Garder cette version</button>
+            <button disabled={occupe} onclick={() => void choisir(cote.choix as api.Choix)}>{tr("Garder cette version")}</button>
           </section>
         {/each}
       </div>
     {:else if occupe}
-      <p>Reprise de la synchronisation...</p>
+      <p>{tr("Reprise de la synchronisation...")}</p>
     {:else if !erreur}
-      <p>Aucun conflit en attente.</p>
+      <p>{tr("Aucun conflit en attente.")}</p>
     {/if}
 
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
@@ -154,21 +154,21 @@
     <footer>
       <button
         disabled={occupe}
-        title="L'espace revient à son état d'avant la synchronisation. Le conflit se représentera à la prochaine."
+        title={tr("L'espace revient à son état d'avant la synchronisation. Le conflit se représentera à la prochaine.")}
         onclick={() => void abandonner()}
       >
-        Annuler la synchronisation
+        {tr("Annuler la synchronisation")}
       </button>
       <span class="pousse"></span>
-      <button onclick={fermer}>Plus tard</button>
+      <button onclick={fermer}>{tr("Plus tard")}</button>
       {#if courant}
         <button
           class="principal"
           disabled={occupe}
-          title={s("La version du dépôt distant garde le nom de la note ; celle de ce Mac est conservée dans une copie à côté.")}
+          title={tr("La version du dépôt distant garde le nom de la note ; celle de ce Mac est conservée dans une copie à côté.")}
           onclick={() => void choisir("deux")}
         >
-          Garder les deux
+          {tr("Garder les deux")}
         </button>
       {/if}
     </footer>

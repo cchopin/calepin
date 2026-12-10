@@ -7,6 +7,7 @@ import { rendre } from "./editeur/mermaid";
 import { enregistrer, informer, ongletActif, pont, signaler } from "./etat.svelte";
 import { markdownAutonome } from "./export";
 import { corpsHtml, enBase64, pageHtml, STYLES, titreDocument, typeImage, type Ressources } from "./export";
+import { tr } from "./langue";
 
 let enCours = false;
 
@@ -63,7 +64,7 @@ export async function exporterNote(format: "html" | "pdf" | "md") {
           ? await enPdf(nom, corps)
           : await api.exporterFichier(`${nom}.html`, new TextEncoder().encode(pageHtml(titreDocument(texte, nom), corps)));
     }
-    if (chemin) informer(`Note exportée : ${chemin}`);
+    if (chemin) informer(tr("Note exportée : {0}", chemin));
   } catch (e) {
     signaler(e);
   } finally {

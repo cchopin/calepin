@@ -7,7 +7,7 @@ export function touchePrincipale(e: { metaKey: boolean; ctrlKey: boolean }, wind
   return windows ? e.ctrlKey : e.metaKey;
 }
 
-/** Les textes sont écrits pour macOS ; voici ce qui se dit autrement sous Windows. */
+/** Les textes sont écrits pour macOS ; voici ce qui se dit autrement sous Windows, en français puis en anglais. */
 const VOCABULAIRE: [RegExp, string][] = [
   [/Trousseau(?: de)? macOS/g, "Gestionnaire d'identification de Windows"],
   [/Trousseau/g, "Gestionnaire d'identification"],
@@ -15,6 +15,11 @@ const VOCABULAIRE: [RegExp, string][] = [
   [/\b([cC])e Mac\b/g, "$1e PC"],
   [/macOS/g, "Windows"],
   [/barre de menus/g, "zone de notification"],
+  [/macOS Keychain/g, "Windows Credential Manager"],
+  [/Keychain/g, "Credential Manager"],
+  [/your other Macs/g, "your other computers"],
+  [/menu bar/g, "notification area"],
+  [/\bMac\b/g, "PC"],
   [/\bCmd\b/g, "Ctrl"],
   [/\bOption\b/g, "Alt"],
 ];

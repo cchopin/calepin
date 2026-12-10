@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { creer, formater } from "../tableaux/modele";
   import { etat, pont } from "../etat.svelte";
 
@@ -30,22 +31,22 @@
     onsubmit={valider}
     onclick={(e) => e.stopPropagation()}
   >
-    <h2 id="titre-dialogue-tableau">Insérer un tableau</h2>
+    <h2 id="titre-dialogue-tableau">{tr("Insérer un tableau")}</h2>
     <div class="champs">
       <label>
-        Colonnes
+        {tr("Colonnes")}
         <!-- svelte-ignore a11y_autofocus -->
         <input type="number" min="1" max="20" bind:value={colonnes} autofocus />
       </label>
       <label>
-        Lignes
+        {tr("Lignes")}
         <input type="number" min="1" max="100" bind:value={lignes} />
       </label>
     </div>
-    <p>La ligne d'en-tête s'ajoute aux lignes demandées.</p>
+    <p>{tr("La ligne d'en-tête s'ajoute aux lignes demandées.")}</p>
     <div class="boutons">
-      <button type="button" onclick={fermer}>Annuler</button>
-      <button type="submit" class="principal">Insérer</button>
+      <button type="button" onclick={fermer}>{tr("Annuler")}</button>
+      <button type="submit" class="principal">{tr("Insérer")}</button>
     </div>
   </form>
 </div>

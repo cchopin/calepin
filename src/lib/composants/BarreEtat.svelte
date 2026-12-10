@@ -1,29 +1,30 @@
 <script lang="ts">
+  import { locale, tr } from "../langue";
   import { s } from "../plateforme";
   import { basculerRetroliens, etat, ongletActif } from "../etat.svelte";
 
   const onglet = $derived(ongletActif());
   const sauvegarde = $derived(
     etat.sauvegardeEnErreur
-      ? { classe: "erreur", texte: "Erreur d'enregistrement" }
+      ? { classe: "erreur", texte: tr("Erreur d'enregistrement") }
       : onglet?.modifie
-        ? { classe: "attente", texte: "Modifications en attente" }
-        : { classe: "ok", texte: "Enregistré" },
+        ? { classe: "attente", texte: tr("Modifications en attente") }
+        : { classe: "ok", texte: tr("Enregistré") },
   );
-  const pluriel = (n: number, mot: string) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
+  const pluriel = (n: number, mot: string) => `${n.toLocaleString(locale())} ${mot}${n > 1 ? "s" : ""}`;
 </script>
 
 {#if onglet}
   <footer>
-    <span>{pluriel(etat.stats.mots, "mot")}</span>
-    <span>{pluriel(etat.stats.caracteres, "caractère")}</span>
+    <span>{pluriel(etat.stats.mots, tr("mot"))}</span>
+    <span>{pluriel(etat.stats.caracteres, tr("caractère"))}</span>
     <button
       class="retroliens"
       class:actif={etat.panneauRetroliens}
-      title={s("Notes qui citent celle-ci (Cmd+Maj+B)")}
+      title={tr("Notes qui citent celle-ci (Cmd+Maj+B)")}
       onclick={basculerRetroliens}
     >
-      {pluriel(etat.retroliens.length, "rétrolien")}{#if etat.mentions.length > 0}, {pluriel(etat.mentions.length, "citation")} sans lien{/if}
+      {pluriel(etat.retroliens.length, tr("rétrolien"))}{#if etat.mentions.length > 0}{tr(", {0} sans lien", pluriel(etat.mentions.length, tr("citation")))}{/if}
     </button>
     <span class="pousse"></span>
     <span class="sauvegarde {sauvegarde.classe}"><span class="voyant"></span>{sauvegarde.texte}</span>

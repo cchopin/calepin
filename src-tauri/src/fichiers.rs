@@ -102,9 +102,10 @@ fn est_note(nom: &str) -> bool {
     nom.to_lowercase().ends_with(".md")
 }
 
-/// La note « Accueil » d'un dossier en est la porte d'entrée : elle passe avant les autres notes.
+/// La note « Accueil » d'un dossier (« Home » en anglais) en est la porte d'entrée : elle passe
+/// avant les autres notes.
 fn est_accueil(noeud: &Noeud) -> bool {
-    !noeud.dossier && noeud.nom.to_lowercase() == "accueil.md"
+    !noeud.dossier && matches!(noeud.nom.to_lowercase().as_str(), "accueil.md" | "home.md")
 }
 
 /// Arborescence des dossiers et des notes `.md`. Les éléments cachés et les

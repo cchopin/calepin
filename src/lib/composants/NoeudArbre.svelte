@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import type { Noeud } from "../api";
   import { dossierParent, estDansDossier, titre } from "../chemins";
   import {
@@ -118,7 +119,7 @@
   {#if enEdition}
     <input
       type="text"
-      aria-label="Nouveau nom"
+      aria-label={tr("Nouveau nom")}
       value={titre(noeud.nom)}
       use:preparerSaisie
       onclick={(e) => e.stopPropagation()}
@@ -141,8 +142,8 @@
       {#if !noeud.dossier}
         <button
           class:favori
-          title={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
-          aria-label={favori ? `Retirer ${titre(noeud.nom)} des favoris` : `Ajouter ${titre(noeud.nom)} aux favoris`}
+          title={favori ? tr("Retirer des favoris") : tr("Ajouter aux favoris")}
+          aria-label={favori ? tr("Retirer {0} des favoris", titre(noeud.nom)) : tr("Ajouter {0} aux favoris", titre(noeud.nom))}
           aria-pressed={favori}
           onclick={(e) => {
             e.stopPropagation();
@@ -153,8 +154,8 @@
         </button>
       {/if}
       <button
-        title="Renommer (F2)"
-        aria-label={`Renommer ${titre(noeud.nom)}`}
+        title={tr("Renommer (F2)")}
+        aria-label={tr("Renommer {0}", titre(noeud.nom))}
         onclick={(e) => {
           e.stopPropagation();
           etat.edition = noeud.chemin;
@@ -163,8 +164,8 @@
         <Icone nom="crayon" taille={13} />
       </button>
       <button
-        title="Mettre à la corbeille"
-        aria-label={`Mettre ${titre(noeud.nom)} à la corbeille`}
+        title={tr("Mettre à la corbeille")}
+        aria-label={tr("Mettre {0} à la corbeille", titre(noeud.nom))}
         onclick={(e) => {
           e.stopPropagation();
           void supprimer(noeud);

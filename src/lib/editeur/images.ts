@@ -1,3 +1,4 @@
+import { tr } from "../langue";
 // Images collées depuis le presse-papiers ou déposées dans la note.
 
 const EXTENSIONS: Record<string, string> = {
@@ -65,6 +66,6 @@ export async function preparerImage(fichier: File): Promise<{ octets: Uint8Array
   toile.height = image.height;
   toile.getContext("2d")!.drawImage(image, 0, 0);
   const png = await new Promise<Blob | null>((resolve) => toile.toBlob(resolve, "image/png"));
-  if (!png) throw new Error("format d'image non pris en charge");
+  if (!png) throw new Error(tr("format d'image non pris en charge"));
   return { octets: new Uint8Array(await png.arrayBuffer()), extension: "png" };
 }

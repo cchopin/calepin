@@ -9,6 +9,7 @@ use chrono::{Local, NaiveDateTime, TimeZone};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use crate::langue::Langue;
 use crate::erreur::{Erreur, Resultat};
 
 pub const DOSSIER: &str = "Réunions";
@@ -103,6 +104,41 @@ Réunion précédente : {{precedente}}
 - [ ] 
 ";
 
+pub const MODELE_EN: &str = "\
+---
+date: {{date}}
+time: \"{{heure}}\"
+participants: {{participants}}
+type: meeting
+---
+# {{titre}}
+
+[Join the Teams meeting]({{lien_teams}})
+
+Previous meeting: {{precedente}}
+
+## Agenda
+
+## Notes
+
+## Decisions
+
+## Actions
+
+- [ ] 
+";
+
+pub const DOSSIER_EN: &str = "Meetings";
+
+/// Dossier des notes de réunion : celui de la langue, sauf si seul celui de l'autre langue existe.
+fn dossier(racine: &Path, langue: Langue) -> &'static str {
+    let (voulu, autre) = match langue {
+        Langue::Fr => (DOSSIER, DOSSIER_EN),
+        Langue::En => (DOSSIER_EN, DOSSIER),
+    };
+    if !racine.join(voulu).is_dir() && racine.join(autre).is_dir() { autre } else { voulu }
+}
+
 /// Variables qui, vides, font disparaître la ligne qui les contient.
 const FACULTATIVES: [&str; 2] = ["lien_teams", "precedente"];
 
@@ -135,11 +171,11 @@ pub fn appliquer_modele(modele: &str, variables: &[(&str, String)]) -> String {
 }
 
 /// Titre utilisable comme nom de fichier.
-fn nom_de_fichier(titre: &str) -> String {
+fn nom_de_fichier(titre: &str, defaut: &str) -> String {
     let propre: String = titre.chars().map(|c| if c.is_control() || "/:\\".contains(c) { ' ' } else { c }).collect();
     let propre = propre.split_whitespace().collect::<Vec<_>>().join(" ");
     let propre: String = propre.trim_matches(['.', ' ']).chars().take(120).collect();
-    if propre.trim().is_empty() { "Réunion".to_string() } else { propre.trim().to_string() }
+    if propre.trim().is_empty() { defaut.to_string() } else { propre.trim().to_string() }
 }
 
 fn encoder_cible(nom: &str) -> String {
@@ -164,24 +200,34 @@ fn precedente(dossier: &Path, titre: &str, date: &str) -> Option<String> {
         .max()
 }
 
-fn lire_modele(racine: &Path) -> String {
-    crate::modeles::lire(racine, "réunion").unwrap_or_else(|| MODELE.to_string())
+fn lire_modele(racine: &Path, langue: Langue) -> String {
+    match langue {
+        Langue::Fr => crate::modeles::lire(racine, "réunion").unwrap_or_else(|| MODELE.to_string()),
+        Langue::En => crate::modeles::lire(racine, "meeting").unwrap_or_else(|| MODELE_EN.to_string()),
+    }
 }
 
 /// Crée `Réunions/AAAA-MM-JJ - <titre>.md` depuis le modèle et renvoie son chemin dans l'espace.
 /// Si la note existe déjà, elle est renvoyée telle quelle, sans être modifiée.
 pub fn creer(racine: &Path, evenement: Option<&Evenement>, maintenant: NaiveDateTime) -> Resultat<String> {
+    creer_en(racine, evenement, maintenant, crate::langue::actuelle())
+}
+
+/// Comme `creer`, dans une langue donnée : en anglais le dossier est `Meetings`.
+pub fn creer_en(racine: &Path, evenement: Option<&Evenement>, maintenant: NaiveDateTime, langue: Langue) -> Resultat<String> {
+    let sans_titre = if langue == Langue::En { "Meeting" } else { "Réunion" };
+    let nom_dossier = dossier(racine, langue);
     let debut = evenement
         .and_then(|e| NaiveDateTime::parse_from_str(&e.debut, "%Y-%m-%dT%H:%M").ok())
         .unwrap_or(maintenant);
     let date = debut.format("%Y-%m-%d").to_string();
-    let titre_complet = evenement.map(|e| e.titre.trim()).filter(|t| !t.is_empty()).unwrap_or("Réunion");
-    let titre = nom_de_fichier(titre_complet);
+    let titre_complet = evenement.map(|e| e.titre.trim()).filter(|t| !t.is_empty()).unwrap_or(sans_titre);
+    let titre = nom_de_fichier(titre_complet, sans_titre);
 
-    let dossier = racine.join(DOSSIER);
+    let dossier = racine.join(nom_dossier);
     fs::create_dir_all(&dossier)?;
     let nom = format!("{date} - {titre}.md");
-    let relatif = format!("{DOSSIER}/{nom}");
+    let relatif = format!("{nom_dossier}/{nom}");
     let chemin = dossier.join(&nom);
     if chemin.exists() {
         return Ok(relatif);
@@ -193,7 +239,7 @@ pub fn creer(racine: &Path, evenement: Option<&Evenement>, maintenant: NaiveDate
         .map(|n| format!("[{}]({})", n.trim_end_matches(".md"), encoder_cible(&n)))
         .unwrap_or_default();
     let contenu = appliquer_modele(
-        &lire_modele(racine),
+        &lire_modele(racine, langue),
         &[
             ("date", date),
             ("heure", debut.format("%H:%M").to_string()),
@@ -330,5 +376,22 @@ mod tests {
         fs::write(d.path().join(".carnet/modeles/réunion.md"), "# {{titre}} du {{date}} à {{heure}}\n").unwrap();
         let chemin = creer(d.path(), Some(&evenement("Point", "2026-12-09T10:00")), quand("2026-12-09T10:00")).unwrap();
         assert_eq!(fs::read_to_string(d.path().join(chemin)).unwrap(), "# Point du 2026-12-09 à 10:00\n");
+    }
+
+    #[test]
+    fn en_anglais_la_note_va_dans_meetings_avec_le_modele_anglais() {
+        let d = tempfile::tempdir().unwrap();
+        let relatif = creer_en(d.path(), None, quand("2026-12-10T09:30"), Langue::En).unwrap();
+        assert_eq!(relatif, "Meetings/2026-12-10 - Meeting.md");
+        let texte = fs::read_to_string(d.path().join(&relatif)).unwrap();
+        assert!(texte.contains("type: meeting") && texte.contains("## Decisions"), "{texte}");
+    }
+
+    #[test]
+    fn le_dossier_existant_de_l_autre_langue_est_garde() {
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir(d.path().join(DOSSIER)).unwrap();
+        let relatif = creer_en(d.path(), None, quand("2026-12-10T09:30"), Langue::En).unwrap();
+        assert!(relatif.starts_with("Réunions/"), "{relatif}");
     }
 }

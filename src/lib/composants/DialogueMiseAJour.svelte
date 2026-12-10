@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../langue";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import * as api from "../api";
   import { etat } from "../etat.svelte";
@@ -62,33 +63,32 @@
       aria-labelledby="titre-dialogue-version"
       onclick={(e) => e.stopPropagation()}
     >
-      <h2 id="titre-dialogue-version">Nouvelle version de Carnet</h2>
+      <h2 id="titre-dialogue-version">{tr("Nouvelle version de Carnet")}</h2>
       {#if installee}
-        <p class="annonce">La version {version.version} est installée. Elle sera utilisée au prochain lancement.</p>
-        <p>Relancer enregistre d'abord les notes et envoie ce qui attend, comme à la fermeture.</p>
+        <p class="annonce">{tr("La version {0} est installée. Elle sera utilisée au prochain lancement.", version.version)}</p>
+        <p>{tr("Relancer enregistre d'abord les notes et envoie ce qui attend, comme à la fermeture.")}</p>
       {:else}
-        <p class="annonce">La version {version.version} est disponible. Vous utilisez la version {version.actuelle}.</p>
+        <p class="annonce">{tr("La version {0} est disponible. Vous utilisez la version {1}.", version.version, version.actuelle)}</p>
         {#if version.archive}
           <p>
-            Carnet la télécharge depuis GitHub, vérifie le fichier reçu, puis remplace l'application. Vos notes et vos
-            réglages ne sont pas touchés. Le système peut redemander certaines autorisations après l'installation.
+            {tr("Carnet la télécharge depuis GitHub, vérifie le fichier reçu, puis remplace l'application. Vos notes et vos réglages ne sont pas touchés. Le système peut redemander certaines autorisations après l'installation.")}
           </p>
         {:else}
-          <p>Cette version ne s'installe pas depuis Carnet sur ce système : téléchargez-la depuis sa page.</p>
+          <p>{tr("Cette version ne s'installe pas depuis Carnet sur ce système : téléchargez-la depuis sa page.")}</p>
         {/if}
       {/if}
-      {#if enCours}<p role="status">Téléchargement et vérification en cours...</p>{/if}
+      {#if enCours}<p role="status">{tr("Téléchargement et vérification en cours...")}</p>{/if}
       {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
       <div class="boutons">
-        <button type="button" onclick={voirLaPage} disabled={enCours}>Voir les nouveautés</button>
+        <button type="button" onclick={voirLaPage} disabled={enCours}>{tr("Voir les nouveautés")}</button>
         <span class="pousse"></span>
-        <button type="button" onclick={fermer} disabled={enCours}>Plus tard</button>
+        <button type="button" onclick={fermer} disabled={enCours}>{tr("Plus tard")}</button>
         {#if installee}
-          <button type="button" class="principal" onclick={relancer}>Relancer Carnet</button>
+          <button type="button" class="principal" onclick={relancer}>{tr("Relancer Carnet")}</button>
         {:else if version.archive}
-          <button type="button" class="principal" onclick={installer} disabled={enCours}>Installer</button>
+          <button type="button" class="principal" onclick={installer} disabled={enCours}>{tr("Installer")}</button>
         {:else}
-          <button type="button" class="principal" onclick={voirLaPage}>Ouvrir la page de téléchargement</button>
+          <button type="button" class="principal" onclick={voirLaPage}>{tr("Ouvrir la page de téléchargement")}</button>
         {/if}
       </div>
     </div>
