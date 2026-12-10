@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 0.5.4 - 2026-12-10
 
 - Windows : premier portage, en version d'essai. Archive portable et installateur, produits et testés par GitHub Actions. L'export PDF et la lecture du Calendrier n'y sont pas encore.
 - Tableaux : le code entre accents graves, le gras, l'italique et le barré sont mis en forme dans les cellules. Les signes Markdown réapparaissent dans la cellule en cours de saisie.
