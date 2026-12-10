@@ -265,12 +265,20 @@ fn un_depot_vide_ou_abime_ne_fait_pas_paniquer() {
 #[test]
 fn les_noms_de_fichiers_pieges_passent_par_git() {
     let d = depot();
-    for nom in ["-option.md", "avec espace.md", "é à ü.md", "tab\tulation.md", "guillemet\".md", "*.md", "🚀.md"] {
+    // Windows refuse la tabulation, le guillemet et l'astérisque dans un nom de fichier.
+    let tous: &[&str] = if cfg!(windows) {
+        &["-option.md", "avec espace.md", "é à ü.md", "🚀.md"]
+    } else {
+        &["-option.md", "avec espace.md", "é à ü.md", "tab\tulation.md", "guillemet\".md", "*.md", "🚀.md"]
+    };
+    let modifies: &[&str] =
+        if cfg!(windows) { &["-option.md", "é à ü.md"] } else { &["-option.md", "é à ü.md", "tab\tulation.md", "*.md"] };
+    for nom in tous {
         fs::write(d.path().join(nom), format!("contenu de {nom}\n")).unwrap();
     }
     git::synchroniser(d.path(), "notes: noms").unwrap();
     assert_eq!(git::etat(d.path()).unwrap().modifications, 0);
-    for nom in ["-option.md", "é à ü.md", "tab\tulation.md", "*.md"] {
+    for nom in modifies {
         fs::write(d.path().join(nom), "v2\n").unwrap();
         git::synchroniser(d.path(), "notes: v2").unwrap();
         let versions = git::historique(d.path(), nom).unwrap();
