@@ -200,13 +200,19 @@ fn declarer_espaces(config: &Config, partage: Option<std::path::PathBuf>) {
 pub struct DossierEspaces {
     dossier: String,
     partage: bool,
+    /// Adresse du dépôt partagé, s'il en a une.
+    distant: Option<String>,
 }
 
 #[tauri::command(async)]
 pub fn dossier_des_espaces(etat: State<'_, Etat>) -> DossierEspaces {
     match espaces::depot_des_espaces(&etat.config.lock().unwrap()) {
-        Some(racine) => DossierEspaces { dossier: racine.to_string_lossy().into_owned(), partage: true },
-        None => DossierEspaces { dossier: "~/Carnet".into(), partage: false },
+        Some(racine) => DossierEspaces {
+            dossier: racine.to_string_lossy().into_owned(),
+            partage: true,
+            distant: git::distant(&racine).ok().flatten(),
+        },
+        None => DossierEspaces { dossier: "~/Carnet".into(), partage: false, distant: None },
     }
 }
 

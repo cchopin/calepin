@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.5.1 - 2026-12-10
+
+- Ajouter un espace : dans le dépôt qui réunit vos espaces, le dialogue ne demande plus d'adresse de dépôt. Il indique le dépôt que l'espace suivra.
+
 ## 0.5.0 - 2026-12-10
 
 - Citations sans lien : sous les rétroliens, les notes qui écrivent le titre de la note ouverte sans lien, avec un bouton « Lier ».
