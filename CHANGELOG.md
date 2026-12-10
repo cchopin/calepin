@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## À venir
+
+- Éditeur : le clic droit dans le texte d'une note propose d'insérer un tableau ou un diagramme, de mettre en forme la sélection, et de couper, copier ou coller. Ce qui est inséré va à l'endroit du clic.
+
 ## 0.5.7 - 2026-12-10
 
 - Anglais : les espaces par défaut s'appellent `work`, `personal` et `other`. Sans réglage, les notes de réunion vont dans l'espace nommé « pro » ou « work ». Les espaces déjà créés ne changent pas.

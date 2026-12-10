@@ -23,7 +23,7 @@ A Markdown table is shown as a grid you write in directly. Carnet rewrites the t
 
 ## Creating a table
 
-- Menu Insert > "Table" (Cmd+Option+T).
+- Menu Insert > "Table" (Cmd+Option+T), or right-click in the text then "Table...".
 - Or paste: a table copied from a spreadsheet, an email or a web page becomes a Markdown table.
 
 ## Try it

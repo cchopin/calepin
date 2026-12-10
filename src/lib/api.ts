@@ -327,6 +327,8 @@ export const definirReglages = (reglages: Reglages) => invoke<Config>("definir_r
 
 /** Cache la fenêtre sans quitter Carnet. */
 export const masquerFenetre = () => invoke<void>("masquer_fenetre");
+/** Ouvre le menu du clic droit dans le texte d'une note. */
+export const menuEditeur = () => invoke<void>("menu_editeur");
 
 /** Secrets reconnus dans un texte en cours de frappe ; les secrets ignorés sont écartés. */
 export const analyserSecrets = (espace: string, chemin: string, texte: string) =>

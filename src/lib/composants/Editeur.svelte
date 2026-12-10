@@ -272,6 +272,20 @@
         void insererFichiers([image], courant);
         return true;
       },
+      contextmenu(e, vueCourante) {
+        // Un tableau ou un autre bloc a déjà ouvert son propre menu.
+        if (e.defaultPrevented) return false;
+        e.preventDefault();
+        // Ce qui est inséré va là où l'on a cliqué, sauf si le clic est dans la sélection.
+        const position = vueCourante.posAtCoords({ x: e.clientX, y: e.clientY });
+        const { from, to, empty } = vueCourante.state.selection.main;
+        if (position !== null && (empty || position < from || position > to)) {
+          vueCourante.dispatch({ selection: { anchor: position } });
+        }
+        vueCourante.focus();
+        api.menuEditeur().catch(signaler);
+        return true;
+      },
       dragover(e) {
         // Sans cela, le dépôt de fichiers n'est pas proposé à la page.
         if (e.dataTransfer?.types.includes("Files")) e.preventDefault();

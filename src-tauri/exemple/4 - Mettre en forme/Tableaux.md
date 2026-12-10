@@ -23,7 +23,7 @@ Un tableau Markdown s'affiche comme une grille dans laquelle on écrit directeme
 
 ## Créer un tableau
 
-- Menu Insertion > « Tableau » (Cmd+Option+T).
+- Menu Insertion > « Tableau » (Cmd+Option+T), ou clic droit dans le texte puis « Tableau... ».
 - Ou coller : un tableau copié depuis un tableur, un mail ou une page web devient un tableau Markdown.
 
 ## À essayer

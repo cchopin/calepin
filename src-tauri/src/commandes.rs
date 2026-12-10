@@ -730,6 +730,13 @@ pub fn rouvrir_apres_arret() -> Resultat<()> {
     crate::maj::rouvrir_apres_arret()
 }
 
+/// Ouvre, sous le pointeur, le menu du clic droit dans le texte d'une note.
+#[tauri::command]
+pub fn menu_editeur(app: AppHandle, fenetre: tauri::WebviewWindow) -> Resultat<()> {
+    let ouverture = crate::menu::editeur(&app).and_then(|menu| fenetre.popup_menu(&menu));
+    ouverture.map_err(|e| Erreur::message(format!("ouverture impossible : {e}")))
+}
+
 /// Cache la fenêtre principale sans quitter : Carnet reste dans la barre de menus.
 #[tauri::command]
 pub fn masquer_fenetre(fenetre: tauri::WebviewWindow) {

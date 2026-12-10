@@ -107,17 +107,41 @@ fn format(app: &AppHandle) -> Sousmenu {
         .build()
 }
 
-fn insertion(app: &AppHandle) -> Sousmenu {
-    let diagrammes = SubmenuBuilder::new(app, t("Diagramme"))
+fn diagrammes(app: &AppHandle) -> Sousmenu {
+    SubmenuBuilder::new(app, t("Diagramme"))
         .item(&entree(app, "diagramme-flowchart", t("Organigramme"))?)
         .item(&entree(app, "diagramme-sequence", t("Séquence"))?)
         .item(&entree(app, "diagramme-gantt", t("Gantt"))?)
         .item(&entree(app, "diagramme-er", t("Entités et relations"))?)
         .item(&entree(app, "diagramme-etat", t("États"))?)
-        .build()?;
+        .build()
+}
+
+fn insertion(app: &AppHandle) -> Sousmenu {
     SubmenuBuilder::new(app, t("Insertion"))
         .item(&raccourci(app, "inserer-tableau", t("Tableau..."), "CmdOrCtrl+Alt+T")?)
-        .item(&diagrammes)
+        .item(&diagrammes(app)?)
+        .build()
+}
+
+/// Menu du clic droit dans le texte d'une note : presse-papiers, insertion, mise en forme.
+/// Ses entrées portent les identifiants de la barre de menus et sont relayées comme elles ; les
+/// raccourcis n'y sont pas répétés.
+pub fn editeur(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    MenuBuilder::new(app)
+        .item(&PredefinedMenuItem::cut(app, Some(t("Couper")))?)
+        .item(&PredefinedMenuItem::copy(app, Some(t("Copier")))?)
+        .item(&PredefinedMenuItem::paste(app, Some(t("Coller")))?)
+        .item(&PredefinedMenuItem::select_all(app, Some(t("Tout sélectionner")))?)
+        .separator()
+        .item(&entree(app, "inserer-tableau", t("Tableau..."))?)
+        .item(&diagrammes(app)?)
+        .separator()
+        .item(&entree(app, "format-gras", t("Gras"))?)
+        .item(&entree(app, "format-italique", t("Italique"))?)
+        .item(&entree(app, "format-code", t("Code"))?)
+        .item(&entree(app, "format-barre", t("Barré"))?)
+        .item(&entree(app, "format-case", t("Cocher ou décocher la case"))?)
         .build()
 }
 

@@ -155,6 +155,7 @@ pub fn run() {
             commandes::basculer_favori,
             commandes::definir_reglages,
             commandes::masquer_fenetre,
+            commandes::menu_editeur,
             commandes::analyser_secrets,
             commandes::historique_note,
             commandes::enregistrer_version,
