@@ -83,7 +83,13 @@ struct Note {
 impl Note {
     fn nouvelle(chemin: &str, texte: &str, modifie: u64) -> Self {
         Note {
-            lignes: texte.lines().map(|l| Ligne { texte: l.to_string(), pliee: plier(l) }).collect(),
+            lignes: texte
+                .lines()
+                .map(|l| Ligne {
+                    texte: l.to_string(),
+                    pliee: plier(l),
+                })
+                .collect(),
             chemin_plie: plier(chemin.trim_end_matches(".md")),
             modifie,
             liens: liens::extraire(texte),
@@ -140,12 +146,20 @@ fn occurrences(pliee: &str, termes: &[String]) -> Vec<(usize, usize)> {
 fn extrait(numero: usize, ligne: &Ligne, plages: &[(usize, usize)]) -> Extrait {
     let caracteres: Vec<char> = ligne.texte.chars().collect();
     let premier = plages.first().map(|p| p.0).unwrap_or(0);
-    let debut = if caracteres.len() <= LARGEUR_EXTRAIT { 0 } else { premier.saturating_sub(MARGE_EXTRAIT) };
+    let debut = if caracteres.len() <= LARGEUR_EXTRAIT {
+        0
+    } else {
+        premier.saturating_sub(MARGE_EXTRAIT)
+    };
     let fin = (debut + LARGEUR_EXTRAIT).min(caracteres.len());
     let prefixe = if debut > 0 { "…" } else { "" };
     let suffixe = if fin < caracteres.len() { "…" } else { "" };
     let utf16 = |jusque: usize| -> usize {
-        prefixe.encode_utf16().count() + caracteres[debut..jusque].iter().map(|c| c.len_utf16()).sum::<usize>()
+        prefixe.encode_utf16().count()
+            + caracteres[debut..jusque]
+                .iter()
+                .map(|c| c.len_utf16())
+                .sum::<usize>()
     };
     let marques = plages
         .iter()
@@ -153,7 +167,11 @@ fn extrait(numero: usize, ligne: &Ligne, plages: &[(usize, usize)]) -> Extrait {
         .map(|(d, f)| (utf16((*d).max(debut)), utf16((*f).min(fin))))
         .collect();
     let texte: String = caracteres[debut..fin].iter().collect();
-    Extrait { ligne: numero, texte: format!("{prefixe}{texte}{suffixe}"), marques }
+    Extrait {
+        ligne: numero,
+        texte: format!("{prefixe}{texte}{suffixe}"),
+        marques,
+    }
 }
 
 #[derive(Default)]
@@ -186,7 +204,8 @@ const MENTIONS_MAX: usize = 100;
 /// accents graves, liens et images Markdown, adresses web. En caractères.
 fn plages_protegees(ligne: &[char]) -> Vec<(usize, usize)> {
     let mut plages = Vec::new();
-    let suite = |de: usize, motif: &[char]| (de..ligne.len()).find(|&i| ligne[i..].starts_with(motif));
+    let suite =
+        |de: usize, motif: &[char]| (de..ligne.len()).find(|&i| ligne[i..].starts_with(motif));
     let mut i = 0;
     while i < ligne.len() {
         let fin = if ligne[i..].starts_with(&['[', '[']) {
@@ -200,7 +219,11 @@ fn plages_protegees(ligne: &[char]) -> Vec<(usize, usize)> {
                 .and_then(|f| suite(f + 2, &[')']))
                 .map(|f| f + 1)
         } else if ligne[i..].starts_with(&['h', 't', 't', 'p']) {
-            Some((i..ligne.len()).find(|&j| ligne[j].is_whitespace()).unwrap_or(ligne.len()))
+            Some(
+                (i..ligne.len())
+                    .find(|&j| ligne[j].is_whitespace())
+                    .unwrap_or(ligne.len()),
+            )
         } else {
             None
         };
@@ -235,7 +258,14 @@ fn citation(pliee: &[char], titre: &[char]) -> Option<(usize, usize)> {
 
 /// Remplace, dans le texte d'une note, la citation d'un titre par un lien vers `cible`. La ligne
 /// doit toujours citer le titre à cet endroit, sinon rien n'est changé (`None`).
-pub fn lier(texte: &str, ligne: usize, debut: usize, fin: usize, titre: &str, cible: &str) -> Option<String> {
+pub fn lier(
+    texte: &str,
+    ligne: usize,
+    debut: usize,
+    fin: usize,
+    titre: &str,
+    cible: &str,
+) -> Option<String> {
     let mut decalage = 0;
     for (numero, entiere) in texte.split_inclusive('\n').enumerate() {
         if numero + 1 != ligne {
@@ -255,10 +285,23 @@ pub fn lier(texte: &str, ligne: usize, debut: usize, fin: usize, titre: &str, ci
         }
         let ecrit: String = caracteres[debut..fin].iter().collect();
         // Dans un tableau, la barre d'un lien avec libellé est échappée.
-        let barre = if contenu.trim_start().starts_with('|') { "\\|" } else { "|" };
-        let lien = if ecrit == cible { format!("[[{cible}]]") } else { format!("[[{cible}{barre}{ecrit}]]") };
-        let octet = |n: usize| decalage + caracteres[..n].iter().map(|c| c.len_utf8()).sum::<usize>();
-        return Some(format!("{}{lien}{}", &texte[..octet(debut)], &texte[octet(fin)..]));
+        let barre = if contenu.trim_start().starts_with('|') {
+            "\\|"
+        } else {
+            "|"
+        };
+        let lien = if ecrit == cible {
+            format!("[[{cible}]]")
+        } else {
+            format!("[[{cible}{barre}{ecrit}]]")
+        };
+        let octet =
+            |n: usize| decalage + caracteres[..n].iter().map(|c| c.len_utf8()).sum::<usize>();
+        return Some(format!(
+            "{}{lien}{}",
+            &texte[..octet(debut)],
+            &texte[octet(fin)..]
+        ));
     }
     None
 }
@@ -272,7 +315,9 @@ pub struct TagCompte {
 
 /// Vrai pour une note de l'arborescence : ni dossier caché (`.carnet`), ni `assets`.
 pub fn est_visible(relatif: &str) -> bool {
-    relatif.split('/').all(|partie| !partie.starts_with('.') && partie != "assets")
+    relatif
+        .split('/')
+        .all(|partie| !partie.starts_with('.') && partie != "assets")
 }
 
 fn date_de_modification(chemin: &Path) -> u64 {
@@ -291,28 +336,48 @@ impl Index {
 
     /// Remplace le texte indexé d'une note.
     pub fn definir(&mut self, espace: &str, chemin: &str, texte: &str, modifie: u64) {
-        self.notes.insert((espace.to_string(), chemin.to_string()), Note::nouvelle(chemin, texte, modifie));
+        self.notes.insert(
+            (espace.to_string(), chemin.to_string()),
+            Note::nouvelle(chemin, texte, modifie),
+        );
     }
 
     fn retirer_sous(&mut self, espace: &str, relatif: &str) {
         let prefixe = format!("{relatif}/");
-        self.notes.retain(|(e, c), _| e != espace || !(relatif.is_empty() || c == relatif || c.starts_with(&prefixe)));
+        self.notes.retain(|(e, c), _| {
+            e != espace || !(relatif.is_empty() || c == relatif || c.starts_with(&prefixe))
+        });
     }
 
     fn parcourir(&mut self, espace: &str, racine: &Path, relatif: &str) {
-        let chemin = if relatif.is_empty() { racine.to_path_buf() } else { racine.join(relatif) };
-        let Ok(infos) = fs::metadata(&chemin) else { return };
+        let chemin = if relatif.is_empty() {
+            racine.to_path_buf()
+        } else {
+            racine.join(relatif)
+        };
+        let Ok(infos) = fs::metadata(&chemin) else {
+            return;
+        };
         if infos.is_dir() {
-            let Ok(entrees) = fs::read_dir(&chemin) else { return };
+            let Ok(entrees) = fs::read_dir(&chemin) else {
+                return;
+            };
             for entree in entrees.filter_map(Result::ok) {
                 let nom = entree.file_name().to_string_lossy().into_owned();
                 if nom.starts_with('.') || nom == "assets" {
                     continue;
                 }
-                let enfant = if relatif.is_empty() { nom } else { format!("{relatif}/{nom}") };
+                let enfant = if relatif.is_empty() {
+                    nom
+                } else {
+                    format!("{relatif}/{nom}")
+                };
                 self.parcourir(espace, racine, &enfant);
             }
-        } else if infos.is_file() && relatif.to_lowercase().ends_with(".md") && infos.len() <= TAILLE_MAX {
+        } else if infos.is_file()
+            && relatif.to_lowercase().ends_with(".md")
+            && infos.len() <= TAILLE_MAX
+        {
             if let Ok(texte) = fs::read_to_string(&chemin) {
                 self.definir(espace, relatif, &texte, date_de_modification(&chemin));
             }
@@ -333,12 +398,22 @@ impl Index {
 
     /// Toutes les notes connues, pour la palette de commandes.
     pub fn notes(&self) -> Vec<NoteListee> {
-        self.notes.keys().map(|(espace, chemin)| NoteListee { espace: espace.clone(), chemin: chemin.clone() }).collect()
+        self.notes
+            .keys()
+            .map(|(espace, chemin)| NoteListee {
+                espace: espace.clone(),
+                chemin: chemin.clone(),
+            })
+            .collect()
     }
 
     /// Chemins des notes d'un espace.
     pub fn chemins(&self, espace: &str) -> Vec<String> {
-        self.notes.keys().filter(|(e, _)| e == espace).map(|(_, c)| c.clone()).collect()
+        self.notes
+            .keys()
+            .filter(|(e, _)| e == espace)
+            .map(|(_, c)| c.clone())
+            .collect()
     }
 
     /// Lignes des notes de l'espace dont un lien `[[...]]` désigne `chemin`.
@@ -355,15 +430,30 @@ impl Index {
                 if liens::cle(liens::titre_de(&lien.cible)) != titre {
                     continue;
                 }
-                if liens::resoudre(&lien.cible, source, chemins.iter().map(String::as_str)) != Some(chemin) {
+                if liens::resoudre(&lien.cible, source, chemins.iter().map(String::as_str))
+                    != Some(chemin)
+                {
                     continue;
                 }
-                let texte: String =
-                    note.lignes.get(lien.ligne - 1).map(|l| l.texte.trim()).unwrap_or("").chars().take(240).collect();
-                if trouves.last().is_some_and(|r: &Retrolien| r.chemin == *source && r.ligne == lien.ligne) {
+                let texte: String = note
+                    .lignes
+                    .get(lien.ligne - 1)
+                    .map(|l| l.texte.trim())
+                    .unwrap_or("")
+                    .chars()
+                    .take(240)
+                    .collect();
+                if trouves
+                    .last()
+                    .is_some_and(|r: &Retrolien| r.chemin == *source && r.ligne == lien.ligne)
+                {
                     continue;
                 }
-                trouves.push(Retrolien { chemin: source.clone(), ligne: lien.ligne, texte });
+                trouves.push(Retrolien {
+                    chemin: source.clone(),
+                    ligne: lien.ligne,
+                    texte,
+                });
             }
         }
         trouves
@@ -383,7 +473,10 @@ impl Index {
                 continue;
             }
             let mut dans_code = false;
-            let mut dans_entete = note.lignes.first().is_some_and(|l| l.texte.trim_end() == "---");
+            let mut dans_entete = note
+                .lignes
+                .first()
+                .is_some_and(|l| l.texte.trim_end() == "---");
             for (i, ligne) in note.lignes.iter().enumerate() {
                 let debut_ligne = ligne.texte.trim_start();
                 if dans_entete {
@@ -398,7 +491,9 @@ impl Index {
                     continue;
                 }
                 let pliee: Vec<char> = ligne.pliee.chars().collect();
-                let Some((debut, fin)) = citation(&pliee, &titre) else { continue };
+                let Some((debut, fin)) = citation(&pliee, &titre) else {
+                    continue;
+                };
                 trouvees.push(Mention {
                     chemin: source.clone(),
                     ligne: i + 1,
@@ -417,11 +512,27 @@ impl Index {
     /// Texte de la note `source` où la citation relevée devient un lien vers la note `cible`.
     /// Le titre seul suffit, sauf si une note homonyme serait trouvée à sa place : le lien porte
     /// alors le chemin. `None` si la ligne ne cite plus le titre à cet endroit.
-    pub fn lier_mention(&self, espace: &str, source: &str, texte: &str, ligne: usize, debut: usize, fin: usize, cible: &str) -> Option<String> {
+    pub fn lier_mention(
+        &self,
+        espace: &str,
+        source: &str,
+        texte: &str,
+        ligne: usize,
+        debut: usize,
+        fin: usize,
+        cible: &str,
+    ) -> Option<String> {
         let titre = liens::titre_de(cible);
         let notes = self.chemins(espace);
         let seul = liens::resoudre(titre, source, notes.iter().map(String::as_str)) == Some(cible);
-        lier(texte, ligne, debut, fin, titre, if seul { titre } else { liens::sans_md(cible) })
+        lier(
+            texte,
+            ligne,
+            debut,
+            fin,
+            titre,
+            if seul { titre } else { liens::sans_md(cible) },
+        )
     }
 
     /// Lignes des notes des autres espaces dont un lien `[[espace:note]]` désigne `chemin`.
@@ -440,19 +551,37 @@ impl Index {
                 continue;
             }
             for lien in &note.liens {
-                let Some((vise, cible)) = liens::separer_espace(&lien.cible) else { continue };
+                let Some((vise, cible)) = liens::separer_espace(&lien.cible) else {
+                    continue;
+                };
                 if liens::espace_vise(vise, espaces) != Some(espace) {
                     continue;
                 }
                 if liens::resoudre(cible, "", chemins.iter().map(String::as_str)) != Some(chemin) {
                     continue;
                 }
-                if trouves.last().is_some_and(|(de, r)| de == e && r.chemin == *source && r.ligne == lien.ligne) {
+                if trouves
+                    .last()
+                    .is_some_and(|(de, r)| de == e && r.chemin == *source && r.ligne == lien.ligne)
+                {
                     continue;
                 }
-                let texte: String =
-                    note.lignes.get(lien.ligne - 1).map(|l| l.texte.trim()).unwrap_or("").chars().take(240).collect();
-                trouves.push((e.clone(), Retrolien { chemin: source.clone(), ligne: lien.ligne, texte }));
+                let texte: String = note
+                    .lignes
+                    .get(lien.ligne - 1)
+                    .map(|l| l.texte.trim())
+                    .unwrap_or("")
+                    .chars()
+                    .take(240)
+                    .collect();
+                trouves.push((
+                    e.clone(),
+                    Retrolien {
+                        chemin: source.clone(),
+                        ligne: lien.ligne,
+                        texte,
+                    },
+                ));
             }
         }
         trouves
@@ -468,8 +597,13 @@ impl Index {
                 }
             }
         }
-        let mut tags: Vec<TagCompte> =
-            comptes.into_iter().map(|(tag, notes)| TagCompte { tag: tag.to_string(), notes }).collect();
+        let mut tags: Vec<TagCompte> = comptes
+            .into_iter()
+            .map(|(tag, notes)| TagCompte {
+                tag: tag.to_string(),
+                notes,
+            })
+            .collect();
         tags.sort_by(|a, b| b.notes.cmp(&a.notes).then(a.tag.cmp(&b.tag)));
         tags
     }
@@ -481,9 +615,16 @@ impl Index {
         self.notes
             .iter()
             .filter(|((e, _), note)| {
-                espace.is_none_or(|voulu| voulu == e) && note.tags.iter().any(|t| *t == tag || t.starts_with(&prefixe))
+                espace.is_none_or(|voulu| voulu == e)
+                    && note
+                        .tags
+                        .iter()
+                        .any(|t| *t == tag || t.starts_with(&prefixe))
             })
-            .map(|((e, c), _)| NoteListee { espace: e.clone(), chemin: c.clone() })
+            .map(|((e, c), _)| NoteListee {
+                espace: e.clone(),
+                chemin: c.clone(),
+            })
             .collect()
     }
 
@@ -498,9 +639,13 @@ impl Index {
             if espace.is_some_and(|voulu| voulu != e) {
                 continue;
             }
-            let dans_le_chemin = termes.iter().filter(|t| note.chemin_plie.contains(t.as_str())).count();
+            let dans_le_chemin = termes
+                .iter()
+                .filter(|t| note.chemin_plie.contains(t.as_str()))
+                .count();
             let tous = termes.iter().all(|t| {
-                note.chemin_plie.contains(t.as_str()) || note.lignes.iter().any(|l| l.pliee.contains(t.as_str()))
+                note.chemin_plie.contains(t.as_str())
+                    || note.lignes.iter().any(|l| l.pliee.contains(t.as_str()))
             });
             if !tous {
                 continue;
@@ -518,10 +663,27 @@ impl Index {
                 }
             }
             let score = dans_le_chemin * 20 + lignes.min(10);
-            trouves.push((score, note.modifie, Resultat { espace: e.clone(), chemin: chemin.clone(), extraits, lignes }));
+            trouves.push((
+                score,
+                note.modifie,
+                Resultat {
+                    espace: e.clone(),
+                    chemin: chemin.clone(),
+                    extraits,
+                    lignes,
+                },
+            ));
         }
-        trouves.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.chemin.cmp(&b.2.chemin)));
-        trouves.into_iter().take(limite).map(|(_, _, r)| r).collect()
+        trouves.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then(b.1.cmp(&a.1))
+                .then(a.2.chemin.cmp(&b.2.chemin))
+        });
+        trouves
+            .into_iter()
+            .take(limite)
+            .map(|(_, _, r)| r)
+            .collect()
     }
 }
 
@@ -532,7 +694,12 @@ mod tests {
     fn index() -> Index {
         let mut index = Index::default();
         index.definir("pro", "mssql/Sauvegardes.md", "# Sauvegardes\n\nVérifier les sauvegardes complètes.\nSELECT name FROM sys.databases;\n", 10);
-        index.definir("pro", "Réunions/2026-12-09 - Comité sécurité.md", "Décision : rotation des clés.\nPoint sur les sauvegardes.\n", 20);
+        index.definir(
+            "pro",
+            "Réunions/2026-12-09 - Comité sécurité.md",
+            "Décision : rotation des clés.\nPoint sur les sauvegardes.\n",
+            20,
+        );
         index.definir("perso", "Recettes/Crêpes.md", "Farine, œufs, lait.\n", 30);
         index
     }
@@ -551,33 +718,60 @@ mod tests {
     #[test]
     fn decoupe_la_requete_et_garde_les_expressions() {
         assert_eq!(termes("  Clés  rotation "), ["cles", "rotation"]);
-        assert_eq!(termes("\"rotation des clés\" point"), ["rotation des cles", "point"]);
+        assert_eq!(
+            termes("\"rotation des clés\" point"),
+            ["rotation des cles", "point"]
+        );
         assert!(termes("  \"\" ").is_empty());
     }
 
     #[test]
     fn trouve_sans_tenir_compte_des_accents_ni_de_la_casse() {
         let i = index();
-        assert_eq!(chemins(&i.chercher("VERIFIER", None, 10)), ["mssql/Sauvegardes.md"]);
-        assert_eq!(chemins(&i.chercher("crepes", None, 10)), ["Recettes/Crêpes.md"]);
+        assert_eq!(
+            chemins(&i.chercher("VERIFIER", None, 10)),
+            ["mssql/Sauvegardes.md"]
+        );
+        assert_eq!(
+            chemins(&i.chercher("crepes", None, 10)),
+            ["Recettes/Crêpes.md"]
+        );
         assert!(i.chercher("absent", None, 10).is_empty());
         assert!(i.chercher("   ", None, 10).is_empty());
     }
 
     #[test]
     fn trouve_des_fragments_de_code() {
-        assert_eq!(chemins(&index().chercher("sys.datab", None, 10)), ["mssql/Sauvegardes.md"]);
+        assert_eq!(
+            chemins(&index().chercher("sys.datab", None, 10)),
+            ["mssql/Sauvegardes.md"]
+        );
     }
 
     #[test]
     fn exige_tous_les_mots_et_classe_le_titre_en_premier() {
         let i = index();
         // « sauvegardes » est dans les deux notes pro ; le titre l'emporte sur la date.
-        assert_eq!(chemins(&i.chercher("sauvegardes", None, 10)), ["mssql/Sauvegardes.md", "Réunions/2026-12-09 - Comité sécurité.md"]);
-        assert_eq!(chemins(&i.chercher("sauvegardes rotation", None, 10)), ["Réunions/2026-12-09 - Comité sécurité.md"]);
+        assert_eq!(
+            chemins(&i.chercher("sauvegardes", None, 10)),
+            [
+                "mssql/Sauvegardes.md",
+                "Réunions/2026-12-09 - Comité sécurité.md"
+            ]
+        );
+        assert_eq!(
+            chemins(&i.chercher("sauvegardes rotation", None, 10)),
+            ["Réunions/2026-12-09 - Comité sécurité.md"]
+        );
         // Un mot peut venir du chemin et l'autre du texte.
-        assert_eq!(chemins(&i.chercher("mssql select", None, 10)), ["mssql/Sauvegardes.md"]);
-        assert_eq!(chemins(&i.chercher("\"rotation des clés\"", None, 10)).len(), 1);
+        assert_eq!(
+            chemins(&i.chercher("mssql select", None, 10)),
+            ["mssql/Sauvegardes.md"]
+        );
+        assert_eq!(
+            chemins(&i.chercher("\"rotation des clés\"", None, 10)).len(),
+            1
+        );
         assert!(i.chercher("\"clés des rotation\"", None, 10).is_empty());
     }
 
@@ -592,7 +786,14 @@ mod tests {
     fn les_extraits_situent_et_marquent_les_occurrences() {
         let r = &index().chercher("sauvegardes", None, 10)[0];
         assert_eq!(r.lignes, 2);
-        assert_eq!(r.extraits[0], Extrait { ligne: 1, texte: "# Sauvegardes".into(), marques: vec![(2, 13)] });
+        assert_eq!(
+            r.extraits[0],
+            Extrait {
+                ligne: 1,
+                texte: "# Sauvegardes".into(),
+                marques: vec![(2, 13)]
+            }
+        );
         assert_eq!(r.extraits[1].ligne, 3);
         assert_eq!(r.extraits[1].marques, [(13, 24)]);
     }
@@ -612,7 +813,12 @@ mod tests {
     #[test]
     fn releve_les_citations_sans_lien() {
         let mut i = Index::default();
-        i.definir("e", "Bases/PostgreSQL.md", "# PostgreSQL\n\nPostgreSQL est ici.\n", 0);
+        i.definir(
+            "e",
+            "Bases/PostgreSQL.md",
+            "# PostgreSQL\n\nPostgreSQL est ici.\n",
+            0,
+        );
         i.definir(
             "e",
             "Journal.md",
@@ -620,9 +826,18 @@ mod tests {
             0,
         );
         i.definir("autre", "a.md", "PostgreSQL ailleurs\n", 0);
-        let vues: Vec<(String, usize, usize, usize)> =
-            i.mentions("e", "Bases/PostgreSQL.md").into_iter().map(|m| (m.chemin, m.ligne, m.debut, m.fin)).collect();
-        assert_eq!(vues, [("Journal.md".to_string(), 4, 3, 13), ("Journal.md".to_string(), 10, 47, 57)]);
+        let vues: Vec<(String, usize, usize, usize)> = i
+            .mentions("e", "Bases/PostgreSQL.md")
+            .into_iter()
+            .map(|m| (m.chemin, m.ligne, m.debut, m.fin))
+            .collect();
+        assert_eq!(
+            vues,
+            [
+                ("Journal.md".to_string(), 4, 3, 13),
+                ("Journal.md".to_string(), 10, 47, 57)
+            ]
+        );
         // Un titre trop court n'est pas cherché.
         i.definir("e", "DB.md", "", 0);
         assert!(i.mentions("e", "DB.md").is_empty());
@@ -632,35 +847,92 @@ mod tests {
         let mut i = Index::default();
         i.definir("e", &format!("{titre}.md"), "", 0);
         i.definir("e", "source.md", texte, 0);
-        i.mentions("e", &format!("{titre}.md")).into_iter().map(|m| (m.ligne, m.debut, m.fin)).collect()
+        i.mentions("e", &format!("{titre}.md"))
+            .into_iter()
+            .map(|m| (m.ligne, m.debut, m.fin))
+            .collect()
     }
 
     #[test]
     fn une_citation_est_un_mot_entier_hors_tags_chemins_et_adresses() {
         // Refusées : mot plus long, mot composé, tag, chemin, adresse, fichier, lien, code, image.
         for refusee in [
-            "postgresqls", "apostgresql", "postgresql_conf", "postgresql-client", "pg-postgresql", "#postgresql",
-            "#bases/postgresql", "postgresql/data", "/var/postgresql", "C:\\postgresql", "moi@postgresql", "postgresql@hote",
-            "postgresql.conf", "www.postgresql", "[[PostgreSQL]]", "[[Bases/PostgreSQL|pg]]", "[[Autre|postgresql]]",
-            "`postgresql`", "[doc](https://x/postgresql)", "[postgresql](https://x)", "[la doc postgresql ici](x)", "![postgresql](postgresql.png)",
-            "https://postgresql.org/docs", "    http://postgresql", "postgresql16",
+            "postgresqls",
+            "apostgresql",
+            "postgresql_conf",
+            "postgresql-client",
+            "pg-postgresql",
+            "#postgresql",
+            "#bases/postgresql",
+            "postgresql/data",
+            "/var/postgresql",
+            "C:\\postgresql",
+            "moi@postgresql",
+            "postgresql@hote",
+            "postgresql.conf",
+            "www.postgresql",
+            "[[PostgreSQL]]",
+            "[[Bases/PostgreSQL|pg]]",
+            "[[Autre|postgresql]]",
+            "`postgresql`",
+            "[doc](https://x/postgresql)",
+            "[postgresql](https://x)",
+            "[la doc postgresql ici](x)",
+            "![postgresql](postgresql.png)",
+            "https://postgresql.org/docs",
+            "    http://postgresql",
+            "postgresql16",
         ] {
-            assert_eq!(citations("PostgreSQL", &format!("avant {refusee} après\n")), [], "{refusee}");
+            assert_eq!(
+                citations("PostgreSQL", &format!("avant {refusee} après\n")),
+                [],
+                "{refusee}"
+            );
         }
         // Acceptées, avec la ponctuation française et les accents.
         for (acceptee, debut) in [
-            ("PostgreSQL", 0), ("(postgresql)", 1), ("« PostgreSQL »", 2), ("postgresql.", 0), ("postgresql, puis", 0),
-            ("l'postgresql", 2), ("POSTGRESQL !", 0), ("**postgresql**", 2), ("- [ ] postgresql", 6), ("> postgresql", 2),
-            ("# postgresql", 2), ("| a | postgresql |", 6), ("postgresql : oui", 0), ("fin postgresql", 4),
+            ("PostgreSQL", 0),
+            ("(postgresql)", 1),
+            ("« PostgreSQL »", 2),
+            ("postgresql.", 0),
+            ("postgresql, puis", 0),
+            ("l'postgresql", 2),
+            ("POSTGRESQL !", 0),
+            ("**postgresql**", 2),
+            ("- [ ] postgresql", 6),
+            ("> postgresql", 2),
+            ("# postgresql", 2),
+            ("| a | postgresql |", 6),
+            ("postgresql : oui", 0),
+            ("fin postgresql", 4),
         ] {
-            assert_eq!(citations("PostgreSQL", &format!("{acceptee}\n")), [(1, debut, debut + 10)], "{acceptee}");
+            assert_eq!(
+                citations("PostgreSQL", &format!("{acceptee}\n")),
+                [(1, debut, debut + 10)],
+                "{acceptee}"
+            );
         }
         // Accents et casse ignorés des deux côtés ; titre à plusieurs mots et à ponctuation.
-        assert_eq!(citations("Élévation de privilèges", "voir elevation de privileges ici\n"), [(1, 5, 28)]);
-        assert_eq!(citations("C++ (avancé)", "du c++ (avance) partout\n"), [(1, 3, 15)]);
-        assert_eq!(citations("Plan 30-60-90", "le plan 30-60-90.\n"), [(1, 3, 16)]);
+        assert_eq!(
+            citations(
+                "Élévation de privilèges",
+                "voir elevation de privileges ici\n"
+            ),
+            [(1, 5, 28)]
+        );
+        assert_eq!(
+            citations("C++ (avancé)", "du c++ (avance) partout\n"),
+            [(1, 3, 15)]
+        );
+        assert_eq!(
+            citations("Plan 30-60-90", "le plan 30-60-90.\n"),
+            [(1, 3, 16)]
+        );
         // La première citation libre de la ligne, même après une citation protégée.
-        assert_eq!(citations("Redis", "[[Redis]] et `redis` puis redis enfin redis\n"), [(1, 26, 31)]);
+        assert_eq!(
+            citations("Redis", "[[Redis]] et `redis` puis redis enfin redis\n"),
+            [(1, 26, 31)]
+        );
         // Caractères hors du plan de base : les positions sont en caractères.
         assert_eq!(citations("Redis", "🚀🚀 redis 🚀\n"), [(1, 3, 8)]);
     }
@@ -668,7 +940,13 @@ mod tests {
     #[test]
     fn les_citations_ignorent_entete_et_blocs_de_code() {
         let texte = "---\ntitre: redis\n---\nredis un\n~~~\nredis\n~~~\n```sql\nredis\n```\nredis deux\n---\nredis trois\n";
-        assert_eq!(citations("Redis", texte).iter().map(|c| c.0).collect::<Vec<_>>(), [4, 11, 13]);
+        assert_eq!(
+            citations("Redis", texte)
+                .iter()
+                .map(|c| c.0)
+                .collect::<Vec<_>>(),
+            [4, 11, 13]
+        );
         // Sans en-tête, une ligne `---` plus bas est un trait, pas un en-tête.
         assert_eq!(citations("Redis", "redis\n---\nredis\n").len(), 2);
         // Un en-tête jamais fermé ne laisse rien passer, un bloc de code jamais fermé non plus.
@@ -694,8 +972,15 @@ mod tests {
     fn lier_garde_le_reste_du_texte_a_l_octet_pres() {
         // Chaque citation relevée se lie, et le texte ne change qu'à cet endroit.
         for texte in [
-            "redis", "redis\n", "a\nredis", "é🚀 redis ü\r\nfin\r\n", "\u{feff}# Redis\n", "- [ ] voir REDIS (2026-12-10)\n",
-            "| a | Redis |\n| b | rédis |\n", "x\n\n\nredis.\n\n", "[[Redis]] redis\n",
+            "redis",
+            "redis\n",
+            "a\nredis",
+            "é🚀 redis ü\r\nfin\r\n",
+            "\u{feff}# Redis\n",
+            "- [ ] voir REDIS (2026-12-10)\n",
+            "| a | Redis |\n| b | rédis |\n",
+            "x\n\n\nredis.\n\n",
+            "[[Redis]] redis\n",
         ] {
             let mut i = Index::default();
             i.definir("e", "Redis.md", "", 0);
@@ -703,14 +988,26 @@ mod tests {
             let mentions = i.mentions("e", "Redis.md");
             assert!(!mentions.is_empty(), "{texte:?}");
             for m in mentions {
-                let apres = lier(texte, m.ligne, m.debut, m.fin, "Redis", "Redis").unwrap_or_else(|| panic!("{texte:?}"));
+                let apres = lier(texte, m.ligne, m.debut, m.fin, "Redis", "Redis")
+                    .unwrap_or_else(|| panic!("{texte:?}"));
                 let lignes = |t: &str| t.split('\n').map(str::to_string).collect::<Vec<_>>();
                 let (avant_l, apres_l) = (lignes(texte), lignes(&apres));
                 assert_eq!(avant_l.len(), apres_l.len(), "{texte:?}");
                 for (n, (a, b)) in avant_l.iter().zip(&apres_l).enumerate() {
                     if n + 1 == m.ligne {
                         assert!(b.contains("[[Redis") && b.len() > a.len(), "{b:?}");
-                        assert_eq!(b.replace("[[Redis\\|", "").replace("[[Redis|", "").replace("[[", "").replace("]]", "").to_lowercase().replace('é', "e"), a.replace("[[", "").replace("]]", "").to_lowercase().replace('é', "e"));
+                        assert_eq!(
+                            b.replace("[[Redis\\|", "")
+                                .replace("[[Redis|", "")
+                                .replace("[[", "")
+                                .replace("]]", "")
+                                .to_lowercase()
+                                .replace('é', "e"),
+                            a.replace("[[", "")
+                                .replace("]]", "")
+                                .to_lowercase()
+                                .replace('é', "e")
+                        );
                     } else {
                         assert_eq!(a, b);
                     }
@@ -719,8 +1016,18 @@ mod tests {
                 let mut j = Index::default();
                 j.definir("e", "Redis.md", "", 0);
                 j.definir("e", "s.md", &apres, 0);
-                assert!(j.retroliens("e", "Redis.md").iter().any(|r| r.ligne == m.ligne), "{apres:?}");
-                assert!(!j.mentions("e", "Redis.md").iter().any(|n| n.ligne == m.ligne), "{apres:?}");
+                assert!(
+                    j.retroliens("e", "Redis.md")
+                        .iter()
+                        .any(|r| r.ligne == m.ligne),
+                    "{apres:?}"
+                );
+                assert!(
+                    !j.mentions("e", "Redis.md")
+                        .iter()
+                        .any(|n| n.ligne == m.ligne),
+                    "{apres:?}"
+                );
             }
         }
     }
@@ -729,25 +1036,77 @@ mod tests {
     fn lier_vise_la_bonne_note_parmi_des_homonymes() {
         let mut i = Index::default();
         let journal = "Retour à l'accueil du projet.\n";
-        for (chemin, texte) in [("Accueil.md", ""), ("Projets/Accueil.md", ""), ("Projets/Suivi.md", "Voir accueil.\n"), ("Journal.md", journal)] {
+        for (chemin, texte) in [
+            ("Accueil.md", ""),
+            ("Projets/Accueil.md", ""),
+            ("Projets/Suivi.md", "Voir accueil.\n"),
+            ("Journal.md", journal),
+        ] {
             i.definir("e", chemin, texte, 0);
         }
         // Depuis la racine, « Accueil » désignerait la note de la racine : le lien porte le chemin.
-        let m = i.mentions("e", "Projets/Accueil.md").into_iter().find(|m| m.chemin == "Journal.md").unwrap();
-        let apres = i.lier_mention("e", "Journal.md", journal, m.ligne, m.debut, m.fin, "Projets/Accueil.md").unwrap();
+        let m = i
+            .mentions("e", "Projets/Accueil.md")
+            .into_iter()
+            .find(|m| m.chemin == "Journal.md")
+            .unwrap();
+        let apres = i
+            .lier_mention(
+                "e",
+                "Journal.md",
+                journal,
+                m.ligne,
+                m.debut,
+                m.fin,
+                "Projets/Accueil.md",
+            )
+            .unwrap();
         assert_eq!(apres, "Retour à l'[[Projets/Accueil|accueil]] du projet.\n");
         // Depuis le même dossier, le titre seul suffit.
-        let m = i.mentions("e", "Projets/Accueil.md").into_iter().find(|m| m.chemin == "Projets/Suivi.md").unwrap();
-        let apres_suivi = i.lier_mention("e", "Projets/Suivi.md", "Voir accueil.\n", m.ligne, m.debut, m.fin, "Projets/Accueil.md").unwrap();
+        let m = i
+            .mentions("e", "Projets/Accueil.md")
+            .into_iter()
+            .find(|m| m.chemin == "Projets/Suivi.md")
+            .unwrap();
+        let apres_suivi = i
+            .lier_mention(
+                "e",
+                "Projets/Suivi.md",
+                "Voir accueil.\n",
+                m.ligne,
+                m.debut,
+                m.fin,
+                "Projets/Accueil.md",
+            )
+            .unwrap();
         assert_eq!(apres_suivi, "Voir [[Accueil|accueil]].\n");
         // Dans les deux cas, le lien écrit revient bien à la note visée, et à elle seule.
         i.definir("e", "Journal.md", &apres, 0);
         i.definir("e", "Projets/Suivi.md", &apres_suivi, 0);
-        let sources = |chemin: &str| i.retroliens("e", chemin).into_iter().map(|r| r.chemin).collect::<Vec<_>>();
-        assert_eq!(sources("Projets/Accueil.md"), ["Journal.md", "Projets/Suivi.md"]);
+        let sources = |chemin: &str| {
+            i.retroliens("e", chemin)
+                .into_iter()
+                .map(|r| r.chemin)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            sources("Projets/Accueil.md"),
+            ["Journal.md", "Projets/Suivi.md"]
+        );
         assert!(sources("Accueil.md").is_empty());
         // Le fichier a changé entre-temps : rien.
-        assert_eq!(i.lier_mention("e", "Journal.md", "autre chose\n", 1, 11, 18, "Projets/Accueil.md"), None);
+        assert_eq!(
+            i.lier_mention(
+                "e",
+                "Journal.md",
+                "autre chose\n",
+                1,
+                11,
+                18,
+                "Projets/Accueil.md"
+            ),
+            None
+        );
     }
 
     #[test]
@@ -760,7 +1119,9 @@ mod tests {
         // Même casse : lien simple. Dans un tableau, la barre du libellé est échappée.
         let apres = lier(texte, 3, 15, 25, "PostgreSQL", "PostgreSQL").unwrap();
         assert!(apres.ends_with("| Base | Été à [[PostgreSQL]] |\n"));
-        assert!(lier(texte, 3, 15, 25, "PostgreSQL", "Bases/PostgreSQL").unwrap().contains("[[Bases/PostgreSQL\\|PostgreSQL]]"));
+        assert!(lier(texte, 3, 15, 25, "PostgreSQL", "Bases/PostgreSQL")
+            .unwrap()
+            .contains("[[Bases/PostgreSQL\\|PostgreSQL]]"));
         // La ligne a changé depuis : rien n'est touché.
         assert_eq!(lier(texte, 1, 0, 10, "PostgreSQL", "PostgreSQL"), None);
         assert_eq!(lier(texte, 2, 20, 30, "PostgreSQL", "PostgreSQL"), None);
@@ -772,17 +1133,41 @@ mod tests {
         let mut i = Index::default();
         i.definir("e", "Plan.md", "le plan\n", 0);
         i.definir("e", "Projets/Plan.md", "autre plan, voir [[Plan]]\n", 0);
-        i.definir("e", "Projets/a.md", "# A\n\nvoir [[plan]] et [[Plan|encore]]\n", 0);
-        i.definir("e", "b.md", "- lire [[PLAN#Étapes]]\n- et [[Projets/Plan]]\n", 0);
+        i.definir(
+            "e",
+            "Projets/a.md",
+            "# A\n\nvoir [[plan]] et [[Plan|encore]]\n",
+            0,
+        );
+        i.definir(
+            "e",
+            "b.md",
+            "- lire [[PLAN#Étapes]]\n- et [[Projets/Plan]]\n",
+            0,
+        );
         i.definir("autre", "c.md", "[[Plan]]\n", 0);
         // Depuis « Projets », le titre seul désigne la note du même dossier.
         assert_eq!(
             i.retroliens("e", "Plan.md"),
-            [Retrolien { chemin: "b.md".into(), ligne: 1, texte: "- lire [[PLAN#Étapes]]".into() }]
+            [Retrolien {
+                chemin: "b.md".into(),
+                ligne: 1,
+                texte: "- lire [[PLAN#Étapes]]".into()
+            }]
         );
-        let vers_projet: Vec<(String, usize)> =
-            i.retroliens("e", "Projets/Plan.md").into_iter().map(|r| (r.chemin, r.ligne)).collect();
-        assert_eq!(vers_projet, [("Projets/Plan.md".into(), 1), ("Projets/a.md".into(), 3), ("b.md".into(), 2)]);
+        let vers_projet: Vec<(String, usize)> = i
+            .retroliens("e", "Projets/Plan.md")
+            .into_iter()
+            .map(|r| (r.chemin, r.ligne))
+            .collect();
+        assert_eq!(
+            vers_projet,
+            [
+                ("Projets/Plan.md".into(), 1),
+                ("Projets/a.md".into(), 3),
+                ("b.md".into(), 2)
+            ]
+        );
         assert!(i.retroliens("autre", "Plan.md").is_empty());
     }
 
@@ -791,33 +1176,74 @@ mod tests {
         let mut i = Index::default();
         i.definir("pro", "Projets/Plan.md", "le plan\n", 0);
         i.definir("pro", "a.md", "[[Plan]]\n", 0);
-        i.definir("perso", "b.md", "voir [[Pro:Plan]] et [[pro:Projets/Plan|le plan]]\n\npuis [[Travail : plan#Étapes]]\n", 0);
-        i.definir("perso", "c.md", "[[Plan]] [[autres:Plan]] [[pro:Absente]]\n", 0);
+        i.definir(
+            "perso",
+            "b.md",
+            "voir [[Pro:Plan]] et [[pro:Projets/Plan|le plan]]\n\npuis [[Travail : plan#Étapes]]\n",
+            0,
+        );
+        i.definir(
+            "perso",
+            "c.md",
+            "[[Plan]] [[autres:Plan]] [[pro:Absente]]\n",
+            0,
+        );
         let espaces: Vec<(String, String)> =
-            [("pro", "Travail"), ("perso", "Maison"), ("autres", "pro")].map(|(a, b)| (a.into(), b.into())).to_vec();
+            [("pro", "Travail"), ("perso", "Maison"), ("autres", "pro")]
+                .map(|(a, b)| (a.into(), b.into()))
+                .to_vec();
         // « pro » est l'identifiant d'un espace et le nom d'un autre : l'identifiant l'emporte.
-        assert!(i.retroliens_externes("autres", &espaces, "Projets/Plan.md").is_empty());
+        assert!(i
+            .retroliens_externes("autres", &espaces, "Projets/Plan.md")
+            .is_empty());
         let trouves: Vec<(String, String, usize)> = i
             .retroliens_externes("pro", &espaces, "Projets/Plan.md")
             .into_iter()
             .map(|(e, r)| (e, r.chemin, r.ligne))
             .collect();
-        assert_eq!(trouves, [("perso".into(), "b.md".into(), 1), ("perso".into(), "b.md".into(), 3)]);
+        assert_eq!(
+            trouves,
+            [
+                ("perso".into(), "b.md".into(), 1),
+                ("perso".into(), "b.md".into(), 3)
+            ]
+        );
     }
 
     #[test]
     fn compte_les_tags_et_retrouve_leurs_notes() {
         let mut i = Index::default();
-        i.definir("pro", "a.md", "---\ntags: [mssql, prod]\n---\n#projet/alpha\n", 0);
+        i.definir(
+            "pro",
+            "a.md",
+            "---\ntags: [mssql, prod]\n---\n#projet/alpha\n",
+            0,
+        );
         i.definir("pro", "b.md", "#MSSQL et #projet\n", 0);
         i.definir("perso", "c.md", "#mssql\n", 0);
-        let comptes = |e| i.tags(e).into_iter().map(|t| (t.tag, t.notes)).collect::<Vec<_>>();
+        let comptes = |e| {
+            i.tags(e)
+                .into_iter()
+                .map(|t| (t.tag, t.notes))
+                .collect::<Vec<_>>()
+        };
         assert_eq!(comptes(None)[0], ("mssql".to_string(), 3));
         assert_eq!(
             comptes(Some("pro")),
-            [("mssql".into(), 2), ("prod".into(), 1), ("projet".into(), 1), ("projet/alpha".into(), 1)]
+            [
+                ("mssql".into(), 2),
+                ("prod".into(), 1),
+                ("projet".into(), 1),
+                ("projet/alpha".into(), 1)
+            ]
         );
-        assert_eq!(i.notes_du_tag("#Projet", None).iter().map(|n| n.chemin.as_str()).collect::<Vec<_>>(), ["a.md", "b.md"]);
+        assert_eq!(
+            i.notes_du_tag("#Projet", None)
+                .iter()
+                .map(|n| n.chemin.as_str())
+                .collect::<Vec<_>>(),
+            ["a.md", "b.md"]
+        );
         assert_eq!(i.notes_du_tag("mssql", Some("perso")).len(), 1);
         assert!(i.notes_du_tag("pro", None).is_empty());
     }
@@ -846,7 +1272,13 @@ mod tests {
         fs::rename(d.path().join("Projets"), d.path().join("Archives")).unwrap();
         i.actualiser("e", d.path(), "Projets");
         i.actualiser("e", d.path(), "Archives");
-        assert_eq!(i.notes().iter().map(|n| n.chemin.as_str()).collect::<Vec<_>>(), ["Archives/a.md", "Archives/b.md"]);
+        assert_eq!(
+            i.notes()
+                .iter()
+                .map(|n| n.chemin.as_str())
+                .collect::<Vec<_>>(),
+            ["Archives/a.md", "Archives/b.md"]
+        );
 
         fs::remove_file(d.path().join("Archives/b.md")).unwrap();
         i.actualiser("e", d.path(), "Archives/b.md");

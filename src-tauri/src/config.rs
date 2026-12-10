@@ -89,10 +89,12 @@ pub fn dossier_config() -> Resultat<PathBuf> {
     }
     if cfg!(windows) {
         // `%APPDATA%\Carnet`, à défaut le dossier habituel sous le dossier personnel.
-        return Ok(match std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
-            Some(donnees) => PathBuf::from(donnees).join("Carnet"),
-            None => domicile()?.join("AppData").join("Roaming").join("Carnet"),
-        });
+        return Ok(
+            match std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
+                Some(donnees) => PathBuf::from(donnees).join("Carnet"),
+                None => domicile()?.join("AppData").join("Roaming").join("Carnet"),
+            },
+        );
     }
     Ok(domicile()?.join("Library/Application Support/Carnet"))
 }
@@ -163,7 +165,11 @@ mod tests {
     #[test]
     fn une_config_ancienne_recoit_le_delai_par_defaut() {
         let d = tempfile::tempdir().unwrap();
-        fs::write(d.path().join("config.json"), r#"{"espaces":[],"espace_actif":null}"#).unwrap();
+        fs::write(
+            d.path().join("config.json"),
+            r#"{"espaces":[],"espace_actif":null}"#,
+        )
+        .unwrap();
         let config = charger(d.path()).unwrap();
         assert_eq!(config.inactivite_minutes, 5);
         assert_eq!(config.raccourci_reunion, "CmdOrCtrl+Shift+M");

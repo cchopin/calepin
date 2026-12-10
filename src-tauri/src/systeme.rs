@@ -25,7 +25,9 @@ pub fn commande(programme: impl AsRef<OsStr>) -> Command {
 pub fn curl() -> PathBuf {
     #[cfg(windows)]
     {
-        let racine = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        let racine = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
         racine.join("System32").join("curl.exe")
     }
     #[cfg(not(windows))]
@@ -40,7 +42,9 @@ pub fn commande_ssh() -> String {
     const OPTIONS: &str = "-o BatchMode=yes -o ConnectTimeout=15";
     #[cfg(windows)]
     {
-        let racine = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        let racine = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
         let ssh = racine.join("System32").join("OpenSSH").join("ssh.exe");
         if ssh.is_file() {
             return format!("'{}' {OPTIONS}", pour_git(&ssh));
@@ -54,7 +58,10 @@ pub fn commande_ssh() -> String {
 pub fn pour_git(chemin: &Path) -> String {
     let texte = chemin.to_string_lossy();
     if cfg!(windows) {
-        texte.strip_prefix(r"\\?\").unwrap_or(&texte).replace('\\', "/")
+        texte
+            .strip_prefix(r"\\?\")
+            .unwrap_or(&texte)
+            .replace('\\', "/")
     } else {
         texte.into_owned()
     }
@@ -64,8 +71,11 @@ pub fn pour_git(chemin: &Path) -> String {
 pub const CET_ORDINATEUR: &str = if cfg!(windows) { "ce PC" } else { "ce Mac" };
 
 /// Assistant d'identification de Git : il range les identifiants https dans le coffre du système.
-pub const ASSISTANT_GIT: &str =
-    if cfg!(windows) { "credential.helper=manager" } else { "credential.helper=osxkeychain" };
+pub const ASSISTANT_GIT: &str = if cfg!(windows) {
+    "credential.helper=manager"
+} else {
+    "credential.helper=osxkeychain"
+};
 
 /// Crée un dossier que l'utilisateur est seul à pouvoir lire. Sous Windows, le dossier temporaire
 /// est déjà propre à la session.
@@ -125,7 +135,9 @@ pub mod coffre {
                 .output()
                 .map_err(|e| Erreur::message(format!("Trousseau inaccessible : {e}")))?;
             if sortie.status.success() {
-                Ok(Some(String::from_utf8_lossy(&sortie.stdout).trim().to_string()))
+                Ok(Some(
+                    String::from_utf8_lossy(&sortie.stdout).trim().to_string(),
+                ))
             } else if sortie.status.code() == Some(44) {
                 Ok(None) // élément absent
             } else {
@@ -146,7 +158,10 @@ pub mod coffre {
                 .spawn()
                 .map_err(|e| Erreur::message(format!("Trousseau inaccessible : {e}")))?;
             if let Some(mut entree) = enfant.stdin.take() {
-                writeln!(entree, "add-generic-password -U -s {service} -a {compte} -w {secret}")?;
+                writeln!(
+                    entree,
+                    "add-generic-password -U -s {service} -a {compte} -w {secret}"
+                )?;
             }
             enfant.wait()?;
             Ok(())
@@ -165,22 +180,27 @@ pub mod coffre {
         use super::*;
 
         fn entree(service: &str, compte: &str) -> Resultat<keyring::Entry> {
-            keyring::Entry::new(service, compte)
-                .map_err(|e| Erreur::message(format!("Gestionnaire d'identification inaccessible : {e}")))
+            keyring::Entry::new(service, compte).map_err(|e| {
+                Erreur::message(format!("Gestionnaire d'identification inaccessible : {e}"))
+            })
         }
 
         pub fn lire(service: &str, compte: &str) -> Resultat<Option<String>> {
             match entree(service, compte)?.get_password() {
                 Ok(secret) => Ok(Some(secret.trim().to_string())),
                 Err(keyring::Error::NoEntry) => Ok(None),
-                Err(e) => Err(Erreur::message(format!("lecture du Gestionnaire d'identification refusée : {e}"))),
+                Err(e) => Err(Erreur::message(format!(
+                    "lecture du Gestionnaire d'identification refusée : {e}"
+                ))),
             }
         }
 
         pub fn ecrire(service: &str, compte: &str, secret: &str) -> Resultat<()> {
-            entree(service, compte)?
-                .set_password(secret)
-                .map_err(|e| Erreur::message(format!("écriture dans le Gestionnaire d'identification refusée : {e}")))
+            entree(service, compte)?.set_password(secret).map_err(|e| {
+                Erreur::message(format!(
+                    "écriture dans le Gestionnaire d'identification refusée : {e}"
+                ))
+            })
         }
 
         pub fn supprimer(service: &str, compte: &str) {
@@ -210,7 +230,11 @@ pub mod coffre {
     pub use natif::{ecrire, lire, supprimer};
 
     /// Nom du coffre, pour les messages.
-    pub const NOM: &str = if cfg!(windows) { "Gestionnaire d'identification" } else { "Trousseau" };
+    pub const NOM: &str = if cfg!(windows) {
+        "Gestionnaire d'identification"
+    } else {
+        "Trousseau"
+    };
 }
 
 #[cfg(test)]
@@ -220,9 +244,15 @@ mod tests {
     #[test]
     fn chemin_pour_git() {
         if cfg!(windows) {
-            assert_eq!(pour_git(Path::new(r"\\?\C:\Users\moi\Carnet\carnet.exe")), "C:/Users/moi/Carnet/carnet.exe");
+            assert_eq!(
+                pour_git(Path::new(r"\\?\C:\Users\moi\Carnet\carnet.exe")),
+                "C:/Users/moi/Carnet/carnet.exe"
+            );
         } else {
-            assert_eq!(pour_git(Path::new("/Applications/Carnet.app")), "/Applications/Carnet.app");
+            assert_eq!(
+                pour_git(Path::new("/Applications/Carnet.app")),
+                "/Applications/Carnet.app"
+            );
         }
     }
 
@@ -232,12 +262,20 @@ mod tests {
         let dossier = d.path().join("prive");
         creer_dossier_prive(&dossier).unwrap();
         let fichier = dossier.join("cle");
-        reserver(fs::OpenOptions::new().write(true).create_new(true)).open(&fichier).unwrap();
+        reserver(fs::OpenOptions::new().write(true).create_new(true))
+            .open(&fichier)
+            .unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(fs::metadata(&dossier).unwrap().permissions().mode() & 0o777, 0o700);
-            assert_eq!(fs::metadata(&fichier).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                fs::metadata(&dossier).unwrap().permissions().mode() & 0o777,
+                0o700
+            );
+            assert_eq!(
+                fs::metadata(&fichier).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
         }
         assert!(!droit_d_execution(&fichier));
     }

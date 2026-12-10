@@ -9,9 +9,21 @@ use chrono::{Datelike, NaiveDate, NaiveDateTime};
 use crate::erreur::{Erreur, Resultat};
 use crate::reunions::appliquer_modele;
 
-const JOURS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const JOURS: [&str; 7] = [
+    "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche",
+];
 const MOIS: [&str; 12] = [
-    "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
     "décembre",
 ];
 
@@ -20,7 +32,11 @@ pub const BOITE: &str = "Inbox.md";
 
 /// « Mercredi 9 décembre 2026 ».
 pub fn date_longue(date: NaiveDate) -> String {
-    let jour = if date.day() == 1 { "1er".to_string() } else { date.day().to_string() };
+    let jour = if date.day() == 1 {
+        "1er".to_string()
+    } else {
+        date.day().to_string()
+    };
     format!(
         "{} {} {} {}",
         JOURS[date.weekday().num_days_from_monday() as usize],
@@ -65,7 +81,11 @@ pub fn capturer(racine: &Path, texte: &str, maintenant: NaiveDateTime) -> Result
         return Err(Erreur::message("rien à ajouter"));
     }
     // Une puce par capture ; les lignes suivantes restent dans la puce.
-    let mut entree = format!("- {} : {}\n", maintenant.format("%Y-%m-%d %H:%M"), lignes[0]);
+    let mut entree = format!(
+        "- {} : {}\n",
+        maintenant.format("%Y-%m-%d %H:%M"),
+        lignes[0]
+    );
     for ligne in &lignes[1..] {
         entree.push_str(if ligne.is_empty() { "" } else { "  " });
         entree.push_str(ligne);
@@ -77,7 +97,11 @@ pub fn capturer(racine: &Path, texte: &str, maintenant: NaiveDateTime) -> Result
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => "# Inbox\n\n".to_string(),
         Err(e) => return Err(e.into()),
     };
-    let separateur = if existant.is_empty() || existant.ends_with('\n') { "" } else { "\n" };
+    let separateur = if existant.is_empty() || existant.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
     crate::fichiers::ecrire(racine, BOITE, &format!("{existant}{separateur}{entree}"))
 }
 
@@ -91,8 +115,14 @@ mod tests {
 
     #[test]
     fn ecrit_la_date_en_toutes_lettres() {
-        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2026, 12, 9).unwrap()), "Mercredi 9 décembre 2026");
-        assert_eq!(date_longue(NaiveDate::from_ymd_opt(2027, 8, 1).unwrap()), "Dimanche 1er août 2027");
+        assert_eq!(
+            date_longue(NaiveDate::from_ymd_opt(2026, 12, 9).unwrap()),
+            "Mercredi 9 décembre 2026"
+        );
+        assert_eq!(
+            date_longue(NaiveDate::from_ymd_opt(2027, 8, 1).unwrap()),
+            "Dimanche 1er août 2027"
+        );
     }
 
     #[test]
@@ -100,28 +130,52 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let chemin = ouvrir(d.path(), quand("2026-12-09T08:30")).unwrap();
         assert_eq!(chemin, "Journal/2026/2026-12-09.md");
-        assert_eq!(fs::read_to_string(d.path().join(&chemin)).unwrap(), "# Mercredi 9 décembre 2026\n\n");
+        assert_eq!(
+            fs::read_to_string(d.path().join(&chemin)).unwrap(),
+            "# Mercredi 9 décembre 2026\n\n"
+        );
         fs::write(d.path().join(&chemin), "mes notes").unwrap();
         assert_eq!(ouvrir(d.path(), quand("2026-12-09T17:00")).unwrap(), chemin);
-        assert_eq!(fs::read_to_string(d.path().join(&chemin)).unwrap(), "mes notes");
-        assert_eq!(ouvrir(d.path(), quand("2027-01-01T00:05")).unwrap(), "Journal/2027/2027-01-01.md");
+        assert_eq!(
+            fs::read_to_string(d.path().join(&chemin)).unwrap(),
+            "mes notes"
+        );
+        assert_eq!(
+            ouvrir(d.path(), quand("2027-01-01T00:05")).unwrap(),
+            "Journal/2027/2027-01-01.md"
+        );
     }
 
     #[test]
     fn le_journal_suit_le_modele_de_l_espace() {
         let d = tempfile::tempdir().unwrap();
         fs::create_dir_all(d.path().join(".carnet/modeles")).unwrap();
-        fs::write(d.path().join(".carnet/modeles/journal.md"), "# {{date}}\n\n## Fait\n").unwrap();
+        fs::write(
+            d.path().join(".carnet/modeles/journal.md"),
+            "# {{date}}\n\n## Fait\n",
+        )
+        .unwrap();
         let chemin = ouvrir(d.path(), quand("2026-12-09T08:30")).unwrap();
-        assert_eq!(fs::read_to_string(d.path().join(chemin)).unwrap(), "# 2026-12-09\n\n## Fait\n");
+        assert_eq!(
+            fs::read_to_string(d.path().join(chemin)).unwrap(),
+            "# 2026-12-09\n\n## Fait\n"
+        );
     }
 
     #[test]
     fn la_capture_s_ajoute_a_la_fin_de_la_boite() {
         let d = tempfile::tempdir().unwrap();
         capturer(d.path(), "  rappeler Paul  \n", quand("2026-12-09T09:05")).unwrap();
-        assert_eq!(fs::read_to_string(d.path().join(BOITE)).unwrap(), "# Inbox\n\n- 2026-12-09 09:05 : rappeler Paul\n");
-        capturer(d.path(), "idée\n\nsur deux paragraphes", quand("2026-12-09T09:10")).unwrap();
+        assert_eq!(
+            fs::read_to_string(d.path().join(BOITE)).unwrap(),
+            "# Inbox\n\n- 2026-12-09 09:05 : rappeler Paul\n"
+        );
+        capturer(
+            d.path(),
+            "idée\n\nsur deux paragraphes",
+            quand("2026-12-09T09:10"),
+        )
+        .unwrap();
         assert_eq!(
             fs::read_to_string(d.path().join(BOITE)).unwrap(),
             "# Inbox\n\n- 2026-12-09 09:05 : rappeler Paul\n- 2026-12-09 09:10 : idée\n\n  sur deux paragraphes\n"
@@ -134,6 +188,9 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         fs::write(d.path().join(BOITE), "déjà là").unwrap();
         capturer(d.path(), "suite", quand("2026-12-09T09:05")).unwrap();
-        assert_eq!(fs::read_to_string(d.path().join(BOITE)).unwrap(), "déjà là\n- 2026-12-09 09:05 : suite\n");
+        assert_eq!(
+            fs::read_to_string(d.path().join(BOITE)).unwrap(),
+            "déjà là\n- 2026-12-09 09:05 : suite\n"
+        );
     }
 }

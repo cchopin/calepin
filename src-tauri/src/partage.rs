@@ -71,9 +71,15 @@ fn empreinte(titre: &str, fichier: &str, contenu: &str, images: &[Image]) -> Str
         .chain_update(contenu.as_bytes());
     // Le nom d'une image vient de son contenu : une image remplacée change l'empreinte.
     for image in images {
-        condense = condense.chain_update([0]).chain_update(image.nom.as_bytes());
+        condense = condense
+            .chain_update([0])
+            .chain_update(image.nom.as_bytes());
     }
-    condense.finalize().iter().map(|o| format!("{o:02x}")).collect()
+    condense
+        .finalize()
+        .iter()
+        .map(|o| format!("{o:02x}"))
+        .collect()
 }
 
 // --- Images jointes ---
@@ -98,22 +104,35 @@ pub fn image_partageable(racine: &Path, chemin: &str) -> bool {
 pub fn lire_images(racine: &Path, chemins: &[String]) -> Resultat<Vec<Image>> {
     use sha2::{Digest, Sha256};
     if chemins.len() > IMAGES_MAX {
-        return Err(Erreur::message(format!("cette note a plus de {IMAGES_MAX} images : elle ne peut pas être partagée par un lien")));
+        return Err(Erreur::message(format!(
+            "cette note a plus de {IMAGES_MAX} images : elle ne peut pas être partagée par un lien"
+        )));
     }
     chemins
         .iter()
         .map(|chemin| {
             let extension = chemin.rsplit('.').next().unwrap_or("").to_lowercase();
             if !EXTENSIONS_IMAGE.contains(&extension.as_str()) {
-                return Err(Erreur::message(format!("« {chemin} » n'est pas une image que le lien peut montrer")));
+                return Err(Erreur::message(format!(
+                    "« {chemin} » n'est pas une image que le lien peut montrer"
+                )));
             }
             let fichier = crate::fichiers::resoudre(racine, chemin)?;
             if fs::metadata(&fichier)?.len() > IMAGE_MAX {
-                return Err(Erreur::message(format!("l'image « {chemin} » dépasse 10 Mo : elle ne peut pas être partagée")));
+                return Err(Erreur::message(format!(
+                    "l'image « {chemin} » dépasse 10 Mo : elle ne peut pas être partagée"
+                )));
             }
             let octets = fs::read(&fichier)?;
-            let condense: String = Sha256::digest(&octets).iter().take(10).map(|o| format!("{o:02x}")).collect();
-            Ok(Image { nom: format!("image-{condense}.{extension}"), octets })
+            let condense: String = Sha256::digest(&octets)
+                .iter()
+                .take(10)
+                .map(|o| format!("{o:02x}"))
+                .collect();
+            Ok(Image {
+                nom: format!("image-{condense}.{extension}"),
+                octets,
+            })
         })
         .collect()
 }
@@ -121,7 +140,9 @@ pub fn lire_images(racine: &Path, chemins: &[String]) -> Resultat<Vec<Image>> {
 /// Adresse d'un fichier du gist, lisible par quiconque a le lien.
 fn adresse_image(url: &str, nom: &str) -> String {
     match url.strip_prefix("https://gist.github.com/") {
-        Some(reste) if reste.contains('/') => format!("https://gist.githubusercontent.com/{reste}/raw/{nom}"),
+        Some(reste) if reste.contains('/') => {
+            format!("https://gist.githubusercontent.com/{reste}/raw/{nom}")
+        }
         _ => format!("{url}/raw/{nom}"),
     }
 }
@@ -131,7 +152,10 @@ fn avec_adresses(contenu: &str, url: &str, images: &[Image]) -> String {
     let mut texte = contenu.to_string();
     // Du dernier au premier : la marque 1 n'est pas prise dans la marque 10.
     for (n, image) in images.iter().enumerate().rev() {
-        texte = texte.replace(&format!("{MARQUE_IMAGE}{n}/"), &adresse_image(url, &image.nom));
+        texte = texte.replace(
+            &format!("{MARQUE_IMAGE}{n}/"),
+            &adresse_image(url, &image.nom),
+        );
     }
     texte
 }
@@ -148,8 +172,12 @@ struct DossierTemporaire(PathBuf);
 
 impl DossierTemporaire {
     fn creer() -> Resultat<Self> {
-        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        let dossier = std::env::temp_dir().join(format!("carnet-gist-{}-{unique}", std::process::id()));
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dossier =
+            std::env::temp_dir().join(format!("carnet-gist-{}-{unique}", std::process::id()));
         crate::systeme::creer_dossier_prive(&dossier)?;
         Ok(DossierTemporaire(dossier))
     }
@@ -165,7 +193,9 @@ fn base64(octets: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut sortie = String::new();
     for bloc in octets.chunks(3) {
-        let n = (bloc[0] as u32) << 16 | (*bloc.get(1).unwrap_or(&0) as u32) << 8 | *bloc.get(2).unwrap_or(&0) as u32;
+        let n = (bloc[0] as u32) << 16
+            | (*bloc.get(1).unwrap_or(&0) as u32) << 8
+            | *bloc.get(2).unwrap_or(&0) as u32;
         for i in 0..4 {
             if i <= bloc.len() {
                 sortie.push(ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char);
@@ -181,16 +211,29 @@ impl Client {
     /// Git vers le dépôt d'un gist. Le token passe par l'environnement, jamais par les arguments,
     /// et ni la configuration Git de l'utilisateur ni son Trousseau ne sont consultés.
     fn git(&self, dossier: &Path, args: &[&str]) -> Resultat<String> {
-        let autorisation = format!("Authorization: Basic {}", base64(format!("x-access-token:{}", self.token).as_bytes()));
+        let autorisation = format!(
+            "Authorization: Basic {}",
+            base64(format!("x-access-token:{}", self.token).as_bytes())
+        );
         let sortie = crate::systeme::commande("git")
             .current_dir(dossier)
-            .args(["-c", "user.name=Carnet", "-c", "user.email=carnet@localhost", "-c", "core.quotepath=false"])
+            .args([
+                "-c",
+                "user.name=Carnet",
+                "-c",
+                "user.email=carnet@localhost",
+                "-c",
+                "core.quotepath=false",
+            ])
             .args(args)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_CONFIG_COUNT", "1")
-            .env("GIT_CONFIG_KEY_0", "http.https://gist.github.com/.extraheader")
+            .env(
+                "GIT_CONFIG_KEY_0",
+                "http.https://gist.github.com/.extraheader",
+            )
             .env("GIT_CONFIG_VALUE_0", autorisation)
             .stdin(Stdio::null())
             .output()
@@ -198,8 +241,14 @@ impl Client {
         if !sortie.status.success() {
             let detail = String::from_utf8_lossy(&sortie.stderr).replace(&self.token, "***");
             let lignes = || detail.lines().map(str::trim).filter(|l| !l.is_empty());
-            let detail = lignes().find(|l| l.starts_with("fatal:")).or_else(|| lignes().last()).unwrap_or("").to_string();
-            return Err(Erreur::message(format!("GitHub n'a pas accepté les images de la note ({detail})")));
+            let detail = lignes()
+                .find(|l| l.starts_with("fatal:"))
+                .or_else(|| lignes().last())
+                .unwrap_or("")
+                .to_string();
+            return Err(Erreur::message(format!(
+                "GitHub n'a pas accepté les images de la note ({detail})"
+            )));
         }
         Ok(String::from_utf8_lossy(&sortie.stdout).into_owned())
     }
@@ -209,8 +258,13 @@ impl Client {
         let travail = DossierTemporaire::creer()?;
         let depot = travail.0.join("gist");
         let source = format!("{}/{id}.git", self.depots);
-        let cible = depot.to_str().ok_or_else(|| Erreur::message("dossier temporaire inutilisable"))?;
-        self.git(&travail.0, &["clone", "--quiet", "--depth", "1", &source, cible])?;
+        let cible = depot
+            .to_str()
+            .ok_or_else(|| Erreur::message("dossier temporaire inutilisable"))?;
+        self.git(
+            &travail.0,
+            &["clone", "--quiet", "--depth", "1", &source, cible],
+        )?;
         for entree in fs::read_dir(&depot)? {
             let nom = entree?.file_name().to_string_lossy().into_owned();
             if nom.starts_with("image-") && !images.iter().any(|i| i.nom == nom) {
@@ -221,7 +275,11 @@ impl Client {
             fs::write(depot.join(&image.nom), &image.octets)?;
         }
         self.git(&depot, &["add", "--all"])?;
-        if self.git(&depot, &["status", "--porcelain"])?.trim().is_empty() {
+        if self
+            .git(&depot, &["status", "--porcelain"])?
+            .trim()
+            .is_empty()
+        {
             return Ok(());
         }
         self.git(&depot, &["commit", "--quiet", "-m", "Images de la note"])?;
@@ -257,7 +315,11 @@ fn enregistrer(racine: &Path, registre: &Registre) -> Resultat<()> {
         };
     }
     fs::create_dir_all(racine.join(".carnet"))?;
-    crate::fichiers::ecrire(racine, REGISTRE, &(serde_json::to_string_pretty(registre)? + "\n"))
+    crate::fichiers::ecrire(
+        racine,
+        REGISTRE,
+        &(serde_json::to_string_pretty(registre)? + "\n"),
+    )
 }
 
 /// Une note partagée de l'espace.
@@ -275,7 +337,11 @@ pub fn lister(racine: &Path) -> Resultat<Vec<Inscrit>> {
         .into_iter()
         .map(|(chemin, partage)| {
             let existe = crate::fichiers::resoudre(racine, &chemin).is_ok_and(|f| f.is_file());
-            Inscrit { chemin, partage, existe }
+            Inscrit {
+                chemin,
+                partage,
+                existe,
+            }
         })
         .collect())
 }
@@ -315,14 +381,19 @@ pub mod token {
     const COMPTE: &str = "github";
 
     fn dossier_essai() -> Option<PathBuf> {
-        std::env::var_os(crate::chiffrement::VARIABLE_TROUSSEAU).filter(|v| !v.is_empty()).map(PathBuf::from)
+        std::env::var_os(crate::chiffrement::VARIABLE_TROUSSEAU)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
     }
 
     /// Un token GitHub ne contient que des lettres, des chiffres et des tirets bas. Rien d'autre
     /// n'est accepté : il est écrit dans des commandes lues par `security` et par `curl`.
     pub fn valider(token: &str) -> Resultat<&str> {
         let token = token.trim();
-        if token.len() < 20 || token.len() > 255 || !token.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        if token.len() < 20
+            || token.len() > 255
+            || !token.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
             return Err(Erreur::message(
                 "ce texte ne ressemble pas à un token GitHub : il commence par ghp_ ou github_pat_",
             ));
@@ -348,7 +419,9 @@ pub mod token {
 
     pub(super) fn lire_dans(essai: Option<&Path>) -> Resultat<Option<String>> {
         if let Some(dossier) = essai {
-            return Ok(fs::read_to_string(fichier(dossier)).ok().map(|s| s.trim().to_string()));
+            return Ok(fs::read_to_string(fichier(dossier))
+                .ok()
+                .map(|s| s.trim().to_string()));
         }
         crate::systeme::coffre::lire(SERVICE, COMPTE)
     }
@@ -362,7 +435,10 @@ pub mod token {
             crate::systeme::coffre::ecrire(SERVICE, COMPTE, token)?;
         }
         if lire_dans(essai)?.as_deref() != Some(token) {
-            return Err(Erreur::message(format!("le token n'a pas pu être enregistré dans le {}", crate::systeme::coffre::NOM)));
+            return Err(Erreur::message(format!(
+                "le token n'a pas pu être enregistré dans le {}",
+                crate::systeme::coffre::NOM
+            )));
         }
         Ok(())
     }
@@ -398,9 +474,17 @@ struct Temporaire(PathBuf);
 
 impl Temporaire {
     fn creer(contenu: &[u8]) -> Resultat<Self> {
-        let instant = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        let chemin = std::env::temp_dir().join(format!("carnet-partage-{}-{instant}.json", std::process::id()));
-        let mut fichier = crate::systeme::reserver(fs::OpenOptions::new().write(true).create_new(true)).open(&chemin)?;
+        let instant = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let chemin = std::env::temp_dir().join(format!(
+            "carnet-partage-{}-{instant}.json",
+            std::process::id()
+        ));
+        let mut fichier =
+            crate::systeme::reserver(fs::OpenOptions::new().write(true).create_new(true))
+                .open(&chemin)?;
         let garde = Temporaire(chemin);
         fichier.write_all(contenu)?;
         Ok(garde)
@@ -418,7 +502,10 @@ fn citer(valeur: &str) -> Resultat<String> {
     if valeur.chars().any(|c| c.is_control()) {
         return Err(Erreur::message("valeur inattendue dans la requête"));
     }
-    Ok(format!("\"{}\"", valeur.replace('\\', "\\\\").replace('"', "\\\"")))
+    Ok(format!(
+        "\"{}\"",
+        valeur.replace('\\', "\\\\").replace('"', "\\\"")
+    ))
 }
 
 /// Sépare les en-têtes du corps. Une réponse peut commencer par plusieurs blocs d'en-têtes
@@ -426,7 +513,10 @@ fn citer(valeur: &str) -> Resultat<String> {
 fn decouper(mut texte: &str) -> (String, &str) {
     let mut entetes = String::new();
     while texte.starts_with("HTTP/") {
-        let Some((bloc, reste)) = texte.split_once("\r\n\r\n").or_else(|| texte.split_once("\n\n")) else {
+        let Some((bloc, reste)) = texte
+            .split_once("\r\n\r\n")
+            .or_else(|| texte.split_once("\n\n"))
+        else {
             return (texte.to_string(), "");
         };
         entetes = bloc.to_string();
@@ -445,15 +535,28 @@ fn entete<'a>(entetes: &'a str, nom: &str) -> Option<&'a str> {
 impl Client {
     /// Client pour GitHub, avec le token du Trousseau.
     pub fn reel() -> Resultat<Self> {
-        let token = token::lire()?
-            .ok_or_else(|| Erreur::message("aucun token GitHub pour le partage : donnez-en un dans le dialogue de partage"))?;
+        let token = token::lire()?.ok_or_else(|| {
+            Erreur::message(
+                "aucun token GitHub pour le partage : donnez-en un dans le dialogue de partage",
+            )
+        })?;
         Self::avec(&token)
     }
 
     pub fn avec(token: &str) -> Resultat<Self> {
-        let base = std::env::var(VARIABLE_API).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| API.to_string());
-        let depots = std::env::var(VARIABLE_DEPOTS).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| DEPOTS.to_string());
-        Ok(Client { base, depots, token: token::valider(token)?.to_string() })
+        let base = std::env::var(VARIABLE_API)
+            .ok()
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| API.to_string());
+        let depots = std::env::var(VARIABLE_DEPOTS)
+            .ok()
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| DEPOTS.to_string());
+        Ok(Client {
+            base,
+            depots,
+            token: token::valider(token)?.to_string(),
+        })
     }
 
     fn appeler(&self, methode: &str, chemin: &str, corps: Option<&Value>) -> Resultat<Reponse> {
@@ -466,7 +569,10 @@ impl Client {
             "user-agent = \"Carnet\"".to_string(),
             "header = \"Accept: application/vnd.github+json\"".to_string(),
             "header = \"X-GitHub-Api-Version: 2022-11-28\"".to_string(),
-            format!("header = {}", citer(&format!("Authorization: Bearer {}", self.token))?),
+            format!(
+                "header = {}",
+                citer(&format!("Authorization: Bearer {}", self.token))?
+            ),
             // Pas de réponse intermédiaire à attendre avant d'envoyer le corps.
             "header = \"Expect:\"".to_string(),
             "write-out = \"\\n%{http_code}\"".to_string(),
@@ -478,7 +584,10 @@ impl Client {
         let mut temporaire = None;
         if let Some(corps) = corps {
             let fichier = Temporaire::creer(serde_json::to_string(corps)?.as_bytes())?;
-            let chemin = fichier.0.to_str().ok_or_else(|| Erreur::message("dossier temporaire inutilisable"))?;
+            let chemin = fichier
+                .0
+                .to_str()
+                .ok_or_else(|| Erreur::message("dossier temporaire inutilisable"))?;
             config.push("header = \"Content-Type: application/json\"".to_string());
             config.push(format!("data-binary = {}", citer(&format!("@{chemin}"))?));
             temporaire = Some(fichier);
@@ -497,23 +606,41 @@ impl Client {
         let sortie = enfant.wait_with_output()?;
         drop(temporaire);
         if !sortie.status.success() {
-            return Err(Erreur::message("GitHub est injoignable : vérifiez la connexion, puis réessayez"));
+            return Err(Erreur::message(
+                "GitHub est injoignable : vérifiez la connexion, puis réessayez",
+            ));
         }
         let texte = String::from_utf8_lossy(&sortie.stdout);
         let (reste, code) = texte.rsplit_once('\n').unwrap_or(("", &texte));
-        let code: u16 = code.trim().parse().map_err(|_| Erreur::message("réponse de GitHub incompréhensible"))?;
+        let code: u16 = code
+            .trim()
+            .parse()
+            .map_err(|_| Erreur::message("réponse de GitHub incompréhensible"))?;
         let (entetes, corps) = decouper(reste);
-        Ok(Reponse { code, entetes, corps: serde_json::from_str(corps.trim()).unwrap_or(Value::Null) })
+        Ok(Reponse {
+            code,
+            entetes,
+            corps: serde_json::from_str(corps.trim()).unwrap_or(Value::Null),
+        })
     }
 
     /// Erreur lisible pour une réponse de refus.
     fn refus(reponse: &Reponse, action: &str) -> Erreur {
-        let detail = reponse.corps.get("message").and_then(Value::as_str).unwrap_or("").trim();
+        let detail = reponse
+            .corps
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
         let limite = entete(&reponse.entetes, "x-ratelimit-remaining") == Some("0");
         Erreur::message(match reponse.code {
             401 => "GitHub refuse ce token : il est faux, expiré ou révoqué".to_string(),
-            403 | 429 if limite => "GitHub limite le nombre de requêtes : réessayez dans quelques minutes".to_string(),
-            403 | 404 => format!("GitHub refuse de {action} : le token doit avoir le droit « gist »"),
+            403 | 429 if limite => {
+                "GitHub limite le nombre de requêtes : réessayez dans quelques minutes".to_string()
+            }
+            403 | 404 => {
+                format!("GitHub refuse de {action} : le token doit avoir le droit « gist »")
+            }
             code if detail.is_empty() => format!("GitHub n'a pas pu {action} (réponse {code})"),
             code => format!("GitHub n'a pas pu {action} (réponse {code} : {detail})"),
         })
@@ -528,16 +655,34 @@ impl Client {
         }
         if let Some(droits) = entete(&reponse.entetes, "x-oauth-scopes") {
             if !droits.split(',').any(|d| d.trim() == "gist") {
-                return Err(Erreur::message("ce token n'a pas le droit « gist » : créez-en un qui l'a"));
+                return Err(Erreur::message(
+                    "ce token n'a pas le droit « gist » : créez-en un qui l'a",
+                ));
             }
         }
-        Ok(reponse.corps.get("login").and_then(Value::as_str).unwrap_or("").to_string())
+        Ok(reponse
+            .corps
+            .get("login")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string())
     }
 
     fn lu(reponse: &Reponse) -> Resultat<(String, String)> {
-        let id = reponse.corps.get("id").and_then(Value::as_str).unwrap_or("");
-        let url = reponse.corps.get("html_url").and_then(Value::as_str).unwrap_or("");
-        if !identifiant_valide(id) || !url.starts_with("https://gist.github.com/") || url.chars().any(char::is_whitespace) {
+        let id = reponse
+            .corps
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let url = reponse
+            .corps
+            .get("html_url")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !identifiant_valide(id)
+            || !url.starts_with("https://gist.github.com/")
+            || url.chars().any(char::is_whitespace)
+        {
             return Err(Erreur::message("réponse de GitHub incompréhensible"));
         }
         Ok((id.to_string(), url.to_string()))
@@ -551,7 +696,16 @@ fn identifiant_valide(id: &str) -> bool {
 /// Nom du fichier dans le gist : celui de la note, sans ce que GitHub refuse.
 fn nom_de_fichier(chemin: &str) -> String {
     let nom = chemin.rsplit('/').next().unwrap_or(chemin).trim();
-    let propre: String = nom.chars().map(|c| if c == '/' || c == '\\' || c.is_control() { '-' } else { c }).collect();
+    let propre: String = nom
+        .chars()
+        .map(|c| {
+            if c == '/' || c == '\\' || c.is_control() {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect();
     // GitHub réserve les noms `gistfileN`.
     if propre.is_empty() || propre.to_lowercase().starts_with("gistfile") {
         "note.md".to_string()
@@ -571,15 +725,26 @@ pub struct Publication {
 }
 
 /// Ce qu'une note doit respecter pour sortir du Mac. `ignores` : empreintes des secrets acceptés.
-fn verifier_note(racine: &Path, chemin: &str, contenu: &str, ignores: &BTreeSet<String>) -> Resultat<()> {
-    if !chemin.to_lowercase().ends_with(".md") || !crate::fichiers::resoudre(racine, chemin)?.is_file() {
+fn verifier_note(
+    racine: &Path,
+    chemin: &str,
+    contenu: &str,
+    ignores: &BTreeSet<String>,
+) -> Resultat<()> {
+    if !chemin.to_lowercase().ends_with(".md")
+        || !crate::fichiers::resoudre(racine, chemin)?.is_file()
+    {
         return Err(Erreur::message("seule une note peut être partagée"));
     }
     if contenu.trim().is_empty() {
-        return Err(Erreur::message("cette note est vide : il n'y a rien à partager"));
+        return Err(Erreur::message(
+            "cette note est vide : il n'y a rien à partager",
+        ));
     }
     if contenu.len() > TAILLE_MAX {
-        return Err(Erreur::message("cette note est trop longue pour être partagée par un lien"));
+        return Err(Erreur::message(
+            "cette note est trop longue pour être partagée par un lien",
+        ));
     }
     if let Some(secret) = crate::secrets::analyser(chemin, contenu, ignores).first() {
         return Err(Erreur::message(format!(
@@ -591,7 +756,11 @@ fn verifier_note(racine: &Path, chemin: &str, contenu: &str, ignores: &BTreeSet<
 }
 
 fn description_de(titre: &str) -> String {
-    titre.chars().filter(|c| !c.is_control()).take(200).collect()
+    titre
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(200)
+        .collect()
 }
 
 /// Issue de la mise à jour automatique d'un lien.
@@ -637,7 +806,11 @@ impl Envoi<'_> {
             fichier: self.fichier.clone(),
             date: self.date.to_string(),
             empreinte: Some(self.empreinte()),
-            images: if depot.is_some() { noms(self.images) } else { Vec::new() },
+            images: if depot.is_some() {
+                noms(self.images)
+            } else {
+                Vec::new()
+            },
             images_id: depot.map(|d| d.id.clone()),
             images_url: depot.map(|d| d.url.clone()),
         }
@@ -647,7 +820,10 @@ impl Envoi<'_> {
 impl Partage {
     fn depot_images(&self) -> Option<DepotImages> {
         let id = self.images_id.clone().filter(|id| identifiant_valide(id))?;
-        Some(DepotImages { id, url: self.images_url.clone()? })
+        Some(DepotImages {
+            id,
+            url: self.images_url.clone()?,
+        })
     }
 }
 
@@ -674,7 +850,11 @@ impl Client {
 
     /// Met les images de la note dans leur gist. Renvoie ce gist (aucun sans image), et vrai
     /// s'il vient d'être créé.
-    fn placer_images(&self, existant: &Partage, envoi: &Envoi) -> Resultat<(Option<DepotImages>, bool)> {
+    fn placer_images(
+        &self,
+        existant: &Partage,
+        envoi: &Envoi,
+    ) -> Resultat<(Option<DepotImages>, bool)> {
         if envoi.images.is_empty() {
             return Ok((None, false));
         }
@@ -686,7 +866,11 @@ impl Client {
                 Ok(()) => return Ok((Some(depot), false)),
                 Err(e) => {
                     // Supprimé sur GitHub : un nouveau le remplace. Tout autre échec remonte.
-                    if self.appeler("GET", &format!("/gists/{}", depot.id), None)?.code != 404 {
+                    if self
+                        .appeler("GET", &format!("/gists/{}", depot.id), None)?
+                        .code
+                        != 404
+                    {
                         return Err(e);
                     }
                 }
@@ -732,7 +916,8 @@ fn remplacer(client: &Client, existant: &Partage, envoi: &Envoi) -> Resultat<Opt
     let mut reponse = appel(&fichiers).inspect_err(|_| abandonner())?;
     if reponse.code == 422 && anciennes {
         // Ces images n'y étaient déjà plus.
-        reponse = appel(&json!({ existant.fichier.as_str(): note })).inspect_err(|_| abandonner())?;
+        reponse =
+            appel(&json!({ existant.fichier.as_str(): note })).inspect_err(|_| abandonner())?;
     }
     match reponse.code {
         200 => {
@@ -774,10 +959,20 @@ pub fn actualiser(
 ) -> Resultat<Actualisation> {
     let _garde = VERROU.lock().unwrap_or_else(|e| e.into_inner());
     let mut registre = charger(racine)?;
-    let Some(existant) = registre.get(chemin).filter(|p| identifiant_valide(&p.id)).cloned() else {
+    let Some(existant) = registre
+        .get(chemin)
+        .filter(|p| identifiant_valide(&p.id))
+        .cloned()
+    else {
         return Ok(Actualisation::NonPartagee);
     };
-    let envoi = Envoi { description: description_de(titre), fichier: nom_de_fichier(chemin), contenu, images, date };
+    let envoi = Envoi {
+        description: description_de(titre),
+        fichier: nom_de_fichier(chemin),
+        contenu,
+        images,
+        date,
+    };
     if existant.empreinte == Some(envoi.empreinte()) {
         return Ok(Actualisation::Inchangee);
     }
@@ -810,15 +1005,29 @@ pub fn publier(
     verifier_note(racine, chemin, contenu, ignores)?;
     let _garde = VERROU.lock().unwrap_or_else(|e| e.into_inner());
     let mut registre = charger(racine)?;
-    let envoi = Envoi { description: description_de(titre), fichier: nom_de_fichier(chemin), contenu, images, date };
+    let envoi = Envoi {
+        description: description_de(titre),
+        fichier: nom_de_fichier(chemin),
+        contenu,
+        images,
+        date,
+    };
 
     let mut remplace = false;
-    if let Some(existant) = registre.get(chemin).filter(|p| identifiant_valide(&p.id)).cloned() {
+    if let Some(existant) = registre
+        .get(chemin)
+        .filter(|p| identifiant_valide(&p.id))
+        .cloned()
+    {
         match remplacer(client, &existant, &envoi)? {
             Some(partage) => {
                 registre.insert(chemin.to_string(), partage.clone());
                 enregistrer(racine, &registre)?;
-                return Ok(Publication { partage, nouveau: false, remplace: false });
+                return Ok(Publication {
+                    partage,
+                    nouveau: false,
+                    remplace: false,
+                });
             }
             // Le gist a été supprimé sur GitHub : un nouveau lien le remplace, images comprises.
             None => {
@@ -833,7 +1042,10 @@ pub fn publier(
     let (depot, _) = client.placer_images(&vierge, &envoi)?;
     // Un gist que Carnet ne connaîtrait pas ne pourrait plus être supprimé d'ici.
     let abandonner = |note: Option<&str>| {
-        for id in note.into_iter().chain(depot.as_ref().map(|d| d.id.as_str())) {
+        for id in note
+            .into_iter()
+            .chain(depot.as_ref().map(|d| d.id.as_str()))
+        {
             let _ = client.supprimer(id);
         }
     };
@@ -846,7 +1058,9 @@ pub fn publier(
         "public": false,
         "files": { envoi.fichier.as_str(): { "content": contenu } },
     });
-    let reponse = client.appeler("POST", "/gists", Some(&corps)).inspect_err(|_| abandonner(None))?;
+    let reponse = client
+        .appeler("POST", "/gists", Some(&corps))
+        .inspect_err(|_| abandonner(None))?;
     if reponse.code != 201 {
         abandonner(None);
         return Err(Client::refus(&reponse, "créer le lien"));
@@ -855,7 +1069,11 @@ pub fn publier(
     let partage = envoi.partage(id.clone(), url, depot.as_ref());
     registre.insert(chemin.to_string(), partage.clone());
     enregistrer(racine, &registre).inspect_err(|_| abandonner(Some(&id)))?;
-    Ok(Publication { partage, nouveau: true, remplace })
+    Ok(Publication {
+        partage,
+        nouveau: true,
+        remplace,
+    })
 }
 
 /// Supprime le lien de partage : le gist disparaît de GitHub, et celui de ses images avec lui.
@@ -886,8 +1104,8 @@ pub fn arreter(client: &Client, racine: &Path, chemin: &str) -> Resultat<()> {
 mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Read};
-    use std::process::Command;
     use std::net::TcpListener;
+    use std::process::Command;
     use std::sync::Arc;
 
     const TOKEN: &str = "ghp_jetonDessaiPourLesTests0123456789";
@@ -911,7 +1129,9 @@ mod tests {
     }
 
     impl Serveur {
-        fn lancer(repondre: impl Fn(&Requete) -> (u16, &'static str, String) + Send + 'static) -> Self {
+        fn lancer(
+            repondre: impl Fn(&Requete) -> (u16, &'static str, String) + Send + 'static,
+        ) -> Self {
             let ecoute = TcpListener::bind("127.0.0.1:0").unwrap();
             let base = format!("http://{}", ecoute.local_addr().unwrap());
             let recues = Arc::new(Mutex::new(Vec::new()));
@@ -935,7 +1155,9 @@ mod tests {
                     let mut taille = 0;
                     loop {
                         let mut ligne = String::new();
-                        if lecteur.read_line(&mut ligne).unwrap_or(0) == 0 || ligne.trim().is_empty() {
+                        if lecteur.read_line(&mut ligne).unwrap_or(0) == 0
+                            || ligne.trim().is_empty()
+                        {
                             break;
                         }
                         if let Some((cle, valeur)) = ligne.split_once(':') {
@@ -961,11 +1183,20 @@ mod tests {
             });
             let dossier = tempfile::tempdir().unwrap();
             let depots = format!("file://{}", dossier.path().display());
-            Serveur { base, recues, dossier, depots }
+            Serveur {
+                base,
+                recues,
+                dossier,
+                depots,
+            }
         }
 
         fn client(&self) -> Client {
-            Client { base: self.base.clone(), depots: self.depots.clone(), token: TOKEN.to_string() }
+            Client {
+                base: self.base.clone(),
+                depots: self.depots.clone(),
+                token: TOKEN.to_string(),
+            }
         }
 
         fn recues(&self) -> Vec<Requete> {
@@ -974,7 +1205,8 @@ mod tests {
     }
 
     fn gist(id: &str) -> String {
-        json!({ "id": id, "html_url": format!("https://gist.github.com/quelquun/{id}") }).to_string()
+        json!({ "id": id, "html_url": format!("https://gist.github.com/quelquun/{id}") })
+            .to_string()
     }
 
     /// Faux GitHub qui tient ses gists : création, mise à jour, suppression.
@@ -991,7 +1223,9 @@ mod tests {
                     vivants.lock().unwrap().insert(id.clone());
                     (201, "", gist(&id))
                 }
-                ("PATCH" | "GET", _) if vivants.lock().unwrap().contains(&id) => (200, "", gist(&id)),
+                ("PATCH" | "GET", _) if vivants.lock().unwrap().contains(&id) => {
+                    (200, "", gist(&id))
+                }
                 ("DELETE", _) if vivants.lock().unwrap().remove(&id) => (204, "", String::new()),
                 _ => (404, "", json!({ "message": "Not Found" }).to_string()),
             }
@@ -1005,8 +1239,22 @@ mod tests {
         dossier
     }
 
-    fn publier_simple(client: &Client, racine: &Path, chemin: &str, contenu: &str) -> Resultat<Publication> {
-        publier(client, racine, chemin, "Plan", contenu, &[], &BTreeSet::new(), "2026-12-10 09:00")
+    fn publier_simple(
+        client: &Client,
+        racine: &Path,
+        chemin: &str,
+        contenu: &str,
+    ) -> Resultat<Publication> {
+        publier(
+            client,
+            racine,
+            chemin,
+            "Plan",
+            contenu,
+            &[],
+            &BTreeSet::new(),
+            "2026-12-10 09:00",
+        )
     }
 
     #[test]
@@ -1015,15 +1263,30 @@ mod tests {
         let espace = espace();
         // Tout ce qui pourrait casser une requête mal construite : guillemets, barres obliques
         // inverses, arobase en tête, accents, sauts de ligne, texte long.
-        let contenu = format!("@début \"cité\" \\n réel\n\tété 日本 %{{http_code}}\n{}\n", "ligne longue ".repeat(20_000));
-        let publication = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", &contenu).unwrap();
+        let contenu = format!(
+            "@début \"cité\" \\n réel\n\tété 日本 %{{http_code}}\n{}\n",
+            "ligne longue ".repeat(20_000)
+        );
+        let publication = publier_simple(
+            &serveur.client(),
+            espace.path(),
+            "projets/Plan.md",
+            &contenu,
+        )
+        .unwrap();
         assert!(publication.nouveau && !publication.remplace);
-        assert_eq!(publication.partage.url, "https://gist.github.com/quelquun/abc1");
+        assert_eq!(
+            publication.partage.url,
+            "https://gist.github.com/quelquun/abc1"
+        );
         assert_eq!(publication.partage.fichier, "Plan.md");
 
         let recues = serveur.recues();
         assert_eq!(recues.len(), 1);
-        assert_eq!((recues[0].methode.as_str(), recues[0].chemin.as_str()), ("POST", "/gists"));
+        assert_eq!(
+            (recues[0].methode.as_str(), recues[0].chemin.as_str()),
+            ("POST", "/gists")
+        );
         assert_eq!(recues[0].autorisation, format!("Bearer {TOKEN}"));
         assert_eq!(recues[0].agent, "Carnet");
         let corps: Value = serde_json::from_str(&recues[0].corps).unwrap();
@@ -1031,12 +1294,28 @@ mod tests {
         assert_eq!(corps["description"], json!("Plan"));
         assert_eq!(corps["files"]["Plan.md"]["content"], json!(contenu));
 
-        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), Some(publication.partage));
+        assert_eq!(
+            de(espace.path(), "projets/Plan.md").unwrap(),
+            Some(publication.partage)
+        );
     }
 
-    fn actualiser_simple(serveur: &Serveur, racine: &Path, contenu: &str) -> Resultat<Actualisation> {
+    fn actualiser_simple(
+        serveur: &Serveur,
+        racine: &Path,
+        contenu: &str,
+    ) -> Resultat<Actualisation> {
         let client = serveur.client();
-        actualiser(|| Ok(Some(client)), racine, "projets/Plan.md", "Plan", contenu, &[], &BTreeSet::new(), "2026-12-11 10:00")
+        actualiser(
+            || Ok(Some(client)),
+            racine,
+            "projets/Plan.md",
+            "Plan",
+            contenu,
+            &[],
+            &BTreeSet::new(),
+            "2026-12-11 10:00",
+        )
     }
 
     #[test]
@@ -1060,15 +1339,27 @@ mod tests {
         assert_eq!(issue, Actualisation::Inchangee);
         assert_eq!(serveur.recues().len(), 1);
 
-        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Publiee);
+        assert_eq!(
+            actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(),
+            Actualisation::Publiee
+        );
         let recues = serveur.recues();
-        assert_eq!((recues[1].methode.as_str(), recues[1].chemin.as_str()), ("PATCH", "/gists/abc1"));
+        assert_eq!(
+            (recues[1].methode.as_str(), recues[1].chemin.as_str()),
+            ("PATCH", "/gists/abc1")
+        );
         let corps: Value = serde_json::from_str(&recues[1].corps).unwrap();
         assert_eq!(corps["files"]["Plan.md"]["content"], json!("v2\n"));
-        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().date, "2026-12-11 10:00");
+        assert_eq!(
+            de(espace.path(), "projets/Plan.md").unwrap().unwrap().date,
+            "2026-12-11 10:00"
+        );
 
         // Une fois publiée, la nouvelle version n'est pas renvoyée.
-        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Inchangee);
+        assert_eq!(
+            actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(),
+            Actualisation::Inchangee
+        );
         assert_eq!(serveur.recues().len(), 2);
     }
 
@@ -1078,8 +1369,17 @@ mod tests {
         let espace = espace();
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
         let client = serveur.client();
-        let issue =
-            actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan B", "v1\n", &[], &BTreeSet::new(), "d").unwrap();
+        let issue = actualiser(
+            || Ok(Some(client)),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan B",
+            "v1\n",
+            &[],
+            &BTreeSet::new(),
+            "d",
+        )
+        .unwrap();
         assert_eq!(issue, Actualisation::Publiee);
     }
 
@@ -1091,10 +1391,18 @@ mod tests {
         let mut registre = charger(espace.path()).unwrap();
         registre.get_mut("projets/Plan.md").unwrap().empreinte = None;
         enregistrer(espace.path(), &registre).unwrap();
-        assert!(!fs::read_to_string(espace.path().join(REGISTRE)).unwrap().contains("empreinte"));
+        assert!(!fs::read_to_string(espace.path().join(REGISTRE))
+            .unwrap()
+            .contains("empreinte"));
 
-        assert_eq!(actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(), Actualisation::Publiee);
-        assert_eq!(actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(), Actualisation::Inchangee);
+        assert_eq!(
+            actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(),
+            Actualisation::Publiee
+        );
+        assert_eq!(
+            actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(),
+            Actualisation::Inchangee
+        );
     }
 
     #[test]
@@ -1102,15 +1410,31 @@ mod tests {
         let serveur = github();
         let espace = espace();
         // Note jamais partagée.
-        assert_eq!(actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(), Actualisation::NonPartagee);
+        assert_eq!(
+            actualiser_simple(&serveur, espace.path(), "v1\n").unwrap(),
+            Actualisation::NonPartagee
+        );
         assert!(serveur.recues().is_empty());
 
         // Gist supprimé sur GitHub : pas de nouveau lien, et le registre garde l'ancien.
-        let publie = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
-        serveur.client().appeler("DELETE", "/gists/abc1", None).unwrap();
-        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Disparue);
-        assert!(serveur.recues().iter().all(|r| r.methode != "POST" || r.corps.contains("v1")));
-        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), Some(publie.partage));
+        let publie =
+            publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+        serveur
+            .client()
+            .appeler("DELETE", "/gists/abc1", None)
+            .unwrap();
+        assert_eq!(
+            actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(),
+            Actualisation::Disparue
+        );
+        assert!(serveur
+            .recues()
+            .iter()
+            .all(|r| r.methode != "POST" || r.corps.contains("v1")));
+        assert_eq!(
+            de(espace.path(), "projets/Plan.md").unwrap(),
+            Some(publie.partage)
+        );
     }
 
     #[test]
@@ -1123,14 +1447,26 @@ mod tests {
         let erreur = actualiser_simple(&serveur, espace.path(), &secret).unwrap_err();
         assert!(erreur.to_string().contains("secret"), "{erreur}");
 
-        let issue =
-            actualiser(|| Ok(None), espace.path(), "projets/Plan.md", "Plan", "v2\n", &[], &BTreeSet::new(), "d").unwrap();
+        let issue = actualiser(
+            || Ok(None),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            "v2\n",
+            &[],
+            &BTreeSet::new(),
+            "d",
+        )
+        .unwrap();
         assert_eq!(issue, Actualisation::SansToken);
 
         // Refus de GitHub : l'erreur remonte, l'empreinte ne bouge pas, le prochain essai renvoie.
         let refus = Serveur::lancer(|_| (500, "", String::new()));
         assert!(actualiser_simple(&refus, espace.path(), "v2\n").is_err());
-        assert_eq!(actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(), Actualisation::Publiee);
+        assert_eq!(
+            actualiser_simple(&serveur, espace.path(), "v2\n").unwrap(),
+            Actualisation::Publiee
+        );
         assert_eq!(serveur.recues().len(), 2);
     }
 
@@ -1139,13 +1475,24 @@ mod tests {
     fn git_essai(dossier: &Path, args: &[&str]) -> String {
         let sortie = Command::new("git")
             .current_dir(dossier)
-            .args(["-c", "user.name=Essai", "-c", "user.email=essai@localhost", "-c", "init.defaultBranch=main"])
+            .args([
+                "-c",
+                "user.name=Essai",
+                "-c",
+                "user.email=essai@localhost",
+                "-c",
+                "init.defaultBranch=main",
+            ])
             .args(args)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
             .unwrap();
-        assert!(sortie.status.success(), "git {args:?} : {}", String::from_utf8_lossy(&sortie.stderr));
+        assert!(
+            sortie.status.success(),
+            "git {args:?} : {}",
+            String::from_utf8_lossy(&sortie.stderr)
+        );
         String::from_utf8_lossy(&sortie.stdout).into_owned()
     }
 
@@ -1158,12 +1505,24 @@ mod tests {
         fs::write(travail.join("Plan.md"), "provisoire\n").unwrap();
         git_essai(&travail, &["add", "--all"]);
         git_essai(&travail, &["commit", "-q", "-m", "gist"]);
-        git_essai(serveur.dossier.path(), &["clone", "-q", "--bare", travail.to_str().unwrap(), nu.to_str().unwrap()]);
+        git_essai(
+            serveur.dossier.path(),
+            &[
+                "clone",
+                "-q",
+                "--bare",
+                travail.to_str().unwrap(),
+                nu.to_str().unwrap(),
+            ],
+        );
         nu
     }
 
     fn fichiers_du_gist(depot: &Path) -> Vec<String> {
-        git_essai(depot, &["ls-tree", "--name-only", "HEAD"]).lines().map(str::to_string).collect()
+        git_essai(depot, &["ls-tree", "--name-only", "HEAD"])
+            .lines()
+            .map(str::to_string)
+            .collect()
     }
 
     fn avec_images(espace: &Path, images: &[(&str, &[u8])]) -> Vec<Image> {
@@ -1178,12 +1537,30 @@ mod tests {
         lire_images(espace, &chemins).unwrap()
     }
 
-    fn publier_images(serveur: &Serveur, racine: &Path, contenu: &str, images: &[Image]) -> Resultat<Publication> {
-        publier(&serveur.client(), racine, "projets/Plan.md", "Plan", contenu, images, &BTreeSet::new(), "2026-12-10 09:00")
+    fn publier_images(
+        serveur: &Serveur,
+        racine: &Path,
+        contenu: &str,
+        images: &[Image],
+    ) -> Resultat<Publication> {
+        publier(
+            &serveur.client(),
+            racine,
+            "projets/Plan.md",
+            "Plan",
+            contenu,
+            images,
+            &BTreeSet::new(),
+            "2026-12-10 09:00",
+        )
     }
 
     fn methodes(serveur: &Serveur) -> Vec<String> {
-        serveur.recues().iter().map(|r| format!("{} {}", r.methode, r.chemin)).collect()
+        serveur
+            .recues()
+            .iter()
+            .map(|r| format!("{} {}", r.methode, r.chemin))
+            .collect()
     }
 
     fn tries(mut noms: Vec<String>) -> Vec<String> {
@@ -1198,7 +1575,13 @@ mod tests {
         let depot = depot_du_gist(&serveur, "abc1");
         let espace = espace();
         // Octets quelconques, dont des nuls : une image n'est pas du texte.
-        let images = avec_images(espace.path(), &[("Capture d'écran.PNG", b"\x89PNG\0\0\xff un"), ("b.jpg", b"deux")]);
+        let images = avec_images(
+            espace.path(),
+            &[
+                ("Capture d'écran.PNG", b"\x89PNG\0\0\xff un"),
+                ("b.jpg", b"deux"),
+            ],
+        );
         let contenu = "![un](carnet-image://0/) et ![deux](carnet-image://1/ \"titre\") puis ![un](carnet-image://0/)\n";
         let publication = publier_images(&serveur, espace.path(), contenu, &images).unwrap();
         assert!(publication.nouveau);
@@ -1208,7 +1591,10 @@ mod tests {
 
         // Le nom dans le gist vient du contenu : il ne révèle pas le nom d'origine.
         assert_eq!(partage.images.len(), 2);
-        assert!(partage.images.iter().all(|n| n.starts_with("image-") && !n.contains("Capture")));
+        assert!(partage
+            .images
+            .iter()
+            .all(|n| n.starts_with("image-") && !n.contains("Capture")));
         let png = partage.images.iter().find(|n| n.ends_with(".png")).unwrap();
         let jpg = partage.images.iter().find(|n| n.ends_with(".jpg")).unwrap();
 
@@ -1223,11 +1609,20 @@ mod tests {
         assert_eq!(de_la_note["files"].as_object().unwrap().len(), 1);
         assert_eq!(
             de_la_note["files"]["Plan.md"]["content"],
-            json!(format!("![un]({base}/{png}) et ![deux]({base}/{jpg} \"titre\") puis ![un]({base}/{png})\n"))
+            json!(format!(
+                "![un]({base}/{png}) et ![deux]({base}/{jpg} \"titre\") puis ![un]({base}/{png})\n"
+            ))
         );
 
-        assert_eq!(tries(fichiers_du_gist(&depot)), tries(vec!["Plan.md".to_string(), jpg.clone(), png.clone()]));
-        let pousse = Command::new("git").current_dir(&depot).args(["show", &format!("HEAD:{png}")]).output().unwrap();
+        assert_eq!(
+            tries(fichiers_du_gist(&depot)),
+            tries(vec!["Plan.md".to_string(), jpg.clone(), png.clone()])
+        );
+        let pousse = Command::new("git")
+            .current_dir(&depot)
+            .args(["show", &format!("HEAD:{png}")])
+            .output()
+            .unwrap();
         assert_eq!(pousse.stdout, b"\x89PNG\0\0\xff un");
     }
 
@@ -1242,7 +1637,17 @@ mod tests {
         let avant = git_essai(&depot, &["rev-parse", "HEAD"]);
         let actualise = |texte: &str, images: &[Image]| {
             let client = serveur.client();
-            actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, images, &BTreeSet::new(), "d").unwrap()
+            actualiser(
+                || Ok(Some(client)),
+                espace.path(),
+                "projets/Plan.md",
+                "Plan",
+                texte,
+                images,
+                &BTreeSet::new(),
+                "d",
+            )
+            .unwrap()
         };
 
         // Texte modifié, mêmes images : leur gist n'est pas touché.
@@ -1253,22 +1658,41 @@ mod tests {
 
         // Rien de changé : rien ne part.
         let n = serveur.recues().len();
-        let issue = actualiser(|| panic!("pas de token"), espace.path(), "projets/Plan.md", "Plan", &plus, &images, &BTreeSet::new(), "d");
+        let issue = actualiser(
+            || panic!("pas de token"),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            &plus,
+            &images,
+            &BTreeSet::new(),
+            "d",
+        );
         assert_eq!(issue.unwrap(), Actualisation::Inchangee);
         assert_eq!(serveur.recues().len(), n);
 
         // Une image remplacée sous le même nom de fichier, l'autre retirée de la note.
         let images = avec_images(espace.path(), &[("a.png", b"un autre")]);
-        assert_eq!(actualise("![a](carnet-image://0/)\n", &images), Actualisation::Publiee);
+        assert_eq!(
+            actualise("![a](carnet-image://0/)\n", &images),
+            Actualisation::Publiee
+        );
         let partage = de(espace.path(), "projets/Plan.md").unwrap().unwrap();
-        assert_eq!(tries(fichiers_du_gist(&depot)), ["Plan.md".to_string(), partage.images[0].clone()]);
+        assert_eq!(
+            tries(fichiers_du_gist(&depot)),
+            ["Plan.md".to_string(), partage.images[0].clone()]
+        );
         assert_eq!(partage.images_id.as_deref(), Some("abc1"));
 
         // Plus aucune image : leur gist disparaît, la note reste.
         assert_eq!(actualise("sans image\n", &[]), Actualisation::Publiee);
         assert_eq!(methodes(&serveur).last().unwrap(), "DELETE /gists/abc1");
         let partage = de(espace.path(), "projets/Plan.md").unwrap().unwrap();
-        assert!(partage.images.is_empty() && partage.images_id.is_none() && partage.images_url.is_none());
+        assert!(
+            partage.images.is_empty()
+                && partage.images_id.is_none()
+                && partage.images_url.is_none()
+        );
         assert_eq!(partage.id, "abc2");
     }
 
@@ -1290,16 +1714,54 @@ mod tests {
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
         let n = serveur.recues().len();
         let client = serveur.client();
-        assert!(actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d").is_err());
-        assert!(methodes(&serveur)[n..].iter().all(|m| !m.starts_with("PATCH")), "{:?}", methodes(&serveur));
-        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().images_id, None);
+        assert!(actualiser(
+            || Ok(Some(client)),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            texte,
+            &images,
+            &BTreeSet::new(),
+            "d"
+        )
+        .is_err());
+        assert!(
+            methodes(&serveur)[n..]
+                .iter()
+                .all(|m| !m.starts_with("PATCH")),
+            "{:?}",
+            methodes(&serveur)
+        );
+        assert_eq!(
+            de(espace.path(), "projets/Plan.md")
+                .unwrap()
+                .unwrap()
+                .images_id,
+            None
+        );
 
         let depot = depot_du_gist(&serveur, "abc4");
         let client = serveur.client();
-        let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
+        let issue = actualiser(
+            || Ok(Some(client)),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            texte,
+            &images,
+            &BTreeSet::new(),
+            "d",
+        );
         assert_eq!(issue.unwrap(), Actualisation::Publiee);
         assert_eq!(fichiers_du_gist(&depot).len(), 2);
-        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().images_id.as_deref(), Some("abc4"));
+        assert_eq!(
+            de(espace.path(), "projets/Plan.md")
+                .unwrap()
+                .unwrap()
+                .images_id
+                .as_deref(),
+            Some("abc4")
+        );
     }
 
     #[test]
@@ -1308,10 +1770,19 @@ mod tests {
         depot_du_gist(&serveur, "abc1");
         let espace = espace();
         let images = avec_images(espace.path(), &[("a.png", b"un")]);
-        publier_images(&serveur, espace.path(), "![a](carnet-image://0/)\n", &images).unwrap();
+        publier_images(
+            &serveur,
+            espace.path(),
+            "![a](carnet-image://0/)\n",
+            &images,
+        )
+        .unwrap();
         arreter(&serveur.client(), espace.path(), "projets/Plan.md").unwrap();
         let faites = methodes(&serveur);
-        assert_eq!(&faites[faites.len() - 2..], ["DELETE /gists/abc2", "DELETE /gists/abc1"]);
+        assert_eq!(
+            &faites[faites.len() - 2..],
+            ["DELETE /gists/abc2", "DELETE /gists/abc1"]
+        );
         assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), None);
     }
 
@@ -1321,20 +1792,46 @@ mod tests {
         depot_du_gist(&serveur, "abc1");
         let espace = espace();
         let images = avec_images(espace.path(), &[("a.png", b"un")]);
-        publier_images(&serveur, espace.path(), "![a](carnet-image://0/)\n", &images).unwrap();
-        serveur.client().appeler("DELETE", "/gists/abc1", None).unwrap();
+        publier_images(
+            &serveur,
+            espace.path(),
+            "![a](carnet-image://0/)\n",
+            &images,
+        )
+        .unwrap();
+        serveur
+            .client()
+            .appeler("DELETE", "/gists/abc1", None)
+            .unwrap();
         fs::remove_dir_all(serveur.dossier.path().join("abc1.git")).unwrap();
 
         let depot = depot_du_gist(&serveur, "abc3");
         let images = avec_images(espace.path(), &[("a.png", b"un autre")]);
         let client = serveur.client();
         let texte = "![a](carnet-image://0/)\n";
-        let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
+        let issue = actualiser(
+            || Ok(Some(client)),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            texte,
+            &images,
+            &BTreeSet::new(),
+            "d",
+        );
         assert_eq!(issue.unwrap(), Actualisation::Publiee);
         let partage = de(espace.path(), "projets/Plan.md").unwrap().unwrap();
-        assert_eq!((partage.id.as_str(), partage.images_id.as_deref()), ("abc2", Some("abc3")));
+        assert_eq!(
+            (partage.id.as_str(), partage.images_id.as_deref()),
+            ("abc2", Some("abc3"))
+        );
         assert_eq!(fichiers_du_gist(&depot).len(), 2);
-        assert!(serveur.recues().last().unwrap().corps.contains("/quelquun/abc3/raw/image-"));
+        assert!(serveur
+            .recues()
+            .last()
+            .unwrap()
+            .corps
+            .contains("/quelquun/abc3/raw/image-"));
     }
 
     #[test]
@@ -1351,12 +1848,24 @@ mod tests {
         let depot = depot_du_gist(&serveur, "abc2");
         let client = serveur.client();
         let texte = "![a](carnet-image://0/)\n";
-        let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
+        let issue = actualiser(
+            || Ok(Some(client)),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            texte,
+            &images,
+            &BTreeSet::new(),
+            "d",
+        );
         assert_eq!(issue.unwrap(), Actualisation::Publiee);
         let corps: Value = serde_json::from_str(&serveur.recues().last().unwrap().corps).unwrap();
         // L'image quitte le gist de la note, qui la cite désormais dans l'autre.
         assert_eq!(corps["files"][noms(&images)[0].as_str()], Value::Null);
-        assert!(corps["files"]["Plan.md"]["content"].as_str().unwrap().contains("/quelquun/abc2/raw/image-"));
+        assert!(corps["files"]["Plan.md"]["content"]
+            .as_str()
+            .unwrap()
+            .contains("/quelquun/abc2/raw/image-"));
         assert_eq!(fichiers_du_gist(&depot).len(), 2);
     }
 
@@ -1365,16 +1874,31 @@ mod tests {
         let serveur = github();
         let espace = espace();
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
-        serveur.client().appeler("DELETE", "/gists/abc1", None).unwrap();
+        serveur
+            .client()
+            .appeler("DELETE", "/gists/abc1", None)
+            .unwrap();
         let images = avec_images(espace.path(), &[("a.png", b"un")]);
         depot_du_gist(&serveur, "abc2");
         let client = serveur.client();
         let texte = "![a](carnet-image://0/)\n";
-        let issue = actualiser(|| Ok(Some(client)), espace.path(), "projets/Plan.md", "Plan", texte, &images, &BTreeSet::new(), "d");
+        let issue = actualiser(
+            || Ok(Some(client)),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            texte,
+            &images,
+            &BTreeSet::new(),
+            "d",
+        );
         assert_eq!(issue.unwrap(), Actualisation::Disparue);
         // Le gist d'images préparé pour rien est supprimé, et la note n'est pas recréée.
         let faites = methodes(&serveur);
-        assert_eq!(&faites[faites.len() - 3..], ["POST /gists", "PATCH /gists/abc1", "DELETE /gists/abc2"]);
+        assert_eq!(
+            &faites[faites.len() - 3..],
+            ["POST /gists", "PATCH /gists/abc1", "DELETE /gists/abc2"]
+        );
 
         // À la main, un nouveau lien le remplace, images comprises.
         // Deux gists d'images sont créés : le premier pour l'ancien lien, qui se révèle disparu.
@@ -1412,19 +1936,38 @@ mod tests {
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        assert_eq!(adresse_image("https://gist.github.com/qui/abc", "i.png"), "https://gist.githubusercontent.com/qui/abc/raw/i.png");
-        assert_eq!(adresse_image("https://gist.github.com/abc", "i.png"), "https://gist.github.com/abc/raw/i.png");
+        assert_eq!(
+            adresse_image("https://gist.github.com/qui/abc", "i.png"),
+            "https://gist.githubusercontent.com/qui/abc/raw/i.png"
+        );
+        assert_eq!(
+            adresse_image("https://gist.github.com/abc", "i.png"),
+            "https://gist.github.com/abc/raw/i.png"
+        );
         // La marque 1 n'est pas prise dans la marque 10.
-        let images: Vec<Image> = (0..11).map(|n| Image { nom: format!("image-{n}.png"), octets: Vec::new() }).collect();
-        let texte = avec_adresses("carnet-image://1/ carnet-image://10/", "https://gist.github.com/q/a", &images);
-        assert!(texte.contains("/raw/image-1.png ") && texte.ends_with("/raw/image-10.png"), "{texte}");
+        let images: Vec<Image> = (0..11)
+            .map(|n| Image {
+                nom: format!("image-{n}.png"),
+                octets: Vec::new(),
+            })
+            .collect();
+        let texte = avec_adresses(
+            "carnet-image://1/ carnet-image://10/",
+            "https://gist.github.com/q/a",
+            &images,
+        );
+        assert!(
+            texte.contains("/raw/image-1.png ") && texte.ends_with("/raw/image-10.png"),
+            "{texte}"
+        );
     }
 
     #[test]
     fn republier_met_a_jour_le_meme_lien() {
         let serveur = github();
         let espace = espace();
-        let premier = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+        let premier =
+            publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
         let second = publier(
             &serveur.client(),
             espace.path(),
@@ -1440,9 +1983,15 @@ mod tests {
         assert_eq!(second.partage.url, premier.partage.url);
         assert_eq!(second.partage.date, "2026-12-11 10:00");
         let recues = serveur.recues();
-        assert_eq!((recues[1].methode.as_str(), recues[1].chemin.as_str()), ("PATCH", "/gists/abc1"));
+        assert_eq!(
+            (recues[1].methode.as_str(), recues[1].chemin.as_str()),
+            ("PATCH", "/gists/abc1")
+        );
         let corps: Value = serde_json::from_str(&recues[1].corps).unwrap();
-        assert_eq!(corps["files"]["Plan.md"], json!({ "filename": "Plan.md", "content": "v2\n" }));
+        assert_eq!(
+            corps["files"]["Plan.md"],
+            json!({ "filename": "Plan.md", "content": "v2\n" })
+        );
         assert!(corps.get("public").is_none());
     }
 
@@ -1451,12 +2000,25 @@ mod tests {
         let serveur = github();
         let espace = espace();
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
-        fs::rename(espace.path().join("projets/Plan.md"), espace.path().join("projets/Feuille de route.md")).unwrap();
-        suivre(espace.path(), "projets/Plan.md", "projets/Feuille de route.md").unwrap();
+        fs::rename(
+            espace.path().join("projets/Plan.md"),
+            espace.path().join("projets/Feuille de route.md"),
+        )
+        .unwrap();
+        suivre(
+            espace.path(),
+            "projets/Plan.md",
+            "projets/Feuille de route.md",
+        )
+        .unwrap();
         assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), None);
 
         // Puis le dossier entier change de nom.
-        fs::rename(espace.path().join("projets"), espace.path().join("archives")).unwrap();
+        fs::rename(
+            espace.path().join("projets"),
+            espace.path().join("archives"),
+        )
+        .unwrap();
         suivre(espace.path(), "projets", "archives").unwrap();
         let chemin = "archives/Feuille de route.md";
         assert_eq!(de(espace.path(), chemin).unwrap().unwrap().id, "abc1");
@@ -1465,7 +2027,10 @@ mod tests {
         assert!(!suite.nouveau);
         assert_eq!(suite.partage.fichier, "Feuille de route.md");
         let corps: Value = serde_json::from_str(&serveur.recues()[1].corps).unwrap();
-        assert_eq!(corps["files"]["Plan.md"]["filename"], json!("Feuille de route.md"));
+        assert_eq!(
+            corps["files"]["Plan.md"]["filename"],
+            json!("Feuille de route.md")
+        );
         // Un renommage sans rapport ne touche à rien.
         suivre(espace.path(), "archives/Feuille", "ailleurs").unwrap();
         assert!(de(espace.path(), chemin).unwrap().is_some());
@@ -1475,13 +2040,21 @@ mod tests {
     fn un_gist_supprime_sur_github_est_remplace_par_un_nouveau_lien() {
         let serveur = github();
         let espace = espace();
-        let premier = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
+        let premier =
+            publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
         // Supprimé à la main sur GitHub.
-        serveur.client().appeler("DELETE", "/gists/abc1", None).unwrap();
-        let second = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v2\n").unwrap();
+        serveur
+            .client()
+            .appeler("DELETE", "/gists/abc1", None)
+            .unwrap();
+        let second =
+            publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v2\n").unwrap();
         assert!(second.nouveau && second.remplace);
         assert_ne!(second.partage.url, premier.partage.url);
-        assert_eq!(de(espace.path(), "projets/Plan.md").unwrap().unwrap().id, "abc2");
+        assert_eq!(
+            de(espace.path(), "projets/Plan.md").unwrap().unwrap().id,
+            "abc2"
+        );
     }
 
     #[test]
@@ -1491,7 +2064,10 @@ mod tests {
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
         arreter(&serveur.client(), espace.path(), "projets/Plan.md").unwrap();
         let recues = serveur.recues();
-        assert_eq!((recues[1].methode.as_str(), recues[1].chemin.as_str()), ("DELETE", "/gists/abc1"));
+        assert_eq!(
+            (recues[1].methode.as_str(), recues[1].chemin.as_str()),
+            ("DELETE", "/gists/abc1")
+        );
         assert_eq!(de(espace.path(), "projets/Plan.md").unwrap(), None);
         assert!(!espace.path().join(REGISTRE).exists());
         // Rien à arrêter : aucune requête.
@@ -1506,8 +2082,13 @@ mod tests {
         publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap();
         // GitHub refuse la suppression : le lien reste connu, pour réessayer.
         let refus = Serveur::lancer(|_| (500, "", json!({ "message": "panne" }).to_string()));
-        let erreur = arreter(&refus.client(), espace.path(), "projets/Plan.md").unwrap_err().to_string();
-        assert!(erreur.contains("supprimer le lien") && erreur.contains("panne"), "{erreur}");
+        let erreur = arreter(&refus.client(), espace.path(), "projets/Plan.md")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            erreur.contains("supprimer le lien") && erreur.contains("panne"),
+            "{erreur}"
+        );
         assert!(de(espace.path(), "projets/Plan.md").unwrap().is_some());
         // Déjà supprimé sur GitHub : c'est réglé.
         let absent = Serveur::lancer(|_| (404, "", String::new()));
@@ -1536,12 +2117,25 @@ mod tests {
             (401, "", "faux, expiré ou révoqué"),
             (403, "", "droit « gist »"),
             (404, "", "droit « gist »"),
-            (403, "X-RateLimit-Remaining: 0\r\n", "limite le nombre de requêtes"),
+            (
+                403,
+                "X-RateLimit-Remaining: 0\r\n",
+                "limite le nombre de requêtes",
+            ),
             (422, "", "réponse 422 : Validation Failed"),
         ];
         for (code, entetes, attendu) in cas {
-            let serveur = Serveur::lancer(move |_| (code, entetes, json!({ "message": "Validation Failed" }).to_string()));
-            let erreur = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap_err().to_string();
+            let serveur = Serveur::lancer(move |_| {
+                (
+                    code,
+                    entetes,
+                    json!({ "message": "Validation Failed" }).to_string(),
+                )
+            });
+            let erreur =
+                publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n")
+                    .unwrap_err()
+                    .to_string();
             assert!(erreur.contains(attendu), "{code} : {erreur}");
             assert!(!erreur.contains(TOKEN));
         }
@@ -1560,7 +2154,10 @@ mod tests {
         ];
         for reponse in reponses {
             let serveur = Serveur::lancer(move |_| (201, "", reponse.clone()));
-            let erreur = publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").unwrap_err().to_string();
+            let erreur =
+                publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n")
+                    .unwrap_err()
+                    .to_string();
             assert!(erreur.contains("incompréhensible"), "{erreur}");
         }
         assert!(!espace.path().join(REGISTRE).exists());
@@ -1570,9 +2167,19 @@ mod tests {
     fn sans_reseau_l_erreur_est_claire() {
         let espace = espace();
         // Un port où plus personne n'écoute.
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let client = Client { base: format!("http://127.0.0.1:{port}"), depots: String::new(), token: TOKEN.to_string() };
-        let erreur = publier_simple(&client, espace.path(), "projets/Plan.md", "v1\n").unwrap_err().to_string();
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let client = Client {
+            base: format!("http://127.0.0.1:{port}"),
+            depots: String::new(),
+            token: TOKEN.to_string(),
+        };
+        let erreur = publier_simple(&client, espace.path(), "projets/Plan.md", "v1\n")
+            .unwrap_err()
+            .to_string();
         assert!(erreur.contains("injoignable"), "{erreur}");
     }
 
@@ -1583,10 +2190,23 @@ mod tests {
         let client = serveur.client();
         let racine = espace.path();
         let faux_secret = format!("cle = {}{}", "AKIA", "IOSFODNN7EXAMPLE");
-        assert!(publier_simple(&client, racine, "projets/Plan.md", &faux_secret).unwrap_err().to_string().contains("secret"));
-        assert!(publier_simple(&client, racine, "projets/Plan.md", " \n\t\n").unwrap_err().to_string().contains("vide"));
+        assert!(
+            publier_simple(&client, racine, "projets/Plan.md", &faux_secret)
+                .unwrap_err()
+                .to_string()
+                .contains("secret")
+        );
+        assert!(
+            publier_simple(&client, racine, "projets/Plan.md", " \n\t\n")
+                .unwrap_err()
+                .to_string()
+                .contains("vide")
+        );
         let enorme = "a".repeat(TAILLE_MAX + 1);
-        assert!(publier_simple(&client, racine, "projets/Plan.md", &enorme).unwrap_err().to_string().contains("trop longue"));
+        assert!(publier_simple(&client, racine, "projets/Plan.md", &enorme)
+            .unwrap_err()
+            .to_string()
+            .contains("trop longue"));
         assert!(publier_simple(&client, racine, "projets/Absente.md", "x").is_err());
         assert!(publier_simple(&client, racine, "../ailleurs.md", "x").is_err());
         fs::write(racine.join("image.png"), "x").unwrap();
@@ -1603,7 +2223,17 @@ mod tests {
         let trouve = crate::secrets::analyser("projets/Plan.md", &faux_secret, &BTreeSet::new());
         let ignores: BTreeSet<String> = trouve.into_iter().map(|t| t.empreinte).collect();
         assert!(!ignores.is_empty());
-        publier(&serveur.client(), espace.path(), "projets/Plan.md", "Plan", &faux_secret, &[], &ignores, "d").unwrap();
+        publier(
+            &serveur.client(),
+            espace.path(),
+            "projets/Plan.md",
+            "Plan",
+            &faux_secret,
+            &[],
+            &ignores,
+            "d",
+        )
+        .unwrap();
     }
 
     #[test]
@@ -1612,11 +2242,16 @@ mod tests {
         let espace = espace();
         fs::create_dir_all(espace.path().join(".carnet")).unwrap();
         fs::write(espace.path().join(REGISTRE), "<<<<<<< conflit").unwrap();
-        assert!(publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").is_err());
+        assert!(
+            publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "v1\n").is_err()
+        );
         assert!(arreter(&serveur.client(), espace.path(), "projets/Plan.md").is_err());
         assert!(suivre(espace.path(), "projets/Plan.md", "x.md").is_err());
         assert!(lister(espace.path()).is_err());
-        assert_eq!(fs::read_to_string(espace.path().join(REGISTRE)).unwrap(), "<<<<<<< conflit");
+        assert_eq!(
+            fs::read_to_string(espace.path().join(REGISTRE)).unwrap(),
+            "<<<<<<< conflit"
+        );
         assert!(serveur.recues().is_empty());
     }
 
@@ -1635,30 +2270,69 @@ mod tests {
         assert!(resultat.is_err());
         let recues = serveur.recues();
         assert_eq!(recues.len(), 2);
-        assert_eq!((recues[1].methode.as_str(), recues[1].chemin.as_str()), ("DELETE", "/gists/abc1"));
+        assert_eq!(
+            (recues[1].methode.as_str(), recues[1].chemin.as_str()),
+            ("DELETE", "/gists/abc1")
+        );
     }
 
     #[test]
     fn le_token_est_verifie_avec_ses_droits() {
-        let bon = Serveur::lancer(|_| (200, "X-OAuth-Scopes: repo, gist\r\n", json!({ "login": "quelquun" }).to_string()));
+        let bon = Serveur::lancer(|_| {
+            (
+                200,
+                "X-OAuth-Scopes: repo, gist\r\n",
+                json!({ "login": "quelquun" }).to_string(),
+            )
+        });
         assert_eq!(bon.client().verifier().unwrap(), "quelquun");
         assert_eq!(bon.recues()[0].chemin, "/user");
         // Token à droits fins : GitHub n'annonce pas ses droits, il est accepté.
         let fin = Serveur::lancer(|_| (200, "", json!({ "login": "quelquun" }).to_string()));
         assert!(fin.client().verifier().is_ok());
-        let sans = Serveur::lancer(|_| (200, "x-oauth-scopes: repo, read:org\r\n", json!({ "login": "q" }).to_string()));
-        assert!(sans.client().verifier().unwrap_err().to_string().contains("droit « gist »"));
-        let vide = Serveur::lancer(|_| (200, "X-OAuth-Scopes: \r\n", json!({ "login": "q" }).to_string()));
+        let sans = Serveur::lancer(|_| {
+            (
+                200,
+                "x-oauth-scopes: repo, read:org\r\n",
+                json!({ "login": "q" }).to_string(),
+            )
+        });
+        assert!(sans
+            .client()
+            .verifier()
+            .unwrap_err()
+            .to_string()
+            .contains("droit « gist »"));
+        let vide = Serveur::lancer(|_| {
+            (
+                200,
+                "X-OAuth-Scopes: \r\n",
+                json!({ "login": "q" }).to_string(),
+            )
+        });
         assert!(vide.client().verifier().is_err());
-        let faux = Serveur::lancer(|_| (401, "", json!({ "message": "Bad credentials" }).to_string()));
-        assert!(faux.client().verifier().unwrap_err().to_string().contains("refuse ce token"));
+        let faux =
+            Serveur::lancer(|_| (401, "", json!({ "message": "Bad credentials" }).to_string()));
+        assert!(faux
+            .client()
+            .verifier()
+            .unwrap_err()
+            .to_string()
+            .contains("refuse ce token"));
     }
 
     #[test]
     fn seul_un_vrai_token_est_accepte() {
         assert_eq!(token::valider(&format!("  {TOKEN}\n")).unwrap(), TOKEN);
         assert!(token::valider(&format!("github_pat_{}", "A1b2".repeat(20))).is_ok());
-        for faux in ["", "court", "ghp_avec espace au milieu 0123456789", "ghp_guillemet\"0123456789012345", "ghp_saut\n-w autre 0123456789012", &"a".repeat(300)] {
+        for faux in [
+            "",
+            "court",
+            "ghp_avec espace au milieu 0123456789",
+            "ghp_guillemet\"0123456789012345",
+            "ghp_saut\n-w autre 0123456789012",
+            &"a".repeat(300),
+        ] {
             assert!(token::valider(faux).is_err(), "{faux}");
         }
         assert!(Client::avec("pas un token").is_err());
@@ -1679,10 +2353,15 @@ mod tests {
 
     #[test]
     fn les_reponses_a_plusieurs_blocs_d_en_tetes_sont_lues() {
-        let (entetes, corps) = decouper("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 201 Created\r\nX-A: b\r\n\r\n{\"id\":1}");
+        let (entetes, corps) = decouper(
+            "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 201 Created\r\nX-A: b\r\n\r\n{\"id\":1}",
+        );
         assert_eq!(entete(&entetes, "x-a"), Some("b"));
         assert_eq!(corps, "{\"id\":1}");
-        assert_eq!(decouper("HTTP/2 204 \r\nserver: x\r\n\r\n"), ("HTTP/2 204 \r\nserver: x".to_string(), ""));
+        assert_eq!(
+            decouper("HTTP/2 204 \r\nserver: x\r\n\r\n"),
+            ("HTTP/2 204 \r\nserver: x".to_string(), "")
+        );
         assert_eq!(decouper("sans en-tête").1, "sans en-tête");
         // Un corps qui commence comme une ligne d'état n'existe pas en JSON ; un bloc sans fin ne boucle pas.
         assert_eq!(decouper("HTTP/1.1 200 OK\r\nX: y").1, "");
@@ -1712,7 +2391,10 @@ mod tests {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                assert_eq!(fs::metadata(&fichier.0).unwrap().permissions().mode() & 0o777, 0o600);
+                assert_eq!(
+                    fs::metadata(&fichier.0).unwrap().permissions().mode() & 0o777,
+                    0o600
+                );
             }
             fichier.0.clone()
         };
@@ -1723,13 +2405,21 @@ mod tests {
     fn aucun_fichier_temporaire_ne_reste_apres_un_appel() {
         let serveur = github();
         let espace = espace();
-        publier_simple(&serveur.client(), espace.path(), "projets/Plan.md", "contenu-temoin-7f3a\n").unwrap();
+        publier_simple(
+            &serveur.client(),
+            espace.path(),
+            "projets/Plan.md",
+            "contenu-temoin-7f3a\n",
+        )
+        .unwrap();
         let prefixe = format!("carnet-partage-{}-", std::process::id());
         let restes: Vec<_> = fs::read_dir(std::env::temp_dir())
             .unwrap()
             .flatten()
             .filter(|e| e.file_name().to_string_lossy().starts_with(&prefixe))
-            .filter(|e| fs::read_to_string(e.path()).is_ok_and(|t| t.contains("contenu-temoin-7f3a")))
+            .filter(|e| {
+                fs::read_to_string(e.path()).is_ok_and(|t| t.contains("contenu-temoin-7f3a"))
+            })
             .collect();
         assert!(restes.is_empty(), "{restes:?}");
     }

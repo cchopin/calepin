@@ -18,7 +18,11 @@ const CLE: &str = "ordre";
 type Ordres = BTreeMap<String, Vec<String>>;
 
 fn inscrits(reglages: &Map<String, Value>) -> Ordres {
-    reglages.get(CLE).cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    reglages
+        .get(CLE)
+        .cloned()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default()
 }
 
 fn ecrire(racine: &Path, mut reglages: Map<String, Value>, mut ordres: Ordres) -> Resultat<()> {
@@ -29,7 +33,11 @@ fn ecrire(racine: &Path, mut reglages: Map<String, Value>, mut ordres: Ordres) -
         reglages.insert(CLE.to_string(), serde_json::to_value(ordres)?);
     }
     fs::create_dir_all(racine.join(".carnet"))?;
-    crate::fichiers::ecrire(racine, REGLAGES, &(serde_json::to_string_pretty(&Value::Object(reglages))? + "\n"))
+    crate::fichiers::ecrire(
+        racine,
+        REGLAGES,
+        &(serde_json::to_string_pretty(&Value::Object(reglages))? + "\n"),
+    )
 }
 
 fn parent_et_nom(chemin: &str) -> (&str, &str) {
@@ -39,7 +47,11 @@ fn parent_et_nom(chemin: &str) -> (&str, &str) {
 fn ranger(ordres: &Ordres, dossier: &str, noeuds: &mut [Noeud]) {
     if let Some(noms) = ordres.get(dossier) {
         // Tri stable : les éléments hors liste gardent entre eux l'ordre habituel.
-        noeuds.sort_by_key(|n| noms.iter().position(|nom| *nom == n.nom).unwrap_or(usize::MAX));
+        noeuds.sort_by_key(|n| {
+            noms.iter()
+                .position(|nom| *nom == n.nom)
+                .unwrap_or(usize::MAX)
+        });
     }
     for noeud in noeuds.iter_mut().filter(|n| n.dossier) {
         let chemin = noeud.chemin.clone();
@@ -63,7 +75,9 @@ fn enfants<'a>(noeuds: &'a [Noeud], dossier: &str) -> Option<&'a [Noeud]> {
     noeuds.iter().filter(|n| n.dossier).find_map(|n| {
         if n.chemin == dossier {
             Some(n.enfants.as_slice())
-        } else if dossier.starts_with(&format!("{}/", n.chemin)) || prefixe.starts_with(&format!("{}/", n.chemin)) {
+        } else if dossier.starts_with(&format!("{}/", n.chemin))
+            || prefixe.starts_with(&format!("{}/", n.chemin))
+        {
             enfants(&n.enfants, dossier)
         } else {
             None
@@ -76,15 +90,24 @@ pub fn placer(racine: &Path, chemin: &str, cible: &str, apres: bool) -> Resultat
     let (dossier, nom) = parent_et_nom(chemin);
     let (dossier_cible, nom_cible) = parent_et_nom(cible);
     if dossier != dossier_cible || nom == nom_cible {
-        return Err(Erreur::message("ces deux éléments ne se rangent pas l'un à côté de l'autre"));
+        return Err(Erreur::message(
+            "ces deux éléments ne se rangent pas l'un à côté de l'autre",
+        ));
     }
     let reglages = crate::favoris::reglages(racine)?;
     let mut ordres = inscrits(&reglages);
     let mut arbre = crate::fichiers::lister(racine)?;
     ranger(&ordres, "", &mut arbre);
     let voisins = enfants(&arbre, dossier).ok_or_else(|| Erreur::message("dossier introuvable"))?;
-    let mut noms: Vec<String> = voisins.iter().map(|n| n.nom.clone()).filter(|n| n != nom).collect();
-    let place = noms.iter().position(|n| n == nom_cible).ok_or_else(|| Erreur::message("élément introuvable"))?;
+    let mut noms: Vec<String> = voisins
+        .iter()
+        .map(|n| n.nom.clone())
+        .filter(|n| n != nom)
+        .collect();
+    let place = noms
+        .iter()
+        .position(|n| n == nom_cible)
+        .ok_or_else(|| Erreur::message("élément introuvable"))?;
     if voisins.len() == noms.len() {
         return Err(Erreur::message("élément introuvable"));
     }
@@ -144,7 +167,14 @@ mod tests {
     fn espace() -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();
         fs::create_dir_all(d.path().join("Projets/Lot")).unwrap();
-        for note in ["a.md", "b.md", "c.md", "Projets/x.md", "Projets/y.md", "Projets/Lot/z.md"] {
+        for note in [
+            "a.md",
+            "b.md",
+            "c.md",
+            "Projets/x.md",
+            "Projets/y.md",
+            "Projets/Lot/z.md",
+        ] {
             fs::write(d.path().join(note), "x").unwrap();
         }
         d
@@ -153,7 +183,11 @@ mod tests {
     fn noms(racine: &Path, dossier: &str) -> Vec<String> {
         let mut arbre = crate::fichiers::lister(racine).unwrap();
         appliquer(racine, &mut arbre);
-        enfants(&arbre, dossier).unwrap().iter().map(|n| n.nom.clone()).collect()
+        enfants(&arbre, dossier)
+            .unwrap()
+            .iter()
+            .map(|n| n.nom.clone())
+            .collect()
     }
 
     #[test]
@@ -180,7 +214,10 @@ mod tests {
         let d = espace();
         placer(d.path(), "c.md", "a.md", false).unwrap();
         fs::write(d.path().join("0.md"), "x").unwrap();
-        assert_eq!(noms(d.path(), ""), ["Projets", "c.md", "a.md", "b.md", "0.md"]);
+        assert_eq!(
+            noms(d.path(), ""),
+            ["Projets", "c.md", "a.md", "b.md", "0.md"]
+        );
     }
 
     #[test]
@@ -211,7 +248,8 @@ mod tests {
         assert_eq!(noms(d.path(), ""), ["Projets", "a.md", "b.md", "c.md"]);
         assert_eq!(noms(d.path(), "Projets"), ["Lot", "y.md", "x.md"]);
         oublier(d.path(), "Projets").unwrap();
-        let brut: Value = serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
+        let brut: Value =
+            serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
         assert!(brut.get(CLE).is_none());
     }
 }

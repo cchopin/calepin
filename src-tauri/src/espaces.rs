@@ -24,7 +24,10 @@ pub fn developper(chemin: &str, domicile: &Path) -> PathBuf {
     let chemin = chemin.trim();
     if chemin == "~" {
         domicile.to_path_buf()
-    } else if let Some(reste) = chemin.strip_prefix("~/").or_else(|| chemin.strip_prefix("~\\")) {
+    } else if let Some(reste) = chemin
+        .strip_prefix("~/")
+        .or_else(|| chemin.strip_prefix("~\\"))
+    {
         domicile.join(reste)
     } else {
         PathBuf::from(chemin)
@@ -70,12 +73,18 @@ pub fn verifier(config: &Config, nom: &str, chemin: &Path) -> Resultat<()> {
         return Err(Erreur::message("le chemin de l'espace doit être absolu"));
     }
     if chemin.is_file() {
-        return Err(Erreur::message("ce chemin désigne un fichier, pas un dossier"));
+        return Err(Erreur::message(
+            "ce chemin désigne un fichier, pas un dossier",
+        ));
     }
     if config.espaces.iter().any(|e| e.chemin == *chemin) {
         return Err(Erreur::message("ce dossier est déjà un espace"));
     }
-    if config.espaces.iter().any(|e| e.nom.eq_ignore_ascii_case(nom)) {
+    if config
+        .espaces
+        .iter()
+        .any(|e| e.nom.eq_ignore_ascii_case(nom))
+    {
         return Err(Erreur::message("un espace porte déjà ce nom"));
     }
     Ok(())
@@ -86,7 +95,12 @@ pub fn ajouter(config: &mut Config, nom: &str, chemin: &str, domicile: &Path) ->
     let chemin = developper(chemin, domicile);
     verifier(config, nom, &chemin)?;
     preparer_dossier(&chemin)?;
-    let espace = Espace { id: identifiant(nom, config), nom: nom.to_string(), chemin, distant: None };
+    let espace = Espace {
+        id: identifiant(nom, config),
+        nom: nom.to_string(),
+        chemin,
+        distant: None,
+    };
     config.espaces.push(espace.clone());
     if config.espace_actif.is_none() {
         config.espace_actif = Some(espace.id.clone());
@@ -113,18 +127,30 @@ pub fn renommer(config: &mut Config, id: &str, nom: &str) -> Resultat<String> {
         return Err(Erreur::message("le nom de l'espace est vide"));
     }
     if nom.contains(':') || nom.contains('/') {
-        return Err(Erreur::message("le nom d'un espace ne peut contenir ni « : » ni « / »"));
+        return Err(Erreur::message(
+            "le nom d'un espace ne peut contenir ni « : » ni « / »",
+        ));
     }
     let cle = crate::liens::cle(nom);
     // Un lien `[[nom:Titre]]` cherche d'abord un identifiant : le nom ne doit pas en imiter un autre.
-    if config.espaces.iter().any(|e| e.id != id && (crate::liens::cle(&e.nom) == cle || crate::liens::cle(&e.id) == cle)) {
+    if config.espaces.iter().any(|e| {
+        e.id != id && (crate::liens::cle(&e.nom) == cle || crate::liens::cle(&e.id) == cle)
+    }) {
         return Err(Erreur::message("un autre espace porte déjà ce nom"));
     }
     // Les notes de réunion allaient d'office dans l'espace nommé « pro » : elles y restent.
-    if config.espace_reunions.is_none() && ancien.eq_ignore_ascii_case("pro") && !nom.eq_ignore_ascii_case("pro") {
+    if config.espace_reunions.is_none()
+        && ancien.eq_ignore_ascii_case("pro")
+        && !nom.eq_ignore_ascii_case("pro")
+    {
         config.espace_reunions = Some(id.to_string());
     }
-    config.espaces.iter_mut().find(|e| e.id == id).expect("espace vérifié").nom = nom.to_string();
+    config
+        .espaces
+        .iter_mut()
+        .find(|e| e.id == id)
+        .expect("espace vérifié")
+        .nom = nom.to_string();
     Ok(ancien)
 }
 
@@ -154,7 +180,9 @@ pub fn declares(racine: &Path) -> Option<Vec<Declare>> {
         let dossier = Path::new(&d.dossier);
         !d.dossier.is_empty()
             && !d.nom.trim().is_empty()
-            && dossier.components().all(|c| matches!(c, std::path::Component::Normal(_)))
+            && dossier
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)))
     };
     Some(declares.into_iter().filter(sain).collect())
 }
@@ -166,8 +194,11 @@ fn locaux(config: &Config, racine: &Path) -> Vec<Declare> {
         .iter()
         .filter_map(|e| {
             let depot = crate::git::depot_de(&e.chemin);
-            (depot.racine == *racine && !depot.prefixe.is_empty())
-                .then(|| Declare { id: e.id.clone(), nom: e.nom.clone(), dossier: depot.prefixe })
+            (depot.racine == *racine && !depot.prefixe.is_empty()).then(|| Declare {
+                id: e.id.clone(),
+                nom: e.nom.clone(),
+                dossier: depot.prefixe,
+            })
         })
         .collect();
     trouves.sort_by(|a, b| a.dossier.cmp(&b.dossier));
@@ -197,13 +228,20 @@ pub fn declarer(config: &Config, racine: &Path) -> Resultat<()> {
         return Ok(());
     }
     fs::create_dir_all(racine.join(".carnet"))?;
-    fs::write(racine.join(DECLARATION), serde_json::to_string_pretty(&liste)? + "\n")?;
+    fs::write(
+        racine.join(DECLARATION),
+        serde_json::to_string_pretty(&liste)? + "\n",
+    )?;
     Ok(())
 }
 
 /// Un dépôt partagé qui n'a pas encore de déclaration reçoit celle de ce Mac.
 pub fn declarer_les_absentes(config: &Config) {
-    let racines: std::collections::BTreeSet<PathBuf> = config.espaces.iter().filter_map(|e| depot_partage(&e.chemin)).collect();
+    let racines: std::collections::BTreeSet<PathBuf> = config
+        .espaces
+        .iter()
+        .filter_map(|e| depot_partage(&e.chemin))
+        .collect();
     for racine in racines {
         if !racine.join(DECLARATION).exists() {
             if let Err(e) = declarer(config, &racine) {
@@ -225,21 +263,31 @@ fn meme_dossier(a: &Path, b: &Path) -> bool {
 /// la racine d'un dépôt qui en contient d'autres. Aucun fichier n'est touché. Vrai si la liste change.
 pub fn rapprocher(config: &mut Config) -> bool {
     let avant = config.clone();
-    let racines: std::collections::BTreeSet<PathBuf> =
-        config.espaces.iter().map(|e| crate::git::depot_de(&e.chemin).racine).collect();
+    let racines: std::collections::BTreeSet<PathBuf> = config
+        .espaces
+        .iter()
+        .map(|e| crate::git::depot_de(&e.chemin).racine)
+        .collect();
     for racine in racines {
-        let Some(declares) = declares(&racine).filter(|d| !d.is_empty()) else { continue };
+        let Some(declares) = declares(&racine).filter(|d| !d.is_empty()) else {
+            continue;
+        };
         // Seuls les dossiers présents comptent : la déclaration peut précéder le reste du dépôt.
         // Un lien symbolique du dépôt ne fait pas sortir un espace du dépôt.
         let dedans = |d: &Declare| {
             let dossier = racine.join(&d.dossier);
-            dossier.is_dir() && matches!((dossier.canonicalize(), racine.canonicalize()), (Ok(d), Ok(r)) if d.starts_with(&r))
+            dossier.is_dir()
+                && matches!((dossier.canonicalize(), racine.canonicalize()), (Ok(d), Ok(r)) if d.starts_with(&r))
         };
         let declares: Vec<Declare> = declares.into_iter().filter(dedans).collect();
         if declares.is_empty() {
             continue;
         }
-        let voulu = |chemin: &Path| declares.iter().any(|d| meme_dossier(&racine.join(&d.dossier), chemin));
+        let voulu = |chemin: &Path| {
+            declares
+                .iter()
+                .any(|d| meme_dossier(&racine.join(&d.dossier), chemin))
+        };
         let a_retirer: Vec<String> = config
             .espaces
             .iter()
@@ -253,9 +301,16 @@ pub fn rapprocher(config: &mut Config) -> bool {
             let chemin = racine.join(&declare.dossier);
             let nom = declare.nom.trim();
             let pris = |config: &Config, sauf: Option<&str>| {
-                config.espaces.iter().any(|e| Some(e.id.as_str()) != sauf && e.nom.eq_ignore_ascii_case(nom))
+                config
+                    .espaces
+                    .iter()
+                    .any(|e| Some(e.id.as_str()) != sauf && e.nom.eq_ignore_ascii_case(nom))
             };
-            if let Some(i) = config.espaces.iter().position(|e| meme_dossier(&e.chemin, &chemin)) {
+            if let Some(i) = config
+                .espaces
+                .iter()
+                .position(|e| meme_dossier(&e.chemin, &chemin))
+            {
                 let id = config.espaces[i].id.clone();
                 if config.espaces[i].nom != nom && !pris(config, Some(&id)) {
                     config.espaces[i].nom = nom.to_string();
@@ -265,16 +320,34 @@ pub fn rapprocher(config: &mut Config) -> bool {
             if pris(config, None) {
                 continue;
             }
-            let libre = !declare.id.is_empty() && !config.espaces.iter().any(|e| e.id == declare.id);
-            let id = if libre { declare.id.clone() } else { identifiant(nom, config) };
-            config.espaces.push(Espace { id, nom: nom.to_string(), chemin, distant: None });
+            let libre =
+                !declare.id.is_empty() && !config.espaces.iter().any(|e| e.id == declare.id);
+            let id = if libre {
+                declare.id.clone()
+            } else {
+                identifiant(nom, config)
+            };
+            config.espaces.push(Espace {
+                id,
+                nom: nom.to_string(),
+                chemin,
+                distant: None,
+            });
         }
     }
     // L'espace affiché le reste s'il existe encore, même remplacé par son homonyme déclaré.
-    if avant.espace_actif.as_ref().is_some_and(|actif| config.espaces.iter().any(|e| e.id == *actif)) {
+    if avant
+        .espace_actif
+        .as_ref()
+        .is_some_and(|actif| config.espaces.iter().any(|e| e.id == *actif))
+    {
         config.espace_actif = avant.espace_actif.clone();
     }
-    if config.espace_actif.as_ref().is_none_or(|actif| !config.espaces.iter().any(|e| e.id == *actif)) {
+    if config
+        .espace_actif
+        .as_ref()
+        .is_none_or(|actif| !config.espaces.iter().any(|e| e.id == *actif))
+    {
         config.espace_actif = config.espaces.first().map(|e| e.id.clone());
     }
     *config != avant
@@ -288,12 +361,22 @@ mod tests {
     fn depot_partage_essai(dossiers: &[(&str, &str)]) -> (tempfile::TempDir, PathBuf, Config) {
         let d = tempfile::tempdir().unwrap();
         let racine = d.path().canonicalize().unwrap();
-        assert!(std::process::Command::new("git").current_dir(&racine).args(["init", "-q"]).status().unwrap().success());
+        assert!(std::process::Command::new("git")
+            .current_dir(&racine)
+            .args(["init", "-q"])
+            .status()
+            .unwrap()
+            .success());
         fs::create_dir_all(racine.join(".carnet")).unwrap();
         let mut config = Config::default();
         for (dossier, nom) in dossiers {
             fs::create_dir_all(racine.join(dossier)).unwrap();
-            config.espaces.push(Espace { id: dossier.to_string(), nom: nom.to_string(), chemin: racine.join(dossier), distant: None });
+            config.espaces.push(Espace {
+                id: dossier.to_string(),
+                nom: nom.to_string(),
+                chemin: racine.join(dossier),
+                distant: None,
+            });
         }
         config.espace_actif = config.espaces.first().map(|e| e.id.clone());
         (d, racine, config)
@@ -301,17 +384,30 @@ mod tests {
 
     #[test]
     fn un_autre_mac_retrouve_les_espaces_du_depot_avec_leurs_noms() {
-        let (_d, racine, mac_a) = depot_partage_essai(&[("pro", "Adoria"), ("perso", "Personnel"), ("query-store", "Query Store")]);
+        let (_d, racine, mac_a) = depot_partage_essai(&[
+            ("pro", "Adoria"),
+            ("perso", "Personnel"),
+            ("query-store", "Query Store"),
+        ]);
         declarer_les_absentes(&mac_a);
         assert_eq!(declares(&racine).unwrap().len(), 3);
 
         // Sur l'autre Mac, le dépôt a été relié à un seul espace, posé sur sa racine.
         let mut mac_b = Config::default();
-        mac_b.espaces.push(Espace { id: "pro".into(), nom: "pro".into(), chemin: racine.clone(), distant: Some("git@exemple:d.git".into()) });
+        mac_b.espaces.push(Espace {
+            id: "pro".into(),
+            nom: "pro".into(),
+            chemin: racine.clone(),
+            distant: Some("git@exemple:d.git".into()),
+        });
         mac_b.espace_actif = Some("pro".into());
         mac_b.espace_reunions = Some("pro".into());
         assert!(rapprocher(&mut mac_b));
-        let vus: Vec<(&str, &str, PathBuf)> = mac_b.espaces.iter().map(|e| (e.id.as_str(), e.nom.as_str(), e.chemin.clone())).collect();
+        let vus: Vec<(&str, &str, PathBuf)> = mac_b
+            .espaces
+            .iter()
+            .map(|e| (e.id.as_str(), e.nom.as_str(), e.chemin.clone()))
+            .collect();
         assert_eq!(
             vus,
             [
@@ -330,23 +426,41 @@ mod tests {
 
     #[test]
     fn ajouts_renommages_et_retraits_suivent_la_declaration() {
-        let (_d, racine, mut mac_a) = depot_partage_essai(&[("pro", "Adoria"), ("perso", "Personnel")]);
+        let (_d, racine, mut mac_a) =
+            depot_partage_essai(&[("pro", "Adoria"), ("perso", "Personnel")]);
         declarer(&mac_a, &racine).unwrap();
         let mut mac_b = mac_a.clone();
         // Espace sans rapport avec ce dépôt : jamais touché.
         let ailleurs = tempfile::tempdir().unwrap();
-        mac_b.espaces.push(Espace { id: "labo".into(), nom: "Labo".into(), chemin: ailleurs.path().to_path_buf(), distant: None });
+        mac_b.espaces.push(Espace {
+            id: "labo".into(),
+            nom: "Labo".into(),
+            chemin: ailleurs.path().to_path_buf(),
+            distant: None,
+        });
 
         // Le premier Mac renomme un espace, en ajoute un et en retire un.
         renommer(&mut mac_a, "pro", "Travail").unwrap();
         fs::create_dir_all(racine.join("veille")).unwrap();
-        mac_a.espaces.push(Espace { id: "veille".into(), nom: "Veille".into(), chemin: racine.join("veille"), distant: None });
+        mac_a.espaces.push(Espace {
+            id: "veille".into(),
+            nom: "Veille".into(),
+            chemin: racine.join("veille"),
+            distant: None,
+        });
         retirer(&mut mac_a, "perso").unwrap();
         declarer(&mac_a, &racine).unwrap();
 
         assert!(rapprocher(&mut mac_b));
-        let vus: Vec<(&str, &str)> = mac_b.espaces.iter().map(|e| (e.id.as_str(), e.nom.as_str())).collect();
-        assert_eq!(vus, [("pro", "Travail"), ("labo", "Labo"), ("veille", "Veille")]);
+        let vus: Vec<(&str, &str)> = mac_b
+            .espaces
+            .iter()
+            .map(|e| (e.id.as_str(), e.nom.as_str()))
+            .collect();
+        assert_eq!(
+            vus,
+            [("pro", "Travail"), ("labo", "Labo"), ("veille", "Veille")]
+        );
         // Le dossier de l'espace retiré est toujours là.
         assert!(racine.join("perso").is_dir());
     }
@@ -357,7 +471,15 @@ mod tests {
         assert_eq!(depot_des_espaces(&c), Some(racine.clone()));
         // Un espace seul dans son dépôt, ou sans dépôt : rien à proposer.
         let seul = tempfile::tempdir().unwrap();
-        c.espaces.insert(0, Espace { id: "labo".into(), nom: "Labo".into(), chemin: seul.path().canonicalize().unwrap(), distant: None });
+        c.espaces.insert(
+            0,
+            Espace {
+                id: "labo".into(),
+                nom: "Labo".into(),
+                chemin: seul.path().canonicalize().unwrap(),
+                distant: None,
+            },
+        );
         c.espace_actif = Some("labo".into());
         assert_eq!(depot_des_espaces(&c), Some(racine.clone()));
         c.espaces.truncate(1);
@@ -366,23 +488,47 @@ mod tests {
         // Un espace ajouté dans ce dépôt y est déclaré, un espace ajouté ailleurs ne l'est pas.
         let (_d, racine, mut c) = depot_partage_essai(&[("pro", "Adoria")]);
         let domicile = racine.clone();
-        let altima = ajouter(&mut c, "Altima", &racine.join("altima").to_string_lossy(), &domicile).unwrap();
+        let altima = ajouter(
+            &mut c,
+            "Altima",
+            &racine.join("altima").to_string_lossy(),
+            &domicile,
+        )
+        .unwrap();
         assert_eq!(depot_partage(&altima.chemin), Some(racine.clone()));
         declarer(&c, &racine).unwrap();
         let ailleurs = tempfile::tempdir().unwrap();
-        let dehors = ajouter(&mut c, "Dehors", &ailleurs.path().join("dehors").to_string_lossy(), &domicile).unwrap();
+        let dehors = ajouter(
+            &mut c,
+            "Dehors",
+            &ailleurs.path().join("dehors").to_string_lossy(),
+            &domicile,
+        )
+        .unwrap();
         assert_eq!(depot_partage(&dehors.chemin), None);
         declarer(&c, &racine).unwrap();
-        let noms: Vec<String> = declares(&racine).unwrap().into_iter().map(|d| d.nom).collect();
+        let noms: Vec<String> = declares(&racine)
+            .unwrap()
+            .into_iter()
+            .map(|d| d.nom)
+            .collect();
         assert_eq!(noms, ["Altima", "Adoria"]);
     }
 
     #[test]
     fn retrait_et_renommage_arrivent_ensemble() {
-        let (_d, racine, mut c) = depot_partage_essai(&[("pro", "Adoria"), ("perso", "Personnel"), ("query-store", "Query Store")]);
+        let (_d, racine, mut c) = depot_partage_essai(&[
+            ("pro", "Adoria"),
+            ("perso", "Personnel"),
+            ("query-store", "Query Store"),
+        ]);
         fs::write(racine.join(DECLARATION), r#"[{"id":"pro","nom":"Adoria","dossier":"pro"},{"id":"query-store","nom":"QueryStore","dossier":"query-store"}]"#).unwrap();
         assert!(rapprocher(&mut c));
-        let vus: Vec<(&str, &str)> = c.espaces.iter().map(|e| (e.id.as_str(), e.nom.as_str())).collect();
+        let vus: Vec<(&str, &str)> = c
+            .espaces
+            .iter()
+            .map(|e| (e.id.as_str(), e.nom.as_str()))
+            .collect();
         assert_eq!(vus, [("pro", "Adoria"), ("query-store", "QueryStore")]);
     }
 
@@ -424,7 +570,12 @@ mod tests {
 
         // Un nom déjà porté par un autre espace n'est pas repris, et un identifiant pris est remplacé.
         let ailleurs = tempfile::tempdir().unwrap();
-        config.espaces.push(Espace { id: "veille".into(), nom: "Labo".into(), chemin: ailleurs.path().to_path_buf(), distant: None });
+        config.espaces.push(Espace {
+            id: "veille".into(),
+            nom: "Labo".into(),
+            chemin: ailleurs.path().to_path_buf(),
+            distant: None,
+        });
         fs::create_dir_all(racine.join("veille")).unwrap();
         fs::create_dir_all(racine.join("labo")).unwrap();
         fs::write(
@@ -433,16 +584,39 @@ mod tests {
         )
         .unwrap();
         assert!(rapprocher(&mut config));
-        let vus: Vec<(&str, &str)> = config.espaces.iter().map(|e| (e.id.as_str(), e.nom.as_str())).collect();
-        assert_eq!(vus, [("pro", "Adoria"), ("veille", "Labo"), ("veille-2", "Veille")]);
+        let vus: Vec<(&str, &str)> = config
+            .espaces
+            .iter()
+            .map(|e| (e.id.as_str(), e.nom.as_str()))
+            .collect();
+        assert_eq!(
+            vus,
+            [
+                ("pro", "Adoria"),
+                ("veille", "Labo"),
+                ("veille-2", "Veille")
+            ]
+        );
     }
 
     #[test]
     fn renomme_un_espace_sans_toucher_au_reste() {
         let d = tempfile::tempdir().unwrap();
         let mut config = Config::default();
-        ajouter(&mut config, "pro", &d.path().join("pro").to_string_lossy(), d.path()).unwrap();
-        ajouter(&mut config, "perso", &d.path().join("perso").to_string_lossy(), d.path()).unwrap();
+        ajouter(
+            &mut config,
+            "pro",
+            &d.path().join("pro").to_string_lossy(),
+            d.path(),
+        )
+        .unwrap();
+        ajouter(
+            &mut config,
+            "perso",
+            &d.path().join("perso").to_string_lossy(),
+            d.path(),
+        )
+        .unwrap();
         let chemin = config.espaces[0].chemin.clone();
 
         assert_eq!(renommer(&mut config, "pro", "  Travail ").unwrap(), "pro");
@@ -466,7 +640,10 @@ mod tests {
     #[test]
     fn developpe_le_tilde() {
         let d = Path::new("/Users/x");
-        assert_eq!(developper("~/Carnet/pro", d), PathBuf::from("/Users/x/Carnet/pro"));
+        assert_eq!(
+            developper("~/Carnet/pro", d),
+            PathBuf::from("/Users/x/Carnet/pro")
+        );
         assert_eq!(developper("~", d), PathBuf::from("/Users/x"));
         assert_eq!(developper("/a/b", d), PathBuf::from("/a/b"));
     }
@@ -480,7 +657,9 @@ mod tests {
         assert_eq!(e.id, "pro");
         assert_eq!(e.nom, "Pro");
         assert!(chemin.join(".carnet").is_dir());
-        assert!(fs::read_to_string(chemin.join(".gitignore")).unwrap().contains(".DS_Store"));
+        assert!(fs::read_to_string(chemin.join(".gitignore"))
+            .unwrap()
+            .contains(".DS_Store"));
         assert_eq!(config.espace_actif.as_deref(), Some("pro"));
     }
 
@@ -489,7 +668,10 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         fs::write(d.path().join(".gitignore"), "perso\n").unwrap();
         preparer_dossier(d.path()).unwrap();
-        assert_eq!(fs::read_to_string(d.path().join(".gitignore")).unwrap(), "perso\n");
+        assert_eq!(
+            fs::read_to_string(d.path().join(".gitignore")).unwrap(),
+            "perso\n"
+        );
     }
 
     #[test]
@@ -499,7 +681,13 @@ mod tests {
         let a = d.path().join("a");
         ajouter(&mut config, "a", a.to_str().unwrap(), d.path()).unwrap();
         assert!(ajouter(&mut config, "b", a.to_str().unwrap(), d.path()).is_err());
-        assert!(ajouter(&mut config, "A", d.path().join("c").to_str().unwrap(), d.path()).is_err());
+        assert!(ajouter(
+            &mut config,
+            "A",
+            d.path().join("c").to_str().unwrap(),
+            d.path()
+        )
+        .is_err());
         assert!(ajouter(&mut config, "c", "relatif/c", d.path()).is_err());
         assert!(ajouter(&mut config, "  ", "/tmp/x", d.path()).is_err());
     }
@@ -508,8 +696,20 @@ mod tests {
     fn retirer_change_l_espace_actif() {
         let d = tempfile::tempdir().unwrap();
         let mut config = Config::default();
-        ajouter(&mut config, "a", d.path().join("a").to_str().unwrap(), d.path()).unwrap();
-        ajouter(&mut config, "b", d.path().join("b").to_str().unwrap(), d.path()).unwrap();
+        ajouter(
+            &mut config,
+            "a",
+            d.path().join("a").to_str().unwrap(),
+            d.path(),
+        )
+        .unwrap();
+        ajouter(
+            &mut config,
+            "b",
+            d.path().join("b").to_str().unwrap(),
+            d.path(),
+        )
+        .unwrap();
         retirer(&mut config, "a").unwrap();
         assert_eq!(config.espace_actif.as_deref(), Some("b"));
         assert!(d.path().join("a").is_dir());

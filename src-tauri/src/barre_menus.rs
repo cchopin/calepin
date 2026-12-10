@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 
 pub const FENETRE: &str = "capture";
 const LARGEUR: f64 = 400.0;
@@ -41,7 +43,8 @@ pub fn montrer_capture(app: &AppHandle, sous: Option<(f64, f64)>) {
         }
         None => {
             if let Ok(Some(ecran)) = fenetre.primary_monitor() {
-                let x = ecran.position().x as f64 + (ecran.size().width as f64 - LARGEUR * echelle) / 2.0;
+                let x = ecran.position().x as f64
+                    + (ecran.size().width as f64 - LARGEUR * echelle) / 2.0;
                 let y = ecran.position().y as f64 + ecran.size().height as f64 * 0.2;
                 let _ = fenetre.set_position(PhysicalPosition::new(x, y));
             }
@@ -54,8 +57,10 @@ pub fn montrer_capture(app: &AppHandle, sous: Option<(f64, f64)>) {
 }
 
 fn basculer_capture(app: &AppHandle, sous: Option<(f64, f64)>) {
-    let vient_de_fermer =
-        FERMEE_A.lock().unwrap().is_some_and(|instant| instant.elapsed() < Duration::from_millis(400));
+    let vient_de_fermer = FERMEE_A
+        .lock()
+        .unwrap()
+        .is_some_and(|instant| instant.elapsed() < Duration::from_millis(400));
     match fenetre(app) {
         Some(f) if f.is_visible().unwrap_or(false) => masquer_capture(app),
         _ if vient_de_fermer => {}
@@ -108,12 +113,19 @@ pub fn installer(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|icone, evenement| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } =
-                evenement
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                rect,
+                ..
+            } = evenement
             {
                 let position = rect.position.to_physical::<f64>(1.0);
                 let taille = rect.size.to_physical::<f64>(1.0);
-                basculer_capture(icone.app_handle(), Some((position.x + taille.width / 2.0, position.y + taille.height)));
+                basculer_capture(
+                    icone.app_handle(),
+                    Some((position.x + taille.width / 2.0, position.y + taille.height)),
+                );
             }
         })
         .build(app)?;

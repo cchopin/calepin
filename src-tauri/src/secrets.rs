@@ -31,26 +31,47 @@ struct Regle {
 }
 
 fn regle(nom: &'static str, motif: &str) -> Regle {
-    Regle { nom, motif: Regex::new(motif).expect("motif de secret invalide") }
+    Regle {
+        nom,
+        motif: Regex::new(motif).expect("motif de secret invalide"),
+    }
 }
 
 /// Règles précises, de la plus spécifique à la plus générale. La première qui correspond
 /// sur une ligne l'emporte. Le groupe 1, s'il existe, isole la valeur du secret.
 static REGLES: LazyLock<Vec<Regle>> = LazyLock::new(|| {
     vec![
-        regle("Clé privée", r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----"),
-        regle("Token GitHub", r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})"),
+        regle(
+            "Clé privée",
+            r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----",
+        ),
+        regle(
+            "Token GitHub",
+            r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})",
+        ),
         regle("Clé d'accès AWS", r"\b((?:AKIA|ASIA)[0-9A-Z]{16})\b"),
-        regle("Clé secrète AWS", r#"(?i)aws_?secret_?access_?key["']?\s*[:=]\s*["']?([A-Za-z0-9/+=]{40})"#),
-        regle("Clé de compte de stockage Azure", r"(?i)AccountKey\s*=\s*([A-Za-z0-9+/]{40,}={0,2})"),
-        regle("Signature d'accès partagé Azure", r"(?i)[?&;]sig=([A-Za-z0-9%+/=]{30,})"),
+        regle(
+            "Clé secrète AWS",
+            r#"(?i)aws_?secret_?access_?key["']?\s*[:=]\s*["']?([A-Za-z0-9/+=]{40})"#,
+        ),
+        regle(
+            "Clé de compte de stockage Azure",
+            r"(?i)AccountKey\s*=\s*([A-Za-z0-9+/]{40,}={0,2})",
+        ),
+        regle(
+            "Signature d'accès partagé Azure",
+            r"(?i)[?&;]sig=([A-Za-z0-9%+/=]{30,})",
+        ),
         regle("Jeton Slack", r"\b(xox[baprs]-[A-Za-z0-9-]{10,})"),
         regle("Clé d'API", r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{32,})"),
     ]
 });
 
 static CHAINE_CONNEXION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:server|data source|addr|address|initial catalog|database|user id|uid)\s*=").unwrap()
+    Regex::new(
+        r"(?i)\b(?:server|data source|addr|address|initial catalog|database|user id|uid)\s*=",
+    )
+    .unwrap()
 });
 static MOT_DE_PASSE_CONNEXION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?i)\b(?:password|pwd)\s*=\s*["'{]?([^;\s"'}]+)"#).unwrap());
@@ -67,7 +88,10 @@ fn valeur_plausible(valeur: &str) -> bool {
     if n < 8 {
         return false;
     }
-    if valeur.starts_with(['<', '{', '$', '%', '[', '(']) || valeur.contains("...") || valeur.contains('…') {
+    if valeur.starts_with(['<', '{', '$', '%', '[', '('])
+        || valeur.contains("...")
+        || valeur.contains('…')
+    {
         return false;
     }
     let premier = valeur.chars().next().unwrap();
@@ -95,7 +119,10 @@ fn examiner(ligne: &str) -> Option<(&'static str, &str)> {
     if CHAINE_CONNEXION.is_match(ligne) {
         if let Some(c) = MOT_DE_PASSE_CONNEXION.captures(ligne) {
             let valeur = nettoyer(c.get(1).unwrap().as_str());
-            if !valeur.is_empty() && !valeur.starts_with(['<', '$', '%', '*']) && !valeur.contains("...") {
+            if !valeur.is_empty()
+                && !valeur.starts_with(['<', '$', '%', '*'])
+                && !valeur.contains("...")
+            {
                 return Some(("Chaîne de connexion avec mot de passe", valeur));
             }
         }
@@ -111,7 +138,11 @@ fn examiner(ligne: &str) -> Option<(&'static str, &str)> {
 
 pub fn empreinte(regle: &str, valeur: &str) -> String {
     let condense = Sha256::digest(format!("{regle}\0{valeur}").as_bytes());
-    condense.iter().take(16).map(|o| format!("{o:02x}")).collect()
+    condense
+        .iter()
+        .take(16)
+        .map(|o| format!("{o:02x}"))
+        .collect()
 }
 
 fn masquer(valeur: &str) -> String {
@@ -161,7 +192,10 @@ pub fn ignorer(racine: &Path, empreinte: &str) -> Resultat<()> {
     if let Some(parent) = fichier.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(fichier, serde_json::to_string_pretty(&Ignores { empreintes })? + "\n")?;
+    fs::write(
+        fichier,
+        serde_json::to_string_pretty(&Ignores { empreintes })? + "\n",
+    )?;
     Ok(())
 }
 
@@ -170,12 +204,21 @@ mod tests {
     use super::*;
 
     fn regles(texte: &str) -> Vec<(usize, String)> {
-        analyser("n.md", texte, &BTreeSet::new()).into_iter().map(|t| (t.ligne, t.regle)).collect()
+        analyser("n.md", texte, &BTreeSet::new())
+            .into_iter()
+            .map(|t| (t.ligne, t.regle))
+            .collect()
     }
 
     // Les faux secrets sont assemblés à l'exécution pour ne pas déclencher les analyseurs du dépôt.
     fn faux_token() -> String {
-        format!("ghp_{}", "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6".chars().take(36).collect::<String>())
+        format!(
+            "ghp_{}",
+            "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6"
+                .chars()
+                .take(36)
+                .collect::<String>()
+        )
     }
 
     #[test]
@@ -190,17 +233,30 @@ mod tests {
     fn detecte_les_cles_aws_et_azure() {
         let acces = format!("AKIA{}", "IOSFODNN7EXAMPL2");
         assert_eq!(regles(&acces)[0].1, "Clé d'accès AWS");
-        let secrete = format!("aws_secret_access_key = {}", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
+        let secrete = format!(
+            "aws_secret_access_key = {}",
+            "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        );
         assert_eq!(regles(&secrete)[0].1, "Clé secrète AWS");
-        let azure = format!("DefaultEndpointsProtocol=https;AccountName=x;AccountKey={}==", "Zm9v".repeat(22));
+        let azure = format!(
+            "DefaultEndpointsProtocol=https;AccountName=x;AccountKey={}==",
+            "Zm9v".repeat(22)
+        );
         assert_eq!(regles(&azure)[0].1, "Clé de compte de stockage Azure");
-        let sas = format!("https://x.blob.core.windows.net/c?sv=2022-11-02&sig={}", "aBcD1234%2F".repeat(4));
+        let sas = format!(
+            "https://x.blob.core.windows.net/c?sv=2022-11-02&sig={}",
+            "aBcD1234%2F".repeat(4)
+        );
         assert_eq!(regles(&sas)[0].1, "Signature d'accès partagé Azure");
     }
 
     #[test]
     fn detecte_les_cles_privees() {
-        for entete in ["-----BEGIN PRIVATE KEY-----", "-----BEGIN OPENSSH PRIVATE KEY-----", "-----BEGIN RSA PRIVATE KEY-----"] {
+        for entete in [
+            "-----BEGIN PRIVATE KEY-----",
+            "-----BEGIN OPENSSH PRIVATE KEY-----",
+            "-----BEGIN RSA PRIVATE KEY-----",
+        ] {
             assert_eq!(regles(entete), [(1, "Clé privée".to_string())], "{entete}");
         }
         assert!(regles("-----BEGIN PUBLIC KEY-----").is_empty());
@@ -210,9 +266,18 @@ mod tests {
     #[test]
     fn detecte_les_chaines_de_connexion_sql_server() {
         // Faux secret recomposé ici, pour que les analyseurs de dépôt ne le prennent pas pour un vrai.
-        let avec = format!("Server=sql01;Database=ventes;User Id=app;Pass{}=Tr0ub{};", "word", "4dor");
-        assert_eq!(regles(&avec), [(1, "Chaîne de connexion avec mot de passe".to_string())]);
-        assert_eq!(regles("Data Source=sql01;uid=sa;pwd=x")[0].1, "Chaîne de connexion avec mot de passe");
+        let avec = format!(
+            "Server=sql01;Database=ventes;User Id=app;Pass{}=Tr0ub{};",
+            "word", "4dor"
+        );
+        assert_eq!(
+            regles(&avec),
+            [(1, "Chaîne de connexion avec mot de passe".to_string())]
+        );
+        assert_eq!(
+            regles("Data Source=sql01;uid=sa;pwd=x")[0].1,
+            "Chaîne de connexion avec mot de passe"
+        );
         assert!(regles("Server=sql01;Database=ventes;Integrated Security=true;").is_empty());
         assert!(regles("Server=sql01;User Id=app;Password=<mot de passe>;").is_empty());
         assert!(regles("Server=sql01;User Id=app;Password=$env:MDP;").is_empty());
@@ -220,7 +285,10 @@ mod tests {
 
     #[test]
     fn detecte_les_mots_de_passe_plausibles_seulement() {
-        assert_eq!(regles("mot de passe : Soleil-2026!"), [(1, "Mot de passe".to_string())]);
+        assert_eq!(
+            regles("mot de passe : Soleil-2026!"),
+            [(1, "Mot de passe".to_string())]
+        );
         assert_eq!(regles("password=hunter2hunter2")[0].1, "Mot de passe");
         assert_eq!(regles("api_key: \"a8f3k2m9x7q1\"")[0].1, "Mot de passe");
         // Du texte courant qui parle de mots de passe n'est pas un secret.
@@ -253,7 +321,10 @@ mod tests {
         let e = empreinte("Token GitHub", &faux_token());
         ignorer(d.path(), &e).unwrap();
         ignorer(d.path(), "autre").unwrap();
-        assert_eq!(charger_ignores(d.path()), BTreeSet::from([e, "autre".to_string()]));
+        assert_eq!(
+            charger_ignores(d.path()),
+            BTreeSet::from([e, "autre".to_string()])
+        );
         let contenu = fs::read_to_string(d.path().join(FICHIER_IGNORES)).unwrap();
         assert!(!contenu.contains("ghp_"));
     }

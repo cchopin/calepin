@@ -7,22 +7,22 @@ pub mod config;
 pub mod erreur;
 pub mod espaces;
 pub mod favoris;
-pub mod systeme;
-pub mod ordre;
 pub mod fichiers;
 pub mod git;
 pub mod journal;
 pub mod lancement;
 pub mod liens;
+mod menu;
 pub mod modeles;
+pub mod ordre;
 pub mod partage;
 mod pdf;
 pub mod rappel;
-mod menu;
 pub mod recherche;
 pub mod reunions;
 pub mod secrets;
 pub mod surveillance;
+pub mod systeme;
 
 use std::sync::Mutex;
 
@@ -184,15 +184,21 @@ pub fn deverrouiller_si_demande() -> Option<i32> {
         return None;
     }
     let resultat = (|| -> erreur::Resultat<()> {
-        let dossier = arguments
-            .get(2)
-            .ok_or_else(|| erreur::Erreur::message("usage : carnet deverrouiller <dossier de l'espace>, la clé sur l'entrée standard"))?;
+        let dossier = arguments.get(2).ok_or_else(|| {
+            erreur::Erreur::message(
+                "usage : carnet deverrouiller <dossier de l'espace>, la clé sur l'entrée standard",
+            )
+        })?;
         let racine = std::fs::canonicalize(dossier)
             .map_err(|_| erreur::Erreur::message(format!("dossier introuvable : {dossier}")))?;
         let mut texte = String::new();
-        std::io::Read::read_to_string(&mut std::io::Read::take(std::io::stdin().lock(), 64 * 1024), &mut texte)?;
-        let secret = chiffrement::extraire_cle(&texte)
-            .ok_or_else(|| erreur::Erreur::message("aucune clé trouvée : elle commence par AGE-SECRET-KEY-"))?;
+        std::io::Read::read_to_string(
+            &mut std::io::Read::take(std::io::stdin().lock(), 64 * 1024),
+            &mut texte,
+        )?;
+        let secret = chiffrement::extraire_cle(&texte).ok_or_else(|| {
+            erreur::Erreur::message("aucune clé trouvée : elle commence par AGE-SECRET-KEY-")
+        })?;
         git::deverrouiller(&racine, &secret)
     })();
     Some(match resultat {

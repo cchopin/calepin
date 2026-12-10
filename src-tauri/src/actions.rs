@@ -28,7 +28,8 @@ static CASE_VIDE: LazyLock<Regex> =
 // L'arobase doit ouvrir un mot : une adresse de courriel ne désigne personne.
 static PERSONNE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?:^|[\s(,;])@([\p{L}\p{N}][\p{L}\p{N}_.-]*)").unwrap());
-static ECHEANCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*\((\d{4}-\d{2}-\d{2})\)").unwrap());
+static ECHEANCE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\s*\((\d{4}-\d{2}-\d{2})\)").unwrap());
 
 /// Action portée par une ligne, s'il y en a une.
 fn analyser_ligne(ligne: &str) -> Option<(String, Vec<String>, Option<String>)> {
@@ -74,7 +75,10 @@ pub fn extraire(chemin: &str, texte: &str) -> Vec<Action> {
             entete = nue != "---" && nue != "...";
             continue;
         }
-        let marque = ["```", "~~~"].iter().find(|m| nue.starts_with(**m)).map(|m| m.chars().next().unwrap());
+        let marque = ["```", "~~~"]
+            .iter()
+            .find(|m| nue.starts_with(**m))
+            .map(|m| m.chars().next().unwrap());
         match (cloture, marque) {
             (None, Some(m)) => {
                 cloture = Some(m);
@@ -88,7 +92,13 @@ pub fn extraire(chemin: &str, texte: &str) -> Vec<Action> {
             (None, None) => {}
         }
         if let Some((texte, personnes, echeance)) = analyser_ligne(ligne) {
-            actions.push(Action { chemin: chemin.to_string(), ligne: i + 1, texte, personnes, echeance });
+            actions.push(Action {
+                chemin: chemin.to_string(),
+                ligne: i + 1,
+                texte,
+                personnes,
+                echeance,
+            });
         }
     }
     actions
@@ -105,13 +115,19 @@ fn parcourir(racine: &Path, dossier: &Path, actions: &mut Vec<Action>) -> Result
             continue;
         }
         let chemin = entree.path();
-        let Ok(genre) = entree.file_type() else { continue };
+        let Ok(genre) = entree.file_type() else {
+            continue;
+        };
         if genre.is_dir() {
             if nom != "assets" {
                 parcourir(racine, &chemin, actions)?;
             }
         } else if genre.is_file() && nom.to_lowercase().ends_with(".md") {
-            if entree.metadata().map(|m| m.len() > TAILLE_MAX).unwrap_or(true) {
+            if entree
+                .metadata()
+                .map(|m| m.len() > TAILLE_MAX)
+                .unwrap_or(true)
+            {
                 continue;
             }
             // Une note illisible (encodage) est laissée de côté sans interrompre le relevé.
@@ -151,10 +167,21 @@ mod tests {
     #[test]
     fn personne_et_echeance_sont_facultatives() {
         let a = une("* [ ] relancer l'éditeur").unwrap();
-        assert_eq!((a.texte.as_str(), a.personnes.len(), a.echeance), ("relancer l'éditeur", 0, None));
-        assert_eq!(une("1. [ ] @jean-marc et @zoé : plan de reprise").unwrap().personnes, ["jean-marc", "zoé"]);
+        assert_eq!(
+            (a.texte.as_str(), a.personnes.len(), a.echeance),
+            ("relancer l'éditeur", 0, None)
+        );
+        assert_eq!(
+            une("1. [ ] @jean-marc et @zoé : plan de reprise")
+                .unwrap()
+                .personnes,
+            ["jean-marc", "zoé"]
+        );
         assert_eq!(une("  - [ ] sous-tâche @Léa.").unwrap().personnes, ["Léa"]);
-        assert_eq!(une("> - [ ] dans une citation").unwrap().texte, "dans une citation");
+        assert_eq!(
+            une("> - [ ] dans une citation").unwrap().texte,
+            "dans une citation"
+        );
     }
 
     #[test]
@@ -169,23 +196,43 @@ mod tests {
 
     #[test]
     fn une_adresse_de_courriel_n_est_pas_une_personne() {
-        assert!(une("- [ ] écrire à support@exemple.fr").unwrap().personnes.is_empty());
-        assert_eq!(une("- [ ] @paul écrit à a@b.fr, @paul relance").unwrap().personnes, ["paul"]);
+        assert!(une("- [ ] écrire à support@exemple.fr")
+            .unwrap()
+            .personnes
+            .is_empty());
+        assert_eq!(
+            une("- [ ] @paul écrit à a@b.fr, @paul relance")
+                .unwrap()
+                .personnes,
+            ["paul"]
+        );
     }
 
     #[test]
     fn seule_une_date_valide_est_une_echeance() {
         let a = une("- [ ] migrer (voir ticket 42) (2026-13-45)").unwrap();
-        assert_eq!((a.texte.as_str(), a.echeance), ("migrer (voir ticket 42) (2026-13-45)", None));
+        assert_eq!(
+            (a.texte.as_str(), a.echeance),
+            ("migrer (voir ticket 42) (2026-13-45)", None)
+        );
         let b = une("- [ ] livrer (2026-01-10) puis recetter (2026-02-01)").unwrap();
-        assert_eq!((b.texte.as_str(), b.echeance.as_deref()), ("livrer (2026-01-10) puis recetter", Some("2026-02-01")));
+        assert_eq!(
+            (b.texte.as_str(), b.echeance.as_deref()),
+            ("livrer (2026-01-10) puis recetter", Some("2026-02-01"))
+        );
     }
 
     #[test]
     fn ignore_l_entete_et_les_blocs_de_code() {
         let texte = "---\ntitre: x\n- [ ] dans l'en-tête\n---\n# Note\n\n- [ ] vraie\n\n```md\n- [ ] dans du code\n```\n\n~~~\n- [ ] encore du code\n```\n~~~\n- [ ] seconde\n";
         let actions = extraire("n.md", texte);
-        assert_eq!(actions.iter().map(|a| (a.ligne, a.texte.as_str())).collect::<Vec<_>>(), [(7, "vraie"), (17, "seconde")]);
+        assert_eq!(
+            actions
+                .iter()
+                .map(|a| (a.ligne, a.texte.as_str()))
+                .collect::<Vec<_>>(),
+            [(7, "vraie"), (17, "seconde")]
+        );
     }
 
     #[test]
@@ -199,6 +246,12 @@ mod tests {
         fs::write(d.path().join(".carnet/modeles/m.md"), "- [ ] modèle\n").unwrap();
         fs::write(d.path().join("notes.txt"), "- [ ] pas une note\n").unwrap();
         let actions = lister(d.path()).unwrap();
-        assert_eq!(actions.iter().map(|a| a.chemin.as_str()).collect::<Vec<_>>(), ["Réunions/a.md", "b.md"]);
+        assert_eq!(
+            actions
+                .iter()
+                .map(|a| a.chemin.as_str())
+                .collect::<Vec<_>>(),
+            ["Réunions/a.md", "b.md"]
+        );
     }
 }

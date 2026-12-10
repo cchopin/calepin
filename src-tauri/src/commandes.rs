@@ -12,19 +12,19 @@ use tauri_plugin_dialog::DialogExt;
 use crate::actions::Action;
 use crate::calendrier;
 use crate::chiffrement;
-use crate::favoris;
-use crate::ordre;
 use crate::config::{self, Config};
+use crate::erreur::{Erreur, Resultat};
+use crate::espaces;
+use crate::favoris;
+use crate::fichiers::{self, Noeud};
+use crate::git::{self, Bilan, Choix, Conflit, Depot, EtatSynchro, Version};
 use crate::journal;
 use crate::liens;
 use crate::modeles::{self, Modele};
+use crate::ordre;
+use crate::partage::{self, Inscrit, Partage, Publication};
 use crate::recherche::{self, Index, NoteListee, Resultat as Trouve, Retrolien, TagCompte};
 use crate::reunions::{self, Evenement};
-use crate::erreur::{Erreur, Resultat};
-use crate::espaces;
-use crate::fichiers::{self, Noeud};
-use crate::git::{self, Bilan, Choix, Conflit, Depot, EtatSynchro, Version};
-use crate::partage::{self, Inscrit, Partage, Publication};
 use crate::secrets;
 use crate::surveillance::{self, Surveillance};
 
@@ -50,7 +50,12 @@ impl Etat {
     }
 
     fn verrou(&self, depot: &Path) -> Arc<Mutex<()>> {
-        self.verrous.lock().unwrap().entry(depot.to_string_lossy().into_owned()).or_default().clone()
+        self.verrous
+            .lock()
+            .unwrap()
+            .entry(depot.to_string_lossy().into_owned())
+            .or_default()
+            .clone()
     }
 
     /// Exécute une opération Git sur le dépôt d'un espace, seule dans ce dépôt.
@@ -76,9 +81,17 @@ impl Etat {
     /// autorise l'affichage des images des espaces et relance leur surveillance.
     pub fn appliquer_espaces(&self, app: &AppHandle) {
         let espaces = self.config.lock().unwrap().espaces.clone();
-        modeles::definir_espaces(espaces.iter().map(|e| (e.id.clone(), e.chemin.clone())).collect());
+        modeles::definir_espaces(
+            espaces
+                .iter()
+                .map(|e| (e.id.clone(), e.chemin.clone()))
+                .collect(),
+        );
         for espace in &espaces {
-            if let Err(e) = app.asset_protocol_scope().allow_directory(&espace.chemin, true) {
+            if let Err(e) = app
+                .asset_protocol_scope()
+                .allow_directory(&espace.chemin, true)
+            {
                 eprintln!("images de l'espace {} inaccessibles : {e}", espace.nom);
             }
         }
@@ -111,7 +124,9 @@ pub fn lire_config(etat: State<'_, Etat>) -> Config {
 }
 
 fn non_vide(valeur: Option<String>) -> Option<String> {
-    valeur.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+    valeur
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
 /// Assistant d'ajout d'espace. Avec une adresse de dépôt : clonage si le dossier est absent
@@ -137,7 +152,9 @@ pub fn ajouter_espace(
         if let Some(token) = non_vide(token) {
             git::enregistrer_token(&domicile, url, &token)?;
         }
-        let vide = std::fs::read_dir(&dossier).map(|mut d| d.next().is_none()).unwrap_or(true);
+        let vide = std::fs::read_dir(&dossier)
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(true);
         if vide {
             git::cloner(url, &dossier)?;
         }
@@ -178,7 +195,13 @@ pub fn creer_espaces_par_defaut(app: AppHandle, etat: State<'_, Etat>) -> Result
 
 #[tauri::command]
 pub fn retirer_espace(app: AppHandle, etat: State<'_, Etat>, id: String) -> Resultat<Config> {
-    let partage = etat.config.lock().unwrap().espace(&id).ok().and_then(|e| espaces::depot_partage(&e.chemin));
+    let partage = etat
+        .config
+        .lock()
+        .unwrap()
+        .espace(&id)
+        .ok()
+        .and_then(|e| espaces::depot_partage(&e.chemin));
     let config = etat.modifier(|c| espaces::retirer(c, &id))?;
     declarer_espaces(&config, partage);
     etat.appliquer_espaces(&app);
@@ -213,7 +236,11 @@ pub fn dossier_des_espaces(etat: State<'_, Etat>) -> DossierEspaces {
             partage: true,
             distant: git::distant(&racine).ok().flatten(),
         },
-        None => DossierEspaces { dossier: "~/Carnet".into(), partage: false, distant: None },
+        None => DossierEspaces {
+            dossier: "~/Carnet".into(),
+            partage: false,
+            distant: None,
+        },
     }
 }
 
@@ -237,18 +264,33 @@ pub fn rapprocher_espaces(app: AppHandle, etat: State<'_, Etat>) -> Resultat<Opt
 /// Renomme un espace et corrige, dans tous les espaces, les liens `[[ancien nom:note]]`.
 #[tauri::command]
 pub fn renommer_espace(etat: State<'_, Etat>, id: String, nom: String) -> Resultat<Config> {
-    let paires = |c: &Config| c.espaces.iter().map(|e| (e.id.clone(), e.nom.clone())).collect::<Vec<_>>();
+    let paires = |c: &Config| {
+        c.espaces
+            .iter()
+            .map(|e| (e.id.clone(), e.nom.clone()))
+            .collect::<Vec<_>>()
+    };
     let avant = paires(&etat.config.lock().unwrap());
     let config = etat.modifier(|c| espaces::renommer(c, &id, &nom).map(|_| ()))?;
     let apres = paires(&config);
     for espace in &config.espaces {
-        let notes = etat.index.read().map(|index| index.chemins(&espace.id)).unwrap_or_default();
+        let notes = etat
+            .index
+            .read()
+            .map(|index| index.chemins(&espace.id))
+            .unwrap_or_default();
         // Pas de synchronisation de cet espace pendant la réécriture de ses notes.
         let verrou = etat.verrou(&git::depot_de(&espace.chemin).racine);
         let _garde = verrou.lock();
         liens::corriger_espace(&espace.chemin, &notes, &id, &avant, &apres);
     }
-    declarer_espaces(&config, config.espace(&id).ok().and_then(|e| espaces::depot_partage(&e.chemin)));
+    declarer_espaces(
+        &config,
+        config
+            .espace(&id)
+            .ok()
+            .and_then(|e| espaces::depot_partage(&e.chemin)),
+    );
     Ok(config)
 }
 
@@ -276,7 +318,12 @@ pub fn lire_note(etat: State<'_, Etat>, espace: String, chemin: String) -> Resul
 }
 
 #[tauri::command]
-pub fn ecrire_note(etat: State<'_, Etat>, espace: String, chemin: String, contenu: String) -> Resultat<()> {
+pub fn ecrire_note(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    contenu: String,
+) -> Resultat<()> {
     fichiers::ecrire(&etat.racine(&espace)?, &chemin, &contenu)?;
     if chemin.to_lowercase().ends_with(".md") && recherche::est_visible(&chemin) {
         let instant = std::time::SystemTime::now()
@@ -301,14 +348,21 @@ pub fn creer_note(
     let racine = etat.racine(&espace)?;
     // Modèle demandé, sinon celui du dossier. Sans modèle, la note est vide.
     let texte = match modele {
-        Some(nom) => {
-            Some(modeles::lire(&racine, &nom).ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?)
+        Some(nom) => Some(
+            modeles::lire(&racine, &nom)
+                .ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?,
+        ),
+        None => {
+            modeles::pour_dossier(&racine, &dossier).and_then(|nom| modeles::lire(&racine, &nom))
         }
-        None => modeles::pour_dossier(&racine, &dossier).and_then(|nom| modeles::lire(&racine, &nom)),
     };
     let chemin = fichiers::creer_note(&racine, &dossier, &titre)?;
     if let Some(texte) = texte {
-        let contenu = modeles::remplir(&texte, liens::titre_de(&chemin), chrono::Local::now().naive_local());
+        let contenu = modeles::remplir(
+            &texte,
+            liens::titre_de(&chemin),
+            chrono::Local::now().naive_local(),
+        );
         fichiers::ecrire(&racine, &chemin, &contenu)?;
     }
     Ok(chemin)
@@ -326,7 +380,11 @@ fn deplacer_en_suivant(
     let est_note = chemin.to_lowercase().ends_with(".md");
     let avant = if est_note {
         etat.index.read().ok().map(|index| {
-            let sources: Vec<String> = index.retroliens(espace, chemin).into_iter().map(|r| r.chemin).collect();
+            let sources: Vec<String> = index
+                .retroliens(espace, chemin)
+                .into_iter()
+                .map(|r| r.chemin)
+                .collect();
             (sources, index.chemins(espace))
         })
     } else {
@@ -358,30 +416,60 @@ fn deplacer_en_suivant(
 }
 
 #[tauri::command]
-pub fn creer_dossier(etat: State<'_, Etat>, espace: String, dossier: String, nom: String) -> Resultat<String> {
+pub fn creer_dossier(
+    etat: State<'_, Etat>,
+    espace: String,
+    dossier: String,
+    nom: String,
+) -> Resultat<String> {
     fichiers::creer_dossier(&etat.racine(&espace)?, &dossier, &nom)
 }
 
 #[tauri::command]
-pub fn renommer(etat: State<'_, Etat>, espace: String, chemin: String, nom: String) -> Resultat<String> {
-    deplacer_en_suivant(&etat, &espace, &chemin, |racine| fichiers::renommer(racine, &chemin, &nom))
+pub fn renommer(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    nom: String,
+) -> Resultat<String> {
+    deplacer_en_suivant(&etat, &espace, &chemin, |racine| {
+        fichiers::renommer(racine, &chemin, &nom)
+    })
 }
 
 #[tauri::command]
-pub fn deplacer(etat: State<'_, Etat>, espace: String, chemin: String, destination: String) -> Resultat<String> {
-    deplacer_en_suivant(&etat, &espace, &chemin, |racine| fichiers::deplacer(racine, &chemin, &destination))
+pub fn deplacer(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    destination: String,
+) -> Resultat<String> {
+    deplacer_en_suivant(&etat, &espace, &chemin, |racine| {
+        fichiers::deplacer(racine, &chemin, &destination)
+    })
 }
 
 /// Place `chemin` juste avant ou juste après `cible`, en le déplaçant d'abord dans le dossier
 /// de `cible` s'il n'y est pas. Renvoie son chemin après l'opération.
 #[tauri::command]
-pub fn ranger(etat: State<'_, Etat>, espace: String, chemin: String, cible: String, apres: bool) -> Resultat<String> {
-    let dossier = |c: &str| c.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
+pub fn ranger(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    cible: String,
+    apres: bool,
+) -> Resultat<String> {
+    let dossier = |c: &str| {
+        c.rsplit_once('/')
+            .map_or(String::new(), |(d, _)| d.to_string())
+    };
     let destination = dossier(&cible);
     let place = if dossier(&chemin) == destination {
         chemin
     } else {
-        deplacer_en_suivant(&etat, &espace, &chemin, |racine| fichiers::deplacer(racine, &chemin, &destination))?
+        deplacer_en_suivant(&etat, &espace, &chemin, |racine| {
+            fichiers::deplacer(racine, &chemin, &destination)
+        })?
     };
     ordre::placer(&etat.racine(&espace)?, &place, &cible, apres)?;
     Ok(place)
@@ -417,7 +505,12 @@ pub fn enregistrer_image(etat: State<'_, Etat>, requete: Request<'_>) -> Resulta
         return Err(Erreur::message("image attendue en données brutes"));
     };
     let racine = etat.racine(&entete(&requete, "x-espace")?)?;
-    fichiers::enregistrer_image(&racine, &entete(&requete, "x-dossier")?, &entete(&requete, "x-nom")?, octets)
+    fichiers::enregistrer_image(
+        &racine,
+        &entete(&requete, "x-dossier")?,
+        &entete(&requete, "x-nom")?,
+        octets,
+    )
 }
 
 /// Reçoit une pièce jointe déposée dans une note, comme `enregistrer_image`.
@@ -427,13 +520,23 @@ pub fn enregistrer_piece(etat: State<'_, Etat>, requete: Request<'_>) -> Resulta
         return Err(Erreur::message("fichier attendu en données brutes"));
     };
     let racine = etat.racine(&entete(&requete, "x-espace")?)?;
-    fichiers::enregistrer_piece(&racine, &entete(&requete, "x-dossier")?, &entete(&requete, "x-nom")?, octets)
+    fichiers::enregistrer_piece(
+        &racine,
+        &entete(&requete, "x-dossier")?,
+        &entete(&requete, "x-nom")?,
+        octets,
+    )
 }
 
 /// Ouvre une pièce jointe de l'espace dans son application habituelle. Un fichier que macOS
 /// exécuterait est seulement montré dans le Finder.
 #[tauri::command(async)]
-pub fn ouvrir_piece(app: AppHandle, etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<()> {
+pub fn ouvrir_piece(
+    app: AppHandle,
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+) -> Resultat<()> {
     use tauri_plugin_opener::OpenerExt;
     let fichier = fichiers::resoudre(&etat.racine(&espace)?, &chemin)?;
     if !fichier.exists() {
@@ -442,7 +545,8 @@ pub fn ouvrir_piece(app: AppHandle, etat: State<'_, Etat>, espace: String, chemi
     let resultat = if fichiers::est_executable(&fichier) {
         app.opener().reveal_item_in_dir(&fichier)
     } else {
-        app.opener().open_path(fichier.to_string_lossy(), None::<&str>)
+        app.opener()
+            .open_path(fichier.to_string_lossy(), None::<&str>)
     };
     resultat.map_err(|e| Erreur::message(format!("ouverture impossible : {e}")))
 }
@@ -464,7 +568,9 @@ fn emplacement_export(app: &AppHandle, propose: &str) -> Resultat<Option<PathBuf
     let Some(choix) = dialogue.blocking_save_file() else {
         return Ok(None);
     };
-    Ok(Some(choix.into_path().map_err(|e| Erreur::message(format!("emplacement inutilisable : {e}")))?))
+    Ok(Some(choix.into_path().map_err(|e| {
+        Erreur::message(format!("emplacement inutilisable : {e}"))
+    })?))
 }
 
 /// Enregistre un fichier exporté (diagramme, note) à l'emplacement choisi dans la boîte de
@@ -484,7 +590,11 @@ pub fn exporter_fichier(app: AppHandle, requete: Request<'_>) -> Resultat<Option
 
 /// Octets d'une image de l'espace, pour l'inclure dans une note exportée.
 #[tauri::command(async)]
-pub fn lire_image(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<tauri::ipc::Response> {
+pub fn lire_image(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+) -> Resultat<tauri::ipc::Response> {
     const TAILLE_MAX: u64 = 30 * 1024 * 1024;
     let fichier = fichiers::resoudre(&etat.racine(&espace)?, &chemin)?;
     if std::fs::metadata(&fichier)?.len() > TAILLE_MAX {
@@ -496,7 +606,11 @@ pub fn lire_image(etat: State<'_, Etat>, espace: String, chemin: String) -> Resu
 /// Exporte en PDF ce que l'interface a préparé pour l'impression, à l'emplacement choisi dans
 /// la boîte de dialogue du système. Renvoie le chemin retenu, ou `None` si l'utilisateur a annulé.
 #[tauri::command(async)]
-pub fn exporter_pdf(app: AppHandle, fenetre: tauri::WebviewWindow, nom: String) -> Resultat<Option<String>> {
+pub fn exporter_pdf(
+    app: AppHandle,
+    fenetre: tauri::WebviewWindow,
+    nom: String,
+) -> Resultat<Option<String>> {
     let Some(chemin) = emplacement_export(&app, &nom)? else {
         return Ok(None);
     };
@@ -527,7 +641,9 @@ pub fn etat_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<EtatSynch
 #[tauri::command(async)]
 pub fn synchroniser(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
     let message = format!("notes: mise à jour du {}", maintenant("%Y-%m-%d %H:%M"));
-    etat.dans_depot(&espace, |depot| git::synchroniser(&depot.racine, &message).map(|b| bilan_de(depot, b)))
+    etat.dans_depot(&espace, |depot| {
+        git::synchroniser(&depot.racine, &message).map(|b| bilan_de(depot, b))
+    })
 }
 
 #[tauri::command(async)]
@@ -542,14 +658,23 @@ pub fn lister_conflits(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<Co
 }
 
 #[tauri::command(async)]
-pub fn resoudre_conflit(etat: State<'_, Etat>, espace: String, chemin: String, choix: Choix) -> Resultat<()> {
+pub fn resoudre_conflit(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+    choix: Choix,
+) -> Resultat<()> {
     let horodatage = maintenant("%Y-%m-%d %Hh%M");
-    etat.dans_depot(&espace, |depot| git::resoudre(&depot.racine, &depot.entrant(&chemin), choix, &horodatage))
+    etat.dans_depot(&espace, |depot| {
+        git::resoudre(&depot.racine, &depot.entrant(&chemin), choix, &horodatage)
+    })
 }
 
 #[tauri::command(async)]
 pub fn continuer_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
-    etat.dans_depot(&espace, |depot| git::continuer(&depot.racine).map(|b| bilan_de(depot, b)))
+    etat.dans_depot(&espace, |depot| {
+        git::continuer(&depot.racine).map(|b| bilan_de(depot, b))
+    })
 }
 
 #[tauri::command(async)]
@@ -578,7 +703,11 @@ pub fn analyser_secrets(
     texte: String,
 ) -> Resultat<Vec<secrets::Trouvaille>> {
     let depot = etat.depot(&espace)?;
-    Ok(secrets::analyser(&chemin, &texte, &secrets::charger_ignores(&depot.racine)))
+    Ok(secrets::analyser(
+        &chemin,
+        &texte,
+        &secrets::charger_ignores(&depot.racine),
+    ))
 }
 
 // --- Favoris ---
@@ -589,7 +718,11 @@ pub fn lister_favoris(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<Str
 }
 
 #[tauri::command]
-pub fn basculer_favori(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<Vec<String>> {
+pub fn basculer_favori(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+) -> Resultat<Vec<String>> {
     favoris::basculer(&etat.racine(&espace)?, &chemin)
 }
 
@@ -609,7 +742,9 @@ pub fn definir_reglages(
 ) -> Resultat<Config> {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
     if !(1..=240).contains(&inactivite_minutes) {
-        return Err(Erreur::message("le délai d'inactivité va de 1 à 240 minutes"));
+        return Err(Erreur::message(
+            "le délai d'inactivité va de 1 à 240 minutes",
+        ));
     }
     let espace_reunions = non_vide(espace_reunions);
     if let Some(id) = &espace_reunions {
@@ -625,7 +760,9 @@ pub fn definir_reglages(
                 if !ancien.trim().is_empty() {
                     let _ = raccourcis.register(ancien.as_str());
                 }
-                return Err(Erreur::message(format!("raccourci refusé ({nouveau}) : {e}")));
+                return Err(Erreur::message(format!(
+                    "raccourci refusé ({nouveau}) : {e}"
+                )));
             }
         }
     }
@@ -652,8 +789,14 @@ pub fn masquer_fenetre(fenetre: tauri::WebviewWindow) {
 // --- Historique d'une note ---
 
 #[tauri::command(async)]
-pub fn historique_note(etat: State<'_, Etat>, espace: String, chemin: String) -> Resultat<Vec<Version>> {
-    etat.dans_depot(&espace, |depot| git::historique(&depot.racine, &depot.entrant(&chemin)))
+pub fn historique_note(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: String,
+) -> Resultat<Vec<Version>> {
+    etat.dans_depot(&espace, |depot| {
+        git::historique(&depot.racine, &depot.entrant(&chemin))
+    })
 }
 
 /// Enregistre l'état actuel de l'espace dans son historique local, sans rien envoyer.
@@ -674,8 +817,15 @@ pub fn enregistrer_version(etat: State<'_, Etat>, espace: String) -> Resultat<()
 }
 
 #[tauri::command(async)]
-pub fn version_note(etat: State<'_, Etat>, espace: String, commit: String, chemin: String) -> Resultat<String> {
-    etat.dans_depot(&espace, |depot| git::contenu_version(&depot.racine, &commit, &depot.entrant(&chemin)))
+pub fn version_note(
+    etat: State<'_, Etat>,
+    espace: String,
+    commit: String,
+    chemin: String,
+) -> Resultat<String> {
+    etat.dans_depot(&espace, |depot| {
+        git::contenu_version(&depot.racine, &commit, &depot.entrant(&chemin))
+    })
 }
 
 // --- Chiffrement ---
@@ -712,10 +862,15 @@ pub fn activer_chiffrement(etat: State<'_, Etat>, espace: String) -> Resultat<In
 }
 
 fn cle_de(racine: &Path) -> Resultat<(String, String)> {
-    let destinataire =
-        chiffrement::destinataire(racine).ok_or_else(|| Erreur::message("cet espace n'est pas chiffré"))?;
-    let secret = chiffrement::trousseau::lire(&destinataire)?
-        .ok_or_else(|| Erreur::message(format!("la clé de cet espace n'est pas dans le {} de {}", crate::systeme::coffre::NOM, crate::systeme::CET_ORDINATEUR)))?;
+    let destinataire = chiffrement::destinataire(racine)
+        .ok_or_else(|| Erreur::message("cet espace n'est pas chiffré"))?;
+    let secret = chiffrement::trousseau::lire(&destinataire)?.ok_or_else(|| {
+        Erreur::message(format!(
+            "la clé de cet espace n'est pas dans le {} de {}",
+            crate::systeme::coffre::NOM,
+            crate::systeme::CET_ORDINATEUR
+        ))
+    })?;
     Ok((destinataire, secret))
 }
 
@@ -731,7 +886,13 @@ pub fn exporter_cle(etat: State<'_, Etat>, espace: String, chemin: String) -> Re
     use std::io::Write;
     let nom = etat.config.lock().unwrap().espace(&espace)?.nom.clone();
     let (destinataire, secret) = cle_de(&etat.depot(&espace)?.racine)?;
-    let mut fichier = crate::systeme::reserver(std::fs::OpenOptions::new().write(true).create(true).truncate(true)).open(&chemin)?;
+    let mut fichier = crate::systeme::reserver(
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true),
+    )
+    .open(&chemin)?;
     fichier.write_all(chiffrement::fichier_export(&nom, &destinataire, &secret).as_bytes())?;
     Ok(())
 }
@@ -749,9 +910,12 @@ pub fn deverrouiller_espace(
         (None, Some(chemin)) => {
             let meta = std::fs::metadata(&chemin)?;
             if meta.len() > 64 * 1024 {
-                return Err(Erreur::message("ce fichier est trop gros pour être une clé"));
+                return Err(Erreur::message(
+                    "ce fichier est trop gros pour être une clé",
+                ));
             }
-            std::fs::read_to_string(&chemin).map_err(|_| Erreur::message("ce fichier ne contient pas de clé"))?
+            std::fs::read_to_string(&chemin)
+                .map_err(|_| Erreur::message("ce fichier ne contient pas de clé"))?
         }
         (None, None) => return Err(Erreur::message("aucune clé fournie")),
     };
@@ -802,12 +966,21 @@ pub struct EtatPartage {
 }
 
 #[tauri::command(async)]
-pub fn etat_partage(etat: State<'_, Etat>, espace: String, chemin: Option<String>) -> Resultat<EtatPartage> {
+pub fn etat_partage(
+    etat: State<'_, Etat>,
+    espace: String,
+    chemin: Option<String>,
+) -> Resultat<EtatPartage> {
     let racine = etat.racine(&espace)?;
     let partages = partage::lister(&racine)?;
     Ok(EtatPartage {
         token: partage::token::lire()?.is_some(),
-        partage: chemin.and_then(|c| partages.iter().find(|i| i.chemin == c).map(|i| i.partage.clone())),
+        partage: chemin.and_then(|c| {
+            partages
+                .iter()
+                .find(|i| i.chemin == c)
+                .map(|i| i.partage.clone())
+        }),
         partages,
     })
 }
@@ -816,7 +989,10 @@ pub fn etat_partage(etat: State<'_, Etat>, espace: String, chemin: Option<String
 #[tauri::command(async)]
 pub fn notes_partagees(etat: State<'_, Etat>, espace: String) -> Resultat<Vec<String>> {
     let racine = etat.racine(&espace)?;
-    Ok(partage::lister(&racine)?.into_iter().map(|i| i.chemin).collect())
+    Ok(partage::lister(&racine)?
+        .into_iter()
+        .map(|i| i.chemin)
+        .collect())
 }
 
 /// Vérifie le token auprès de GitHub puis le range dans le Trousseau. Renvoie le nom du compte.
@@ -846,7 +1022,16 @@ pub fn partager_note(
     let ignores = secrets::charger_ignores(&etat.depot(&espace)?.racine);
     let images = partage::lire_images(&racine, &images)?;
     let client = partage::Client::reel()?;
-    partage::publier(&client, &racine, &chemin, &titre, &contenu, &images, &ignores, &maintenant("%Y-%m-%d %H:%M"))
+    partage::publier(
+        &client,
+        &racine,
+        &chemin,
+        &titre,
+        &contenu,
+        &images,
+        &ignores,
+        &maintenant("%Y-%m-%d %H:%M"),
+    )
 }
 
 /// Vrai si cette image de l'espace peut accompagner une note partagée.
@@ -868,8 +1053,21 @@ pub fn actualiser_partage(
     let racine = etat.racine(&espace)?;
     let ignores = secrets::charger_ignores(&etat.depot(&espace)?.racine);
     let images = partage::lire_images(&racine, &images)?;
-    let client = || partage::token::lire()?.map(|t| partage::Client::avec(&t)).transpose();
-    partage::actualiser(client, &racine, &chemin, &titre, &contenu, &images, &ignores, &maintenant("%Y-%m-%d %H:%M"))
+    let client = || {
+        partage::token::lire()?
+            .map(|t| partage::Client::avec(&t))
+            .transpose()
+    };
+    partage::actualiser(
+        client,
+        &racine,
+        &chemin,
+        &titre,
+        &contenu,
+        &images,
+        &ignores,
+        &maintenant("%Y-%m-%d %H:%M"),
+    )
 }
 
 /// Supprime le lien de partage d'une note : le gist disparaît de GitHub.
@@ -904,8 +1102,16 @@ pub fn evenements_proches() -> Resultat<calendrier::Reponse> {
 
 /// Crée la note de réunion (vierge si `evenement` est absent) et renvoie son chemin dans l'espace.
 #[tauri::command(async)]
-pub fn creer_note_reunion(etat: State<'_, Etat>, espace: String, evenement: Option<Evenement>) -> Resultat<String> {
-    reunions::creer(&etat.racine(&espace)?, evenement.as_ref(), chrono::Local::now().naive_local())
+pub fn creer_note_reunion(
+    etat: State<'_, Etat>,
+    espace: String,
+    evenement: Option<Evenement>,
+) -> Resultat<String> {
+    reunions::creer(
+        &etat.racine(&espace)?,
+        evenement.as_ref(),
+        chrono::Local::now().naive_local(),
+    )
 }
 
 #[derive(serde::Serialize)]
@@ -935,7 +1141,10 @@ const RESULTATS_MAX: usize = 50;
 /// Recherche plein texte dans tous les espaces, ou dans un seul.
 #[tauri::command(async)]
 pub fn rechercher(etat: State<'_, Etat>, requete: String, espace: Option<String>) -> Vec<Trouve> {
-    etat.index.read().map(|i| i.chercher(&requete, espace.as_deref(), RESULTATS_MAX)).unwrap_or_default()
+    etat.index
+        .read()
+        .map(|i| i.chercher(&requete, espace.as_deref(), RESULTATS_MAX))
+        .unwrap_or_default()
 }
 
 /// Toutes les notes de tous les espaces, pour la palette de commandes.
@@ -953,7 +1162,11 @@ pub fn ouvrir_journal(etat: State<'_, Etat>, espace: String) -> Resultat<String>
 /// Ajoute une saisie rapide à `Inbox.md` de l'espace.
 #[tauri::command(async)]
 pub fn capturer(etat: State<'_, Etat>, espace: String, texte: String) -> Resultat<()> {
-    journal::capturer(&etat.racine(&espace)?, &texte, chrono::Local::now().naive_local())
+    journal::capturer(
+        &etat.racine(&espace)?,
+        &texte,
+        chrono::Local::now().naive_local(),
+    )
 }
 
 #[tauri::command]
@@ -980,14 +1193,25 @@ pub struct RetrolienSitue {
 /// puis celles des autres espaces qui écrivent `[[espace:note]]`.
 #[tauri::command(async)]
 pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<RetrolienSitue> {
-    let espaces: Vec<(String, String)> =
-        etat.config.lock().unwrap().espaces.iter().map(|e| (e.id.clone(), e.nom.clone())).collect();
-    let Ok(index) = etat.index.read() else { return Vec::new() };
+    let espaces: Vec<(String, String)> = etat
+        .config
+        .lock()
+        .unwrap()
+        .espaces
+        .iter()
+        .map(|e| (e.id.clone(), e.nom.clone()))
+        .collect();
+    let Ok(index) = etat.index.read() else {
+        return Vec::new();
+    };
     let internes = index
         .retroliens(&espace, &chemin)
         .into_iter()
         .filter(|r| r.chemin != chemin)
-        .map(|retrolien| RetrolienSitue { espace: espace.clone(), retrolien });
+        .map(|retrolien| RetrolienSitue {
+            espace: espace.clone(),
+            retrolien,
+        });
     let externes = index
         .retroliens_externes(&espace, &espaces, &chemin)
         .into_iter()
@@ -998,7 +1222,10 @@ pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<
 /// Lignes des autres notes de l'espace qui citent le titre de cette note sans lien.
 #[tauri::command(async)]
 pub fn mentions(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<recherche::Mention> {
-    etat.index.read().map(|index| index.mentions(&espace, &chemin)).unwrap_or_default()
+    etat.index
+        .read()
+        .map(|index| index.mentions(&espace, &chemin))
+        .unwrap_or_default()
 }
 
 /// Transforme une citation en lien : dans la note `source`, le titre cité devient `[[cible]]`.
@@ -1025,12 +1252,18 @@ pub fn lier_mention(
 
 #[tauri::command(async)]
 pub fn lister_tags(etat: State<'_, Etat>, espace: Option<String>) -> Vec<TagCompte> {
-    etat.index.read().map(|i| i.tags(espace.as_deref())).unwrap_or_default()
+    etat.index
+        .read()
+        .map(|i| i.tags(espace.as_deref()))
+        .unwrap_or_default()
 }
 
 #[tauri::command(async)]
 pub fn notes_du_tag(etat: State<'_, Etat>, tag: String, espace: Option<String>) -> Vec<NoteListee> {
-    etat.index.read().map(|i| i.notes_du_tag(&tag, espace.as_deref())).unwrap_or_default()
+    etat.index
+        .read()
+        .map(|i| i.notes_du_tag(&tag, espace.as_deref()))
+        .unwrap_or_default()
 }
 
 #[derive(serde::Serialize)]
@@ -1043,21 +1276,38 @@ pub struct ModelesEspace {
 #[tauri::command(async)]
 pub fn lister_modeles(etat: State<'_, Etat>, espace: String) -> Resultat<ModelesEspace> {
     let racine = etat.racine(&espace)?;
-    Ok(ModelesEspace { modeles: modeles::lister(&racine), par_dossier: modeles::associations(&racine) })
+    Ok(ModelesEspace {
+        modeles: modeles::lister(&racine),
+        par_dossier: modeles::associations(&racine),
+    })
 }
 
 #[tauri::command(async)]
-pub fn associer_modele(etat: State<'_, Etat>, espace: String, dossier: String, modele: Option<String>) -> Resultat<()> {
+pub fn associer_modele(
+    etat: State<'_, Etat>,
+    espace: String,
+    dossier: String,
+    modele: Option<String>,
+) -> Resultat<()> {
     modeles::associer(&etat.racine(&espace)?, &dossier, modele.as_deref())
 }
 
 /// Crée au besoin le fichier du modèle dans l'espace et renvoie son chemin, pour l'ouvrir.
 #[tauri::command(async)]
-pub fn renommer_modele(etat: State<'_, Etat>, espace: String, nom: String, nouveau: String) -> Resultat<modeles::Emplacement> {
+pub fn renommer_modele(
+    etat: State<'_, Etat>,
+    espace: String,
+    nom: String,
+    nouveau: String,
+) -> Resultat<modeles::Emplacement> {
     modeles::renommer(&etat.racine(&espace)?, &nom, &nouveau)
 }
 
 #[tauri::command(async)]
-pub fn preparer_modele(etat: State<'_, Etat>, espace: String, nom: String) -> Resultat<modeles::Emplacement> {
+pub fn preparer_modele(
+    etat: State<'_, Etat>,
+    espace: String,
+    nom: String,
+) -> Resultat<modeles::Emplacement> {
     modeles::preparer(&etat.racine(&espace)?, &nom)
 }

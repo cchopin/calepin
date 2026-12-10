@@ -31,7 +31,12 @@ fn inscrits(reglages: &Map<String, Value>) -> Vec<String> {
     reglages
         .get(CLE)
         .and_then(Value::as_array)
-        .map(|liste| liste.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .map(|liste| {
+            liste
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -42,7 +47,11 @@ fn ecrire(racine: &Path, mut reglages: Map<String, Value>, favoris: Vec<String>)
         reglages.insert(CLE.to_string(), Value::from(favoris));
     }
     fs::create_dir_all(racine.join(".carnet"))?;
-    crate::fichiers::ecrire(racine, REGLAGES, &(serde_json::to_string_pretty(&Value::Object(reglages))? + "\n"))
+    crate::fichiers::ecrire(
+        racine,
+        REGLAGES,
+        &(serde_json::to_string_pretty(&Value::Object(reglages))? + "\n"),
+    )
 }
 
 /// Favoris de l'espace, dans l'ordre où ils ont été ajoutés. Les notes disparues sont passées.
@@ -50,7 +59,9 @@ pub fn lister(racine: &Path) -> Vec<String> {
     let mut vus = std::collections::HashSet::new();
     inscrits(&reglages(racine).unwrap_or_default())
         .into_iter()
-        .filter(|chemin| crate::fichiers::resoudre(racine, chemin).is_ok_and(|fichier| fichier.is_file()))
+        .filter(|chemin| {
+            crate::fichiers::resoudre(racine, chemin).is_ok_and(|fichier| fichier.is_file())
+        })
         .filter(|chemin| vus.insert(chemin.clone()))
         .collect()
 }
@@ -106,16 +117,25 @@ mod tests {
     fn ajoute_retire_et_garde_les_autres_reglages() {
         let d = espace();
         fs::create_dir_all(d.path().join(".carnet")).unwrap();
-        fs::write(d.path().join(REGLAGES), r#"{"modeles_par_dossier": {"Projets": "incident"}}"#).unwrap();
+        fs::write(
+            d.path().join(REGLAGES),
+            r#"{"modeles_par_dossier": {"Projets": "incident"}}"#,
+        )
+        .unwrap();
         assert_eq!(lister(d.path()), Vec::<String>::new());
         assert_eq!(basculer(d.path(), "b.md").unwrap(), ["b.md"]);
-        assert_eq!(basculer(d.path(), "Projets/plan.md").unwrap(), ["b.md", "Projets/plan.md"]);
+        assert_eq!(
+            basculer(d.path(), "Projets/plan.md").unwrap(),
+            ["b.md", "Projets/plan.md"]
+        );
         assert_eq!(basculer(d.path(), "b.md").unwrap(), ["Projets/plan.md"]);
-        let brut: Value = serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
+        let brut: Value =
+            serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
         assert_eq!(brut["modeles_par_dossier"]["Projets"], "incident");
         // Le dernier favori retiré, la clé disparaît.
         basculer(d.path(), "Projets/plan.md").unwrap();
-        let brut: Value = serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
+        let brut: Value =
+            serde_json::from_str(&fs::read_to_string(d.path().join(REGLAGES)).unwrap()).unwrap();
         assert!(brut.get(CLE).is_none());
         assert!(basculer(d.path(), "../dehors.md").is_err());
     }
