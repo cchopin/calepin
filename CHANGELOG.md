@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## À venir
+## 0.5.8 - 2026-12-10
 
 - Éditeur : le clic droit dans le texte d'une note propose d'insérer un tableau ou un diagramme, de mettre en forme la sélection, et de couper, copier ou coller. Ce qui est inséré va à l'endroit du clic.
 - Éditeur : un tableau ou un diagramme inséré depuis un menu ne coupe plus la phrase où se trouve le curseur ; il se place après la ligne.
