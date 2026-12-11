@@ -78,6 +78,14 @@ describe("mise en forme", () => {
     expect(analyser(texte)!.lignes[0]).toEqual(["x | y", "deux lignes"]);
   });
 
+  it("ne coupe pas une cellule où la barre est déjà échappée", () => {
+    // Saisie `x \| y` dans une cellule : une seconde barre oblique donnerait `\\|`, lu comme une fin de cellule.
+    const t: Tableau = { entetes: ["a", "b"], alignements: [null, null], lignes: [["x \\| y", "fin\\\\ | z"]] };
+    const relu = analyser(formater(t))!;
+    expect(relu.lignes).toEqual([["x | y", "fin\\\\ | z"]]);
+    expect(formater(relu)).toBe(formater(analyser(formater(relu))!));
+  });
+
   it("compte les caractères accentués et les émojis pour un", () => {
     const t = analyser("| é |\n|---|\n| 🙂🙂🙂🙂 |")!;
     expect(formater(t).split("\n").map((l) => [...l].length)).toEqual([8, 8, 8]);

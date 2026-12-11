@@ -60,6 +60,9 @@ describe("collage d'une adresse", () => {
   it("fait un lien de la sélection", () => {
     expect(lienColle("la doc", "https://exemple.fr")).toBe("[la doc](https://exemple.fr)");
     expect(lienColle("point [1]", "https://exemple.fr")).toBe("[point \\[1\\]](https://exemple.fr)");
+    // Un crochet déjà échappé n'est pas échappé deux fois ; une barre oblique finale ne casse pas le lien.
+    expect(lienColle("point \\[1\\]", "https://exemple.fr")).toBe("[point \\[1\\]](https://exemple.fr)");
+    expect(lienColle("C:\\", "https://exemple.fr")).toBe("[C:\\\\](https://exemple.fr)");
     // Collage ordinaire : pas une adresse, plusieurs lignes, ou une adresse qui en remplace une autre.
     expect(lienColle("la doc", "du texte")).toBeNull();
     expect(lienColle("deux\nlignes", "https://exemple.fr")).toBeNull();

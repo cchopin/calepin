@@ -76,5 +76,8 @@ export function adresseCollee(texte: string): string | null {
 export function lienColle(texte: string, colle: string): string | null {
   const adresse = adresseCollee(colle);
   if (!adresse || texte.trim() === "" || texte.includes("\n") || adresseCollee(texte)) return null;
-  return `[${texte.replace(/([\[\]])/g, "\\$1")}](${adresse})`;
+  // Un crochet déjà échappé reste tel quel ; une barre oblique inverse en fin de texte est doublée,
+  // sinon elle échapperait le crochet fermant du lien.
+  const libelle = texte.replace(/\\[^]|\\$|[\[\]]/g, (trouve) => (trouve.length === 2 ? trouve : "\\" + trouve));
+  return `[${libelle}](${adresse})`;
 }

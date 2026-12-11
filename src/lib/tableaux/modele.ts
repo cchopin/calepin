@@ -57,10 +57,12 @@ export function analyser(source: string): Tableau | null {
   };
 }
 
+// Une barre déjà précédée d'une barre oblique inverse reste telle quelle : en ajouter une
+// formerait `\\|`, que `decouper` lit comme la fin de la cellule.
 const echapper = (cellule: string) =>
   cellule
     .replace(/\s*\n\s*/g, " ")
-    .replace(/\|/g, "\\|")
+    .replace(/\\[^]|\|/g, (trouve) => (trouve === "|" ? "\\|" : trouve))
     .trim();
 
 const largeur = (texte: string) => [...texte].length;
