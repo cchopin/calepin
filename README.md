@@ -25,7 +25,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 - **Blocs de code colorés** : SQL (T-SQL, PostgreSQL, MySQL, PL/SQL), PowerShell, Bash, Python, JSON, YAML et d'autres, avec un bouton pour copier.
 - **Diagrammes Mermaid** rendus en direct, exportables en SVG et en PNG.
 - **Images et pièces jointes** : collez une capture d'écran ou glissez un fichier, il est rangé à côté de la note et lié.
-- Rechercher et remplacer dans la note, plan de la note, mise en forme au clavier.
+- Rechercher et remplacer dans la note, plan de la note, sections repliables par titre, mise en forme au clavier.
 
 | Tableaux qu'on édite comme une grille | Code coloré, prêt à copier |
 |---|---|
@@ -51,7 +51,7 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 - **Rappel du matin** : une notification de macOS pour les actions du jour et celles en retard.
 - **Notes de réunion** : un raccourci global, depuis n'importe quelle application, crée la note de la réunion en cours à partir du Calendrier, avec ses participants.
 - **Compte rendu par mail** préparé à partir de la note.
-- **Journal quotidien** (Cmd+J) et **capture rapide** depuis la barre de menus, pour noter une idée sans ouvrir la fenêtre.
+- **Journal quotidien** (Cmd+J), avec un calendrier pour ouvrir ou créer la note d'une autre date, et **capture rapide** depuis la barre de menus, pour noter une idée sans ouvrir la fenêtre.
 - **Modèles** de notes, par dossier si besoin : onze sont fournis (réunion, incident, décision, projet, procédure...).
 
 ![La vue des actions ouvertes : chaque case non cochée avec sa personne, son échéance et sa note](docs/captures/actions.png)

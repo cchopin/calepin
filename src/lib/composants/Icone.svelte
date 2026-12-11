@@ -8,6 +8,7 @@
     "dossier-plus":
       "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10.5v5 M9.5 13h5",
     "chevron-droit": "M9 6l6 6-6 6",
+    "chevron-gauche": "M15 6l-6 6 6 6",
     "chevron-bas": "M6 9l6 6 6-6",
     selecteur: "M8 9.5l4-4 4 4 M8 14.5l4 4 4-4",
     plus: "M12 5v14 M5 12h14",
@@ -18,6 +19,7 @@
     tag: "M4 5h7l9 9-7 7-9-9z M8 9v.2",
     loupe: "M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12z M15 15l4.5 4.5",
     jour: "M5 6h14v13H5z M5 10h14 M9 4v4 M15 4v4",
+    calendrier: "M5 6h14v13H5z M5 10h14 M9 4v4 M15 4v4 M9 13.4v.2 M12 13.4v.2 M15 13.4v.2 M9 16.2v.2 M12 16.2v.2",
     carnet: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7z M7 3v18 M4.5 7.5h2.5 M4.5 12h2.5 M4.5 16.5h2.5 M11 8.5h5 M11 12.5h3",
     synchro: "M4 12a8 8 0 0 1 13.7-5.6L20 8.5 M20 4v4.5h-4.5 M20 12a8 8 0 0 1-13.7 5.6L4 15.5 M4 20v-4.5h4.5",
     alerte: "M12 4.5l8.5 14.5h-17z M12 10v4.5 M12 17.2v.3",

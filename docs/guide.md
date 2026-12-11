@@ -73,6 +73,7 @@ Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, 
 - **Case à cocher au clavier** : Cmd+Entrée coche ou décoche la case de la ligne, ou en crée une si la ligne n'en a pas.
 - **Rechercher dans la note** : Cmd+F ouvre la recherche en haut de la note, avec remplacement, casse, mot entier et expression régulière. Cmd+G passe à l'occurrence suivante.
 - **Plan de la note** : Cmd+Maj+O liste les titres de la note dans l'ordre ; Entrée y conduit.
+- **Replier une section** : un chevron apparaît devant un titre au survol ; un clic cache ce qui suit, jusqu'au prochain titre de même niveau ou de niveau supérieur, et laisse « ... » à la place. Un clic sur le chevron ou sur « ... » le montre à nouveau. Cmd+Option+R fait de même pour la section du curseur ; le menu Affichage replie ou déplie toutes les sections. Rien n'est écrit dans la note : le repli vaut pour l'onglet ouvert et s'oublie à sa fermeture. Une section se déplie d'elle-même quand on y arrive par une recherche, un lien ou le plan.
 - **Onglets** : Ctrl+Tab et Ctrl+Maj+Tab passent d'un onglet à l'autre, Cmd+1 à Cmd+8 vont à un onglet précis, Cmd+9 au dernier. Une note ouverte d'un simple clic s'affiche dans un onglet de passage, au titre en italique : la note suivante prend sa place. Cliquer dans la note, y écrire, double-cliquer sur la note ou sur son onglet le garde ouvert. Les onglets ouverts sont retrouvés au lancement suivant. Un clic droit sur un onglet propose de le fermer, de fermer les autres, ceux de droite ou tous, et de montrer la note dans la barre latérale.
 - **Affichage** : Cmd+Option+S masque ou affiche la barre latérale. Son bord droit se glisse pour changer sa largeur ; un double-clic dessus revient à la largeur d'origine. Cmd+Plus, Cmd+Moins et Cmd+0 règlent la taille de l'affichage.
 - **Note illisible** : un fichier `.md` qui n'est pas du texte UTF-8 n'est pas ouvert, et n'est jamais modifié.
@@ -211,7 +212,11 @@ L'index est construit en mémoire au lancement et suit les modifications, y comp
 
 ### Journal quotidien
 
-Cmd+J, ou « Journal du jour » dans la barre latérale, ouvre la note du jour de l'espace affiché : `Journal/AAAA/AAAA-MM-JJ.md`, créée au besoin avec la date en titre. Un fichier `.carnet/modeles/journal.md` dans l'espace remplace ce modèle (variables `{{titre}}`, `{{date}}`, `{{heure}}`).
+Cmd+J, ou « Journal du jour » dans la barre latérale, ouvre la note du jour de l'espace affiché : `Journal/AAAA/AAAA-MM-JJ.md`, créée au besoin avec la date en titre.
+
+Pour une autre date, passée ou à venir : Cmd+Maj+J, ou le petit calendrier à droite de « Journal du jour ». Un point marque les jours qui ont déjà une note ; un clic sur un jour ouvre sa note, créée au besoin au même endroit que les autres. Les flèches changent de jour, Page précédente et Page suivante de mois, Entrée valide. Les notes du journal se rangent par date dans la barre latérale, y compris celles créées après coup.
+
+Un fichier `.carnet/modeles/journal.md` dans l'espace remplace ce modèle (variables `{{titre}}`, `{{date}}`, `{{heure}}`).
 
 ### Capture rapide
 
@@ -336,6 +341,7 @@ Le bouton « Partager », en haut à droite de la note ouverte (ou Fichier > « 
 | Cmd+K | Palette de commandes |
 | Cmd+Maj+F | Rechercher dans les notes |
 | Cmd+J | Journal du jour |
+| Cmd+Maj+J | Journal à une date, choisie dans un calendrier |
 | Cmd+N | Nouvelle note |
 | Cmd+Maj+N | Nouveau dossier |
 | Cmd+S | Enregistrer tout de suite |
@@ -352,6 +358,7 @@ Le bouton « Partager », en haut à droite de la note ouverte (ou Fichier > « 
 | Cmd+, | Réglages |
 | Cmd+F / Cmd+G | Rechercher dans la note / occurrence suivante |
 | Cmd+Maj+O | Plan de la note |
+| Cmd+Option+R | Replier ou déplier la section du curseur |
 | Cmd+B / Cmd+I / Cmd+E / Cmd+Maj+X | Gras / italique / code / barré |
 | Cmd+Entrée | Cocher, décocher ou créer une case |
 | Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |

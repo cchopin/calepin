@@ -93,6 +93,22 @@ pub fn placer(racine: &Path, chemin: &str, cible: &str, apres: bool) -> Resultat
     ecrire(racine, reglages, ordres)
 }
 
+/// Inscrit un élément tout juste créé dans la liste de son dossier, devant le premier nom qui le
+/// suit dans l'ordre habituel. Sans liste pour ce dossier, rien à faire : l'ordre habituel vaut déjà.
+pub fn inserer_a_sa_place(racine: &Path, chemin: &str) -> Resultat<()> {
+    let (dossier, nom) = parent_et_nom(chemin);
+    let reglages = crate::favoris::reglages(racine)?;
+    let mut ordres = inscrits(&reglages);
+    let Some(noms) = ordres.get_mut(dossier) else { return Ok(()) };
+    if noms.iter().any(|n| n == nom) {
+        return Ok(());
+    }
+    let cle = nom.to_lowercase();
+    let place = noms.iter().position(|n| n.to_lowercase() > cle).unwrap_or(noms.len());
+    noms.insert(place, nom.to_string());
+    ecrire(racine, reglages, ordres)
+}
+
 /// Rend au dossier son ordre habituel. Ses sous-dossiers gardent le leur.
 pub fn oublier(racine: &Path, dossier: &str) -> Resultat<()> {
     let reglages = crate::favoris::reglages(racine)?;

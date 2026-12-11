@@ -4,6 +4,8 @@
 
 "Today's journal", in the sidebar, opens today's note of the displayed space. It is created when needed in `Journal/year/`, with the date as its title. It is the place to write down what you do through the day, without wondering where to file it: links and tags take care of the rest.
 
+To catch up on a past day or prepare a coming one, the small calendar to the right of "Today's journal" (Cmd+Shift+J) opens the note of the chosen date, created when needed. A dot marks the days already written.
+
 The "journal" template decides what a new day contains: see [[Templates]].
 
 ## Quick capture

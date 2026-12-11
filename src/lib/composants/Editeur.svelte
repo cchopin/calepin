@@ -20,6 +20,7 @@
   import { langageDuBloc } from "../editeur/langages";
   import { suivreTheme } from "../editeur/mermaid";
   import { basculerCase, basculerMarque, type Marque } from "../editeur/mise-en-forme";
+  import { basculerSectionCourante, pliage, toutDeplier, toutReplier } from "../editeur/pliage";
   import { secrets } from "../editeur/secrets";
   import { cheminImage, classerLien, encoderCible, lienColle } from "../editeur/liens";
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
@@ -213,6 +214,7 @@
       const onglet = ongletDe(etatEditeur);
       return onglet ? await api.analyserSecrets(onglet.espace, onglet.chemin, texte) : [];
     }),
+    pliage({ replier: tr("Replier la section"), deplier: tr("Déplier la section") }),
     search({ top: true }),
     EditorState.phrases.of(PHRASES),
     Prec.high(
@@ -371,6 +373,12 @@
       if (!vue || courant === null || !vue.hasFocus || !document.hasFocus()) return;
       if (genre === "case") vue.dispatch(basculerCase(vue.state));
       else if (MARQUES[genre]) vue.dispatch(basculerMarque(vue.state, MARQUES[genre]));
+    };
+    pont.plier = (genre) => {
+      if (!vue || courant === null) return;
+      if (genre === "tout") toutReplier(vue);
+      else if (genre === "rien") toutDeplier(vue);
+      else basculerSectionCourante(vue);
     };
     pont.oublier = (id) => {
       etats.delete(id);

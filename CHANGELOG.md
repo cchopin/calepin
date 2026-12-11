@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- Éditeur : une section se replie d'un clic sur le chevron qui apparaît devant son titre, ou avec Cmd+Option+R. Le contenu caché est remplacé par « ... ». Le menu Affichage replie ou déplie toutes les sections.
+- Journal : un calendrier (Cmd+Maj+J, ou le bouton à droite de « Journal du jour ») ouvre ou crée la note d'une autre date, passée ou à venir. Les jours qui ont déjà une note y sont marqués. Une note créée après coup se range à sa date, même dans un dossier rangé à la main.
 - Tableaux : une cellule où l'on écrit une barre déjà échappée (`\|`) n'est plus coupée en deux à l'enregistrement.
 - Éditeur : coller une adresse sur un texte qui finit par une barre oblique inverse, ou qui contient des crochets déjà échappés, donne un lien correct.
 

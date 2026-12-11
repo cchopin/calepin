@@ -110,6 +110,8 @@ export const etat = $state({
   modePalette: { genre: "tout" } as ModePalette,
   /** Réunions parmi lesquelles choisir pour la note de réunion. */
   dialogueReunion: null as api.Evenement[] | null,
+  /** Calendrier du journal : choisir la date de la note à ouvrir ou à créer. */
+  dialogueJournal: false,
   dialogueCompteRendu: false,
   dialogueHistorique: false,
   dialogueReglages: false,
@@ -147,6 +149,8 @@ export const pont = {
   chercher: (): void => {},
   /** Applique une mise en forme à la sélection de la note affichée. */
   formater: (_genre: string): void => {},
+  /** Replie ou déplie la section du curseur (« section »), toutes (« tout ») ou aucune (« rien »). */
+  plier: (_genre: string): void => {},
 };
 
 /** Points d'accroche de la synchronisation, branchés par `synchro.svelte.ts`. */
@@ -743,11 +747,14 @@ async function parcourir(pas: -1 | 1) {
   if (lieu) await ouvrirA(lieu.espace, lieu.chemin);
 }
 
-/** Note du jour de l'espace affiché, créée au besoin ; le curseur va à la fin. */
-export async function journal() {
+/**
+ * Note du journal de l'espace affiché, créée au besoin ; le curseur va à la fin.
+ * Sans `date` (AAAA-MM-JJ), c'est la note du jour.
+ */
+export async function journal(date: string | null = null) {
   const espace = etat.espaceActif;
   if (!espace) return;
-  const chemin = await essayer(() => api.ouvrirJournal(espace));
+  const chemin = await essayer(() => api.ouvrirJournal(espace, date));
   if (chemin === undefined) return;
   await rafraichirArbre();
   await ouvrirA(espace, chemin, Number.MAX_SAFE_INTEGER);
@@ -1150,6 +1157,9 @@ const COMMANDES: Record<string, () => void> = {
     etat.recherche = true;
   },
   journal: () => void journal(),
+  "journal-date": () => {
+    if (etat.espaceActif) etat.dialogueJournal = true;
+  },
   "compte-rendu": () => {
     if (etat.actif !== null) etat.dialogueCompteRendu = true;
   },
@@ -1198,6 +1208,12 @@ const FAMILLES: [string, (suite: string) => void][] = [
     },
   ],
   ["format-", (genre) => pont.formater(genre)],
+  [
+    "pli-",
+    (genre) => {
+      if (etat.actif !== null && etat.vue === "notes") pont.plier(genre);
+    },
+  ],
   ["exporter-", (format) => void import("./exports").then((m) => m.exporterNote(format as "html" | "pdf" | "md"))],
 ];
 

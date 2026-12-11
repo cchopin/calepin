@@ -100,10 +100,20 @@
     <Icone nom="loupe" taille={15} />
     {tr("Rechercher")}
   </button>
-  <button class="raccourci" title={tr("Note du jour (Cmd+J)")} onclick={() => commande("journal")}>
-    <Icone nom="jour" taille={15} />
-    {tr("Journal du jour")}
-  </button>
+  <div class="rangee">
+    <button class="raccourci" title={tr("Note du jour (Cmd+J)")} onclick={() => commande("journal")}>
+      <Icone nom="jour" taille={15} />
+      {tr("Journal du jour")}
+    </button>
+    <button
+      class="outil"
+      title={tr("Journal à une date, choisie dans un calendrier (Cmd+Maj+J)")}
+      aria-label={tr("Journal à une date")}
+      onclick={() => commande("journal-date")}
+    >
+      <Icone nom="calendrier" taille={14} />
+    </button>
+  </div>
   <button
     class="raccourci"
     class:actif={etat.vue === "actions"}
@@ -367,6 +377,23 @@
   .raccourci:hover {
     background: var(--fond-survol);
     color: var(--texte);
+  }
+  .rangee {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-right: 10px;
+  }
+  .rangee .raccourci {
+    flex: 1;
+    min-width: 0;
+    margin-right: 0;
+  }
+  .rangee .outil {
+    width: 24px;
+    height: 24px;
+    margin-top: 2px;
+    color: var(--texte-discret);
   }
   .raccourci.actif {
     background: var(--fond-actif);

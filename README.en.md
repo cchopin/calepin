@@ -26,7 +26,7 @@ Carnet comes in two versions, French and English: download the one you want, and
 - **Highlighted code blocks**: SQL (T-SQL, PostgreSQL, MySQL, PL/SQL), PowerShell, Bash, Python, JSON, YAML and others, with a copy button.
 - **Mermaid diagrams** rendered live, exportable as SVG and PNG.
 - **Images and attachments**: paste a screenshot or drag a file, it is stored next to the note and linked.
-- Find and replace in the note, note outline, keyboard formatting.
+- Find and replace in the note, note outline, sections folded by heading, keyboard formatting.
 
 | Tables edited like a grid | Highlighted code, ready to copy |
 |---|---|
@@ -52,7 +52,7 @@ Carnet comes in two versions, French and English: download the one you want, and
 - **Morning reminder**: a macOS notification for the actions due today and the overdue ones.
 - **Meeting notes**: a global shortcut, from any app, creates the note of the meeting in progress from Calendar, with its participants.
 - **Email summary** prepared from the note.
-- **Daily journal** (Cmd+J) and **quick capture** from the menu bar, to write down an idea without opening the window.
+- **Daily journal** (Cmd+J), with a calendar to open or create the note of another date, and **quick capture** from the menu bar, to write down an idea without opening the window.
 - Note **templates**, per folder if needed: eleven are built in (meeting, incident, decision, project, procedure...).
 
 ![The open actions view: each unchecked box with its person, its due date and its note](docs/captures/actions.png)

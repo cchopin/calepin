@@ -43,7 +43,12 @@ pub fn date_longue(date: NaiveDate, langue: Langue) -> String {
 
 /// Chemin de la note du jour, créée depuis le modèle si elle n'existe pas encore.
 pub fn ouvrir(racine: &Path, maintenant: NaiveDateTime) -> Resultat<String> {
-    let date = maintenant.date();
+    ouvrir_a(racine, maintenant.date(), maintenant)
+}
+
+/// Chemin de la note du journal pour `date`, passée ou à venir, créée depuis le modèle si elle
+/// n'existe pas encore. La variable `{{heure}}` du modèle reste l'heure de la création.
+pub fn ouvrir_a(racine: &Path, date: NaiveDate, maintenant: NaiveDateTime) -> Resultat<String> {
     let dossier = format!("Journal/{}", date.format("%Y"));
     let relatif = format!("{dossier}/{}.md", date.format("%Y-%m-%d"));
     let chemin = racine.join(&relatif);
@@ -66,6 +71,8 @@ pub fn ouvrir(racine: &Path, maintenant: NaiveDateTime) -> Resultat<String> {
         .open(&chemin)
         .map_err(|e| Erreur::message(format!("note du jour non créée : {e}")))?;
     fichier.write_all(contenu.as_bytes())?;
+    // Dans un dossier rangé à la main, la note prend sa place parmi les dates au lieu d'aller à la fin.
+    let _ = crate::ordre::inserer_a_sa_place(racine, &relatif);
     Ok(relatif)
 }
 
@@ -118,6 +125,34 @@ mod tests {
         assert_eq!(ouvrir(d.path(), quand("2026-12-09T17:00")).unwrap(), chemin);
         assert_eq!(fs::read_to_string(d.path().join(&chemin)).unwrap(), "mes notes");
         assert_eq!(ouvrir(d.path(), quand("2027-01-01T00:05")).unwrap(), "Journal/2027/2027-01-01.md");
+    }
+
+    #[test]
+    fn cree_la_note_d_une_autre_date() {
+        let d = tempfile::tempdir().unwrap();
+        let hier = NaiveDate::from_ymd_opt(2025, 11, 30).unwrap();
+        let chemin = ouvrir_a(d.path(), hier, quand("2026-12-09T08:30")).unwrap();
+        assert_eq!(chemin, "Journal/2025/2025-11-30.md");
+        assert_eq!(fs::read_to_string(d.path().join(&chemin)).unwrap(), "# Dimanche 30 novembre 2025\n\n");
+        // Une note déjà écrite n'est pas touchée.
+        fs::write(d.path().join(&chemin), "déjà là").unwrap();
+        assert_eq!(ouvrir_a(d.path(), hier, quand("2026-12-10T08:30")).unwrap(), chemin);
+        assert_eq!(fs::read_to_string(d.path().join(&chemin)).unwrap(), "déjà là");
+    }
+
+    #[test]
+    fn une_date_rattrapee_se_range_parmi_les_autres() {
+        let d = tempfile::tempdir().unwrap();
+        for jour in ["2026-12-01", "2026-12-05", "2026-12-09"] {
+            ouvrir_a(d.path(), NaiveDate::parse_from_str(jour, "%Y-%m-%d").unwrap(), quand("2026-12-09T08:30")).unwrap();
+        }
+        // Le dossier est rangé à la main : le 9 est placé avant le 5.
+        crate::ordre::placer(d.path(), "Journal/2026/2026-12-09.md", "Journal/2026/2026-12-05.md", false).unwrap();
+        ouvrir_a(d.path(), NaiveDate::from_ymd_opt(2026, 12, 3).unwrap(), quand("2026-12-09T08:30")).unwrap();
+        let mut arbre = crate::fichiers::lister(d.path()).unwrap();
+        crate::ordre::appliquer(d.path(), &mut arbre);
+        let noms: Vec<&str> = arbre[0].enfants[0].enfants.iter().map(|n| n.nom.as_str()).collect();
+        assert_eq!(noms, ["2026-12-01.md", "2026-12-03.md", "2026-12-09.md", "2026-12-05.md"]);
     }
 
     #[test]

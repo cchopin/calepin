@@ -1038,10 +1038,17 @@ pub fn lister_notes(etat: State<'_, Etat>) -> Vec<NoteListee> {
     etat.index.read().map(|i| i.notes()).unwrap_or_default()
 }
 
-/// Chemin de la note du jour dans le journal de l'espace, créée au besoin.
+/// Chemin de la note du journal de l'espace pour `date` (AAAA-MM-JJ), ou du jour sans date,
+/// créée au besoin.
 #[tauri::command(async)]
-pub fn ouvrir_journal(etat: State<'_, Etat>, espace: String) -> Resultat<String> {
-    journal::ouvrir(&etat.racine(&espace)?, chrono::Local::now().naive_local())
+pub fn ouvrir_journal(etat: State<'_, Etat>, espace: String, date: Option<String>) -> Resultat<String> {
+    let maintenant = chrono::Local::now().naive_local();
+    let jour = match date {
+        Some(texte) => chrono::NaiveDate::parse_from_str(&texte, "%Y-%m-%d")
+            .map_err(|_| Erreur::message(format!("date de journal invalide : {texte}")))?,
+        None => maintenant.date(),
+    };
+    journal::ouvrir_a(&etat.racine(&espace)?, jour, maintenant)
 }
 
 /// Ajoute une saisie rapide à `Inbox.md` de l'espace.

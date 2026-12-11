@@ -79,6 +79,7 @@ export const ERREURS_EN: [string, string][] = [
   ["le nom du modèle est vide", "the name of the template is empty"],
   ["un modèle porte déjà ce nom", "a template already has this name"],
   ["note du jour non créée : {0}", "today's note was not created: {0}"],
+  ["date de journal invalide : {0}", "invalid journal date: {0}"],
   ["note de réunion non créée : {0}", "the meeting note was not created: {0}"],
   ["la demande d'accès au Calendrier est restée sans réponse", "the request for access to Calendar got no answer"],
   ["cette ligne a changé depuis, le lien n'a pas été créé", "this line has changed since, the link was not created"],

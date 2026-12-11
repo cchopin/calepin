@@ -7,6 +7,7 @@ The menu Help > "Keyboard shortcuts" shows the full list in the app. Here are th
 | Cmd+K | Command palette |
 | Cmd+N | New note |
 | Cmd+J | Today's journal |
+| Cmd+Shift+J | Journal for a date |
 | Cmd+Shift+F | Search the notes |
 | Cmd+F | Find in the note |
 | Cmd+Shift+A | Open actions |
@@ -15,6 +16,7 @@ The menu Help > "Keyboard shortcuts" shows the full list in the app. Here are th
 | Cmd+Shift+H | History of the open note |
 | Cmd+Shift+S | Sync now |
 | Cmd+Shift+O | Note outline |
+| Cmd+Option+R | Fold or unfold the section |
 | Cmd+B, Cmd+I, Cmd+E | Bold, italic, code |
 | Cmd+Enter | Check, uncheck or create a box |
 | Cmd+Option+Left, Right | Previous note, next note |

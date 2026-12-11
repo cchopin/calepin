@@ -91,6 +91,7 @@
         action: () => passer({ genre: "depuis-modele" }),
       },
       simple(tr("Journal du jour"), "journal", "Cmd J"),
+      simple(tr("Journal à une date..."), "journal-date", "Cmd Maj J"),
       simple(tr("Note de réunion"), "note-reunion", "Cmd Maj M"),
       simple(tr("Rechercher dans les notes"), "rechercher", "Cmd Maj F"),
       simple(tr("Actions ouvertes"), "actions-ouvertes", "Cmd Maj A"),
@@ -124,6 +125,9 @@
               raccourci: "Cmd Maj O",
               action: () => passer({ genre: "plan" }),
             },
+            simple(tr("Replier ou déplier la section"), "pli-section", "Cmd Option R"),
+            simple(tr("Replier toutes les sections"), "pli-tout"),
+            simple(tr("Déplier toutes les sections"), "pli-rien"),
             simple(tr("Rechercher dans la note"), "chercher-note", "Cmd F"),
             simple(tr("Renommer la note"), "renommer-note", "F2"),
             simple(

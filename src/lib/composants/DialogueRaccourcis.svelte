@@ -11,6 +11,7 @@
       lignes: [
         ["Cmd+K", tr("Palette : ouvrir une note, lancer une commande")],
         ["Cmd+Maj+O", tr("Plan de la note : aller à un titre")],
+        ["Cmd+Option+R", tr("Replier ou déplier la section du curseur")],
         ["Cmd+Maj+F", tr("Rechercher dans toutes les notes")],
         ["Cmd+F", tr("Rechercher dans la note, Cmd+G pour la suite")],
         ["Cmd+Option+Gauche / Droite", tr("Note précédente / suivante")],
@@ -38,6 +39,7 @@
         ["Cmd+N", tr("Nouvelle note")],
         ["Cmd+Maj+N", tr("Nouveau dossier")],
         ["Cmd+J", tr("Journal du jour")],
+        ["Cmd+Maj+J", tr("Journal à une date, choisie dans un calendrier")],
         [etat.raccourciReunion ? touches(lisible(etat.raccourciReunion)) : tr("Aucun raccourci"), tr("Note de réunion, depuis n'importe quelle application")],
         ["F2", tr("Renommer la note ouverte ou l'élément sélectionné")],
         ["Cmd+W", tr("Fermer l'onglet")],

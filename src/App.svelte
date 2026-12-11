@@ -14,6 +14,7 @@
   import DialogueRaccourcis from "./lib/composants/DialogueRaccourcis.svelte";
   import DialogueRenommerEspace from "./lib/composants/DialogueRenommerEspace.svelte";
   import DialogueReglages from "./lib/composants/DialogueReglages.svelte";
+  import DialogueJournal from "./lib/composants/DialogueJournal.svelte";
   import DialogueReunion from "./lib/composants/DialogueReunion.svelte";
   import DialogueSecrets from "./lib/composants/DialogueSecrets.svelte";
   import DialogueTableau from "./lib/composants/DialogueTableau.svelte";
@@ -81,6 +82,7 @@
 {#if etat.dialogueRenommerEspace}<DialogueRenommerEspace />{/if}
 {#if etat.dialoguePartage}<DialoguePartage />{/if}
 {#if etat.dialogueReunion}<DialogueReunion />{/if}
+{#if etat.dialogueJournal}<DialogueJournal />{/if}
 {#if etat.dialogueCompteRendu}<DialogueCompteRendu />{/if}
 {#if etat.dialogueHistorique}<DialogueHistorique />{/if}
 {#if etat.dialogueReglages}<DialogueReglages />{/if}

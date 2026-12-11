@@ -208,7 +208,8 @@ export interface NoteListee {
 export const rechercher = (requete: string, espace: string | null) =>
   invoke<Trouve[]>("rechercher", { requete, espace });
 export const listerNotes = () => invoke<NoteListee[]>("lister_notes");
-export const ouvrirJournal = (espace: string) => invoke<string>("ouvrir_journal", { espace });
+/** Note du journal pour `date` (AAAA-MM-JJ), ou du jour sans date ; créée au besoin. */
+export const ouvrirJournal = (espace: string, date: string | null = null) => invoke<string>("ouvrir_journal", { espace, date });
 export const capturer = (espace: string, texte: string) => invoke<void>("capturer", { espace, texte });
 export const ouvrirCapture = () => invoke<void>("ouvrir_capture");
 export const fermerCapture = () => invoke<void>("fermer_capture");

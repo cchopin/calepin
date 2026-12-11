@@ -4,6 +4,8 @@
 
 « Journal du jour », dans la barre latérale, ouvre la note du jour de l'espace affiché. Elle est créée au besoin dans `Journal/année/`, avec la date en titre. C'est l'endroit où noter ce qu'on fait au fil de la journée, sans se demander où le ranger : les liens et les tags se chargent du reste.
 
+Pour rattraper un jour passé ou préparer un jour à venir, le petit calendrier à droite de « Journal du jour » (Cmd+Maj+J) ouvre la note de la date choisie, créée au besoin. Un point y marque les jours déjà écrits.
+
 Le modèle « journal » décide de ce que contient une nouvelle journée : voir [[Modèles]].
 
 ## La capture rapide
