@@ -1,0 +1,13 @@
+# Mises à jour proposées par Dependabot : seulement les actions GitHub, épinglées par empreinte.
+# Les dépendances npm et Cargo ne reçoivent que les correctifs de sécurité, réglés dans le dépôt.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns: ["*"]

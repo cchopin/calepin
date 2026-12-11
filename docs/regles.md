@@ -39,6 +39,7 @@ Le flux GitHub « Contrôle » (`.github/workflows/controle.yml`) relance tout c
 | Le code `unsafe` est réservé aux deux ponts vers macOS (`calendrier.rs`, `pdf.rs`), et chaque bloc porte un commentaire `SAFETY`. | Le reste du code garde les garanties de Rust. | clippy (`undocumented_unsafe_blocks`), `regles.test.ts` |
 | Les actions des flux GitHub sont épinglées par leur empreinte, et un flux ne peut que lire le dépôt sauf la tâche de publication. | Une étiquette d'action peut être déplacée. | `regles.test.ts` |
 | Les dépendances sont auditées à chaque envoi. | Une faille connue doit être vue le jour même. | flux « Contrôle » |
+| Entre deux envois, GitHub surveille le dépôt : alertes Dependabot, détection de secrets avec refus à l'envoi, analyse du code. | Une faille publiée ou un token envoyé par erreur doivent être signalés sans attendre le prochain envoi. | réglages du dépôt, `.github/dependabot.yml` |
 
 Les droits accordés à l'interface, et leur raison :
 
