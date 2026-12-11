@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 0.5.9 - 2026-12-11
 
 - Actions ouvertes : le texte d'une action est mis en forme comme dans la note. Un lien montre son libellé et s'ouvre d'un clic ; le gras, l'italique, le barré et le code sont rendus. Il en va de même des extraits du panneau des rétroliens, où les liens ne se cliquent pas.
 
