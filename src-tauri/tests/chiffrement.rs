@@ -299,8 +299,12 @@ fn l_historique_d_une_note_chiffree_se_lit_en_clair() {
     git::synchroniser(&banc.a, "notes: v2").unwrap();
     let versions = git::historique(&banc.a, "note.md").unwrap();
     let messages: Vec<&str> = versions.iter().map(|v| v.message.as_str()).collect();
-    // L'historique d'avant le chiffrement, gardé sur ce poste, reste consultable.
-    assert_eq!(messages, ["notes: v2", "chore: activation du chiffrement", "notes: avant"]);
+    // L'historique d'avant le chiffrement, gardé sur ce poste, reste consultable. Les deux versions
+    // les plus anciennes sont créées coup sur coup : dans la même seconde, Git ne les départage pas.
+    assert_eq!(messages[0], "notes: v2");
+    let mut anciennes = messages[1..].to_vec();
+    anciennes.sort_unstable();
+    assert_eq!(anciennes, ["chore: activation du chiffrement", "notes: avant"]);
     assert_eq!(git::contenu_version(&banc.a, &versions[0].commit, "note.md").unwrap(), "deuxième version\n");
     for ancienne in &versions[1..] {
         assert_eq!(
