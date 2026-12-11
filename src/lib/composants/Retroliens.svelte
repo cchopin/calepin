@@ -4,6 +4,7 @@
   import { dossierParent, nomDeBase, titre } from "../chemins";
   import { basculerRetroliens, etat, lierMention, ongletActif, ouvrirA } from "../etat.svelte";
   import Icone from "./Icone.svelte";
+  import TexteEnLigne from "./TexteEnLigne.svelte";
 
   const onglet = $derived(ongletActif());
   const espace = $derived(onglet?.espace ?? null);
@@ -54,7 +55,7 @@
             <span class="dossier">{etat.espaces.find((e) => e.id === lien.espace)?.nom ?? lien.espace}</span>
           {/if}
           {#if dossierParent(lien.chemin)}<span class="dossier">{dossierParent(lien.chemin)}</span>{/if}
-          <span class="texte">{lien.texte}</span>
+          <span class="texte"><TexteEnLigne texte={lien.texte} /></span>
         </button>
       {:else}
         <p>{tr("Aucune autre note ne cite celle-ci. Un lien s'écrit")} <code>{tr("[[titre de la note]]")}</code>.</p>
@@ -66,7 +67,7 @@
             <button title={tr("Ouvrir la note à cette ligne")} onclick={() => void ouvrirA(onglet.espace, mention.chemin, mention.ligne)}>
               <strong>{titre(nomDeBase(mention.chemin))}</strong>
               {#if dossierParent(mention.chemin)}<span class="dossier">{dossierParent(mention.chemin)}</span>{/if}
-              <span class="texte">{mention.texte}</span>
+              <span class="texte"><TexteEnLigne texte={mention.texte} /></span>
             </button>
             <button class="lier" title={tr("Transformer cette citation en lien vers la note ouverte")} onclick={() => void lierMention(mention)}>
               {tr("Lier")}

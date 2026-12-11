@@ -45,7 +45,8 @@ describe("sécurité de l'interface", () => {
   });
 
   it("n'ouvre une adresse dans le navigateur que depuis les endroits prévus", () => {
-    const prevus = ["composants/Editeur.svelte", "composants/DialoguePartage.svelte", "composants/DialogueMiseAJour.svelte", "composants/DialogueCompteRendu.svelte"];
+    // VueActions.svelte : liens du texte d'une action, filtrés par `classerLien` comme dans l'éditeur.
+    const prevus = ["composants/Editeur.svelte", "composants/VueActions.svelte", "composants/DialoguePartage.svelte", "composants/DialogueMiseAJour.svelte", "composants/DialogueCompteRendu.svelte"];
     expect(fautifs(INTERFACE, /\bopenUrl\b|\bopenPath\b|window\.open\(/, prevus)).toEqual([]);
     // Un lien de note ne s'ouvre que s'il mène au web ou au mail.
     const liens = INTERFACE.find(([chemin]) => chemin.endsWith("editeur/liens.ts"))![1];

@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié
+
+- Actions ouvertes : le texte d'une action est mis en forme comme dans la note. Un lien montre son libellé et s'ouvre d'un clic ; le gras, l'italique, le barré et le code sont rendus. Il en va de même des extraits du panneau des rétroliens, où les liens ne se cliquent pas.
+
 ## 0.5.8 - 2026-12-10
 
 - Éditeur : le clic droit dans le texte d'une note propose d'insérer un tableau ou un diagramme, de mettre en forme la sélection, et de couper, copier ou coller. Ce qui est inséré va à l'endroit du clic.

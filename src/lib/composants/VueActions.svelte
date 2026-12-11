@@ -1,12 +1,16 @@
 <script lang="ts">
   import { tr } from "../langue";
   import { onMount, tick } from "svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import * as api from "../api";
   import { aplatir, compterDues, dateLisible, enRetard, filtrer, filtresVides, jour, personnes, type ActionSituee } from "../actions";
-  import { titre } from "../chemins";
+  import { dossierParent, titre } from "../chemins";
+  import { classerLien } from "../editeur/liens";
+  import { texteNu, type LienEnLigne } from "../enligne";
   import { couleurEspace } from "../espaces";
-  import { enregistrerTout, etat, ouvrirNote, pont, signaler } from "../etat.svelte";
+  import { enregistrerTout, etat, ouvrirLienInterne, ouvrirNote, pont, signaler } from "../etat.svelte";
   import Icone from "./Icone.svelte";
+  import TexteEnLigne from "./TexteEnLigne.svelte";
 
   let toutes = $state<ActionSituee[]>([]);
   let charge = $state(false);
@@ -43,6 +47,18 @@
     pont.allerALigne(action.ligne);
   }
 
+  /** Suit un lien écrit dans le texte d'une action, comme dans sa note. */
+  function suivre(action: ActionSituee, lien: LienEnLigne) {
+    if (lien.genre === "interne") {
+      void ouvrirLienInterne(action.espace, action.chemin, lien.cible);
+      return;
+    }
+    const cible = classerLien(lien.cible, dossierParent(action.chemin));
+    if (cible.genre === "externe") openUrl(cible.url).catch(signaler);
+    else if (cible.genre === "note") void ouvrirNote(action.espace, cible.chemin);
+    else if (cible.genre === "fichier") api.ouvrirPiece(action.espace, cible.chemin).catch(signaler);
+  }
+
   onMount(charger);
 </script>
 
@@ -76,9 +92,11 @@
 
   <div class="liste">
     {#each visibles as action (action.espace + ":" + action.chemin + ":" + action.ligne)}
-      <button class="action" title={tr("Ouvrir la note à cette ligne")} onclick={() => void ouvrir(action)}>
+      <div class="action">
+        <!-- Le bouton couvre la ligne ; seuls les liens du texte passent au-dessus. -->
+        <button class="ouvrir" title={tr("Ouvrir la note à cette ligne")} aria-label={texteNu(action.texte)} onclick={() => void ouvrir(action)}></button>
         <span class="case" aria-hidden="true"></span>
-        <span class="texte">{action.texte}</span>
+        <span class="texte"><TexteEnLigne texte={action.texte} suivre={(lien) => suivre(action, lien)} /></span>
         {#if action.echeance}
           <span class="echeance" class:retard={enRetard(action, aujourdhui)}>{dateLisible(action.echeance)}</span>
         {/if}
@@ -88,7 +106,7 @@
           <Icone nom="chevron-droit" taille={10} />
           {nomNote(action.chemin)}
         </span>
-      </button>
+      </div>
     {:else}
       {#if charge}
         <div class="vide">
@@ -136,18 +154,30 @@
     padding: 8px 12px 20px;
   }
   .action {
-    width: 100%;
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 7px 10px;
-    border: none;
     border-radius: 7px;
-    background: transparent;
-    text-align: left;
   }
   .action:hover {
     background: var(--fond-survol);
+  }
+  .ouvrir {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+  }
+  .action > :not(.ouvrir) {
+    position: relative;
+    pointer-events: none;
+  }
+  .texte :global(button) {
+    pointer-events: auto;
   }
   .case {
     width: 14px;
