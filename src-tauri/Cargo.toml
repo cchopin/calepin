@@ -1,6 +1,6 @@
 [package]
 name = "carnet"
-version = "0.5.9"
+version = "0.5.10"
 description = "Prise de notes Markdown synchronisée par Git"
 edition = "2021"
 

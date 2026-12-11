@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 0.5.10 - 2026-12-11
 
 - Éditeur : une section se replie d'un clic sur le chevron qui apparaît devant son titre, ou avec Cmd+Option+R. Le contenu caché est remplacé par « ... ». Le menu Affichage replie ou déplie toutes les sections.
 - Journal : un calendrier (Cmd+Maj+J, ou le bouton à droite de « Journal du jour ») ouvre ou crée la note d'une autre date, passée ou à venir. Les jours qui ont déjà une note y sont marqués. Une note créée après coup se range à sa date, même dans un dossier rangé à la main.
