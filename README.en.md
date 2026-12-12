@@ -69,7 +69,27 @@ Carnet comes in two versions, French and English: download the one you want, and
 
 - Export a note as **standalone HTML**, **PDF** or **Markdown** readable outside Carnet, images and diagrams included.
 - **Sharing by link**: a note becomes a web page at an unlisted address (a secret gist of your GitHub account), which follows the note at each sync and which you stop from Carnet.
-- **Command line for scripts**: `carnet read`, `carnet search`, `carnet append`, `carnet sync`... read, change and sync notes from a script, in JSON, without opening a port or the window. See the [reference](docs/cli.md).
+
+### Automate from a script
+
+The Carnet program also answers commands: a command-line API to read, change and sync your notes from a script, a shortcut or another tool. It works whether Carnet is open or not, opens no port and answers in JSON.
+
+```sh
+alias carnet=/Applications/Carnet.app/Contents/MacOS/carnet
+
+carnet capture "call Paul back about the quote"    # a dated line in Inbox.md
+df -h | carnet journal --stdin                     # the output of a command in today's journal
+carnet search hosting --space work                 # full-text search, in JSON
+carnet actions | jq '.[] | select(.due != null)'   # unchecked boxes that have a due date
+carnet sync                                        # commit, pull and push, as in Carnet
+```
+
+- **Read**: `spaces`, `notes`, `tree`, `read`, `search`, `actions`, `tags`, `backlinks`.
+- **Write**: `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete` (to the trash). Renaming or moving fixes the links, as in Carnet.
+- **Sync**: `status`, `sync`, with secret detection and the encryption of the space. A conflict stops the command and is settled in Carnet.
+- **Safeguards**: the commands only touch the notes and folders of the spaces, never `.git`, the settings or attachments, and refuse an encrypted space whose key is missing.
+
+The commands, their options, the JSON keys and the error messages are in English in both editions of Carnet. `carnet help` summarizes them; the [reference](docs/cli.md) describes each command and the format of its answer.
 
 ## Try it in five minutes
 
@@ -112,6 +132,7 @@ The detailed documentation is in French for now; the example space covers the sa
 
 - [Syncing across several Macs](docs/synchronisation.md): the setup step by step, from the first Mac to the second.
 - [Full guide](docs/guide.md): how each feature works, shortcuts, where the data is, tests.
+- [Command line](docs/cli.md): the reference of the API for scripts.
 - [Changelog](CHANGELOG.md).
 - [Project rules](docs/regles.md) (in French): security and code quality, and how they are checked.
 

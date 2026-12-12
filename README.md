@@ -68,7 +68,27 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 
 - Export d'une note en **HTML autonome**, en **PDF** ou en **Markdown** lisible hors de Carnet, images et diagrammes compris.
 - **Partage par un lien** : une note devient une page web à l'adresse non répertoriée (un gist secret de votre compte GitHub), qui suit la note à chaque synchronisation et que vous arrêtez depuis Carnet.
-- **Ligne de commande pour les scripts** : `carnet read`, `carnet search`, `carnet append`, `carnet sync`... lisent, modifient et synchronisent les notes depuis un script, en JSON, sans ouvrir de port ni la fenêtre. Voir la [référence](docs/cli.md), en anglais comme les commandes.
+
+### Automatiser depuis un script
+
+Le programme de Carnet répond aussi à des commandes : une API en ligne de commande pour lire, modifier et synchroniser ses notes depuis un script, un raccourci ou un autre outil. Elle marche que Carnet soit ouvert ou non, n'ouvre aucun port et répond en JSON.
+
+```sh
+alias carnet=/Applications/Carnet.app/Contents/MacOS/carnet
+
+carnet capture "rappeler Paul pour le devis"       # une ligne datée dans Inbox.md
+df -h | carnet journal --stdin                     # la sortie d'une commande dans le journal du jour
+carnet search hébergement --space pro              # recherche plein texte, en JSON
+carnet actions | jq '.[] | select(.due != null)'   # les cases non cochées qui ont une échéance
+carnet sync                                        # commit, récupération et envoi, comme dans Carnet
+```
+
+- **Lire** : `spaces`, `notes`, `tree`, `read`, `search`, `actions`, `tags`, `backlinks`.
+- **Écrire** : `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete` (vers la corbeille). Renommer ou déplacer corrige les liens, comme dans Carnet.
+- **Synchroniser** : `status`, `sync`, avec la détection de secrets et le chiffrement de l'espace. Un conflit arrête la commande et se règle dans Carnet.
+- **Garde-fous** : les commandes ne touchent qu'aux notes et aux dossiers des espaces, jamais à `.git`, aux réglages ni aux pièces jointes, et refusent un espace chiffré dont la clé manque.
+
+Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais dans les deux versions de Carnet. `carnet help` les résume ; la [référence](docs/cli.md) décrit chaque commande et le format de sa réponse.
 
 ## Essayer en cinq minutes
 
@@ -109,6 +129,7 @@ CARNET_LANGUE=en npm run tauri build    # la version anglaise
 
 - [Synchroniser sur plusieurs Mac](docs/synchronisation.md) : la mise en place pas à pas, du premier Mac au second.
 - [Guide complet](docs/guide.md) : mode d'emploi de chaque fonction, raccourcis, emplacement des données, tests.
+- [Ligne de commande](docs/cli.md) (en anglais) : la référence de l'API pour les scripts.
 - [Journal des modifications](CHANGELOG.md).
 - [Règles du projet](docs/regles.md) : sécurité et qualité du code, et comment elles sont vérifiées.
 
