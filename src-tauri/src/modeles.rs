@@ -243,6 +243,17 @@ pub fn lire(racine: &Path, nom: &str) -> Option<String> {
     fournis().iter().find(|(n, _)| cle(n) == cle(nom)).map(|(_, texte)| texte.to_string())
 }
 
+/// Texte du modèle d'une nouvelle note : le modèle demandé, sinon celui du dossier. Sans
+/// modèle, la note est vide.
+pub fn texte_pour(racine: &Path, dossier: &str, modele: Option<&str>) -> Resultat<Option<String>> {
+    match modele {
+        Some(nom) => {
+            Ok(Some(lire(racine, nom).ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?))
+        }
+        None => Ok(pour_dossier(racine, dossier).and_then(|nom| lire(racine, &nom))),
+    }
+}
+
 pub fn associations(racine: &Path) -> BTreeMap<String, String> {
     lire_reglages(racine).modeles_par_dossier
 }

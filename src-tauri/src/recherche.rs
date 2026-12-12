@@ -169,6 +169,14 @@ pub struct Retrolien {
     pub texte: String,
 }
 
+/// Rétrolien avec l'espace de la note qui cite.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct RetrolienSitue {
+    pub espace: String,
+    #[serde(flatten)]
+    pub retrolien: Retrolien,
+}
+
 /// Ligne d'une note qui cite le titre d'une autre note sans lien `[[...]]`.
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Mention {
@@ -437,6 +445,21 @@ impl Index {
         let notes = self.chemins(espace);
         let seul = liens::resoudre(titre, source, notes.iter().map(String::as_str)) == Some(cible);
         lier(texte, passage, titre, if seul { titre } else { liens::sans_md(cible) })
+    }
+
+    /// Lignes des autres notes qui citent `chemin` : celles de l'espace, puis celles des autres
+    /// espaces qui écrivent `[[espace:note]]`.
+    pub fn retroliens_situes(&self, espace: &str, espaces: &[(String, String)], chemin: &str) -> Vec<RetrolienSitue> {
+        let internes = self
+            .retroliens(espace, chemin)
+            .into_iter()
+            .filter(|r| r.chemin != chemin)
+            .map(|retrolien| RetrolienSitue { espace: espace.to_string(), retrolien });
+        let externes = self
+            .retroliens_externes(espace, espaces, chemin)
+            .into_iter()
+            .map(|(espace, retrolien)| RetrolienSitue { espace, retrolien });
+        internes.chain(externes).collect()
     }
 
     /// Lignes des notes des autres espaces dont un lien `[[espace:note]]` désigne `chemin`.

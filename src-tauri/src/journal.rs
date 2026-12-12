@@ -46,6 +46,16 @@ pub fn ouvrir(racine: &Path, maintenant: NaiveDateTime) -> Resultat<String> {
     ouvrir_a(racine, maintenant.date(), maintenant)
 }
 
+/// Comme `ouvrir_a`, pour une date écrite AAAA-MM-JJ, ou pour aujourd'hui sans date.
+pub fn ouvrir_au(racine: &Path, date: Option<&str>, maintenant: NaiveDateTime) -> Resultat<String> {
+    let jour = match date {
+        Some(texte) => NaiveDate::parse_from_str(texte, "%Y-%m-%d")
+            .map_err(|_| Erreur::message(format!("date de journal invalide : {texte}")))?,
+        None => maintenant.date(),
+    };
+    ouvrir_a(racine, jour, maintenant)
+}
+
 /// Chemin de la note du journal pour `date`, passée ou à venir, créée depuis le modèle si elle
 /// n'existe pas encore. La variable `{{heure}}` du modèle reste l'heure de la création.
 pub fn ouvrir_a(racine: &Path, date: NaiveDate, maintenant: NaiveDateTime) -> Resultat<String> {

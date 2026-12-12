@@ -31,6 +31,8 @@ Le flux GitHub « Contrôle » (`.github/workflows/controle.yml`) relance tout c
 | La politique de contenu n'autorise ni script en ligne, ni `eval`, ni adresse du web ; le protocole `asset` ne sert aucun fichier. | Dernière barrière si une injection passait. | `regles.test.ts` |
 | Les droits de l'interface (`capabilities/default.json`) sont une liste fermée. | Un droit ajouté doit être voulu. | `regles.test.ts` |
 | Tout chemin reçu de l'interface passe par `fichiers::resoudre`, qui refuse ce qui sort de l'espace, liens symboliques compris. | Une commande ne doit jamais lire ni écrire hors des espaces. | `fichiers.rs` (tests) |
+| Les commandes pour les scripts (`carnet notes`, `carnet write`...) n'ouvrent aucun port et ne touchent qu'aux notes `.md` et aux dossiers visibles des espaces : ni `.git`, ni `.carnet`, ni `.gitattributes`, ni les pièces jointes, ni la configuration. Un espace verrouillé est refusé. Le texte à écrire peut venir de l'entrée standard. `carnet sync` passe par la même synchronisation que l'application, détection de secrets comprise. | Un script ne doit pouvoir ni sortir d'un espace, ni défaire son chiffrement, ni envoyer un secret, ni être appelé par une page web. | `cli.rs` (tests), `tests/cli.rs` |
+| Une opération Git prend le verrou du dépôt (`git::verrouiller`, un fichier dans `.git`), dans l'application comme en ligne de commande. | Deux programmes qui synchronisent le même dépôt de front le laisseraient dans un état inattendu. | `commandes.rs`, `cli.rs` |
 | Les programmes externes (git, curl, security) sont lancés par `systeme::commande`, avec des arguments séparés, jamais par un interpréteur de commandes. | Pas d'injection de commande. | `regles.test.ts` |
 | Git n'accepte que les transports `https`, `ssh` et `file`, ne pose jamais de question, et les adresses de dépôt sont validées (`git::valider_url`). | Une adresse `ext::` ou commençant par `-` exécuterait une commande. | `git.rs` (tests), `regles.test.ts` |
 | curl est celui du système, limité à `https`, sans fichier de configuration personnel. | Pas de redirection vers un autre protocole. | `regles.test.ts` |
@@ -52,7 +54,7 @@ Les droits accordés à l'interface, et leur raison :
 ## Qualité du code
 
 - **TypeScript strict** : `strict`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitOverride`, `noFallthroughCasesInSwitch`. Pas de `any`, pas de `@ts-ignore`. Vérifié par `npm run check` et `regles.test.ts`.
-- **Clippy sans avertissement**, avec les règles de `Cargo.toml` : pas de `dbg!`, `todo!`, `unimplemented!`, pas d'écriture sur la sortie standard hors de la commande `carnet deverrouiller`.
+- **Clippy sans avertissement**, avec les règles de `Cargo.toml` : pas de `dbg!`, `todo!`, `unimplemented!`, pas d'écriture sur la sortie standard hors des réponses des commandes pour les scripts (`carnet deverrouiller` et `cli.rs`).
 - **Pas de code mort** : une fonction qui ne sert qu'à ses tests est retirée avec eux. Les commandes déclarées côté Rust sont exactement celles que l'interface appelle (`regles.test.ts`).
 - **Fonctions courtes** : une fonction qui dépasse une soixantaine de lignes est découpée, sauf si elle n'est qu'une liste (table de traductions, liste de notes, styles).
 - **Erreurs** : une commande renvoie un `Resultat`, avec un message qui dit quoi faire. `unwrap` est réservé aux verrous et aux expressions régulières constantes. Tout nouveau message a sa traduction anglaise (`langue.test.ts`).
@@ -62,6 +64,7 @@ Les droits accordés à l'interface, et leur raison :
 ## Textes de l'interface
 
 - Pas de tiret long, pas d'émoticône, majuscule seulement à la première lettre.
+- Les commandes pour les scripts sont en anglais dans les deux versions (noms, options, clés du JSON, messages d'erreur, aide), pour qu'un script marche partout. Le code reste en français : les clés sont traduites à la sortie (`cli.rs`) et les erreurs par la table de l'interface, `src/lib/langues/erreurs-en.json`, que Rust lit aussi.
 - Tout texte passe par `tr("...")`, le français servant de clé, et a sa traduction dans `src/lib/langues/en.ts`.
 
 Vérifié par `regles.test.ts` et `langue.test.ts`.
@@ -69,4 +72,4 @@ Vérifié par `regles.test.ts` et `langue.test.ts`.
 ## Dépôt
 
 - Messages de commit en français : `type: description`.
-- README, CHANGELOG et `docs/guide.md` sont tenus à jour avec le code.
+- README, CHANGELOG, `docs/guide.md` et `docs/cli.md` sont tenus à jour avec le code.

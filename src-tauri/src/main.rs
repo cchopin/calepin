@@ -9,5 +9,9 @@ fn main() {
     if let Some(code) = carnet_lib::deverrouiller_si_demande() {
         std::process::exit(code);
     }
+    // `carnet notes`, `carnet read <note>`... : les commandes pour les scripts, sans fenêtre.
+    if let Some(code) = carnet_lib::cli::lancer_si_demande() {
+        std::process::exit(code);
+    }
     carnet_lib::run()
 }

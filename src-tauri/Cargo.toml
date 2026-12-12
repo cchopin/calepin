@@ -53,7 +53,7 @@ undocumented_unsafe_blocks = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
-# La sortie standard est réservée à la commande `carnet deverrouiller`.
+# La sortie standard est réservée aux réponses des commandes pour les scripts (`carnet deverrouiller`, `cli.rs`).
 print_stdout = "deny"
 # Les erreurs ne sont pas avalées par un `let _ =` sur un futur ou un verrou.
 let_underscore_future = "deny"

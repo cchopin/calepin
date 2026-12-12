@@ -69,6 +69,7 @@ Carnet comes in two versions, French and English: download the one you want, and
 
 - Export a note as **standalone HTML**, **PDF** or **Markdown** readable outside Carnet, images and diagrams included.
 - **Sharing by link**: a note becomes a web page at an unlisted address (a secret gist of your GitHub account), which follows the note at each sync and which you stop from Carnet.
+- **Command line for scripts**: `carnet read`, `carnet search`, `carnet append`, `carnet sync`... read, change and sync notes from a script, in JSON, without opening a port or the window. See the [reference](docs/cli.md).
 
 ## Try it in five minutes
 

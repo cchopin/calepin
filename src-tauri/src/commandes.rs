@@ -18,7 +18,7 @@ use crate::config::{self, Config};
 use crate::journal;
 use crate::liens;
 use crate::modeles::{self, Modele};
-use crate::recherche::{self, Index, NoteListee, Resultat as Trouve, Retrolien, TagCompte};
+use crate::recherche::{self, Index, NoteListee, Resultat as Trouve, RetrolienSitue, TagCompte};
 use crate::reunions::{self, Evenement};
 use crate::erreur::{Erreur, Resultat};
 use crate::espaces;
@@ -27,6 +27,7 @@ use crate::fichiers::{self, Noeud};
 use crate::git::{self, Bilan, Choix, Conflit, Depot, EtatSynchro, Version};
 use crate::partage::{self, Inscrit, Partage, Publication};
 use crate::secrets;
+use crate::suivi;
 use crate::surveillance::{self, Surveillance};
 
 pub struct Etat {
@@ -59,6 +60,8 @@ impl Etat {
         let depot = self.depot(espace)?;
         let verrou = self.verrou(&depot.racine);
         let _garde = verrou.lock().unwrap_or_else(|e| e.into_inner());
+        // Et seule aussi face à une commande lancée par un script.
+        let _entre_programmes = git::verrouiller(&depot.racine);
         f(&depot)
     }
 
@@ -342,13 +345,7 @@ pub fn creer_note(
     modele: Option<String>,
 ) -> Resultat<String> {
     let racine = etat.racine(&espace)?;
-    // Modèle demandé, sinon celui du dossier. Sans modèle, la note est vide.
-    let texte = match modele {
-        Some(nom) => {
-            Some(modeles::lire(&racine, &nom).ok_or_else(|| Erreur::message(format!("modèle introuvable : {nom}")))?)
-        }
-        None => modeles::pour_dossier(&racine, &dossier).and_then(|nom| modeles::lire(&racine, &nom)),
-    };
+    let texte = modeles::texte_pour(&racine, &dossier, modele.as_deref())?;
     let chemin = fichiers::creer_note(&racine, &dossier, &titre)?;
     if let Some(texte) = texte {
         let contenu = modeles::remplir(&texte, liens::titre_de(&chemin), chrono::Local::now().naive_local());
@@ -366,37 +363,9 @@ fn deplacer_en_suivant(
     operation: impl FnOnce(&std::path::Path) -> Resultat<String>,
 ) -> Resultat<String> {
     let racine = etat.racine(espace)?;
-    let est_note = chemin.to_lowercase().ends_with(".md");
-    let avant = if est_note {
-        etat.index.read().ok().map(|index| {
-            let sources: Vec<String> = index.retroliens(espace, chemin).into_iter().map(|r| r.chemin).collect();
-            (sources, index.chemins(espace))
-        })
-    } else {
-        None
-    };
-    // Notes de l'espace avant l'opération, pour corriger les liens vers un dossier déplacé.
-    let notes_du_dossier = (!est_note)
-        .then(|| etat.index.read().ok().map(|index| index.chemins(espace)))
-        .flatten()
-        .filter(|notes| notes.iter().any(|n| n.starts_with(&format!("{chemin}/"))));
+    let releve = etat.index.read().ok().map(|index| suivi::relever(&index, espace, chemin));
     let nouveau = operation(&racine)?;
-    match avant {
-        Some((mut sources, notes)) => {
-            sources.dedup();
-            liens::corriger(&racine, &sources, &notes, chemin, &nouveau);
-        }
-        None if !est_note => {
-            let _ = modeles::suivre(&racine, chemin, &nouveau);
-            if let Some(notes) = notes_du_dossier {
-                liens::corriger_dossier(&racine, &notes, chemin, &nouveau);
-            }
-        }
-        None => {}
-    }
-    let _ = favoris::suivre(&racine, chemin, &nouveau);
-    let _ = ordre::suivre(&racine, chemin, &nouveau);
-    let _ = partage::suivre(&racine, chemin, &nouveau);
+    suivi::appliquer(&racine, chemin, &nouveau, releve);
     Ok(nouveau)
 }
 
@@ -549,14 +518,6 @@ pub fn exporter_pdf(app: AppHandle, fenetre: tauri::WebviewWindow, nom: String) 
 
 // --- Synchronisation Git ---
 
-/// Bilan d'une synchronisation, avec des chemins donnés par rapport à l'espace.
-fn bilan_de(depot: &Depot, mut bilan: Bilan) -> Bilan {
-    for secret in &mut bilan.secrets {
-        secret.chemin = depot.sortant(&secret.chemin);
-    }
-    bilan
-}
-
 fn maintenant(format: &str) -> String {
     chrono::Local::now().format(format).to_string()
 }
@@ -569,8 +530,8 @@ pub fn etat_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<EtatSynch
 /// Commit des modifications, récupération du dépôt distant puis envoi.
 #[tauri::command(async)]
 pub fn synchroniser(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
-    let message = format!("notes: mise à jour du {}", maintenant("%Y-%m-%d %H:%M"));
-    etat.dans_depot(&espace, |depot| git::synchroniser(&depot.racine, &message).map(|b| bilan_de(depot, b)))
+    let message = git::message_du_moment();
+    etat.dans_depot(&espace, |depot| git::synchroniser(&depot.racine, &message).map(|b| depot.situer(b)))
 }
 
 #[tauri::command(async)]
@@ -592,7 +553,7 @@ pub fn resoudre_conflit(etat: State<'_, Etat>, espace: String, chemin: String, c
 
 #[tauri::command(async)]
 pub fn continuer_synchro(etat: State<'_, Etat>, espace: String) -> Resultat<Bilan> {
-    etat.dans_depot(&espace, |depot| git::continuer(&depot.racine).map(|b| bilan_de(depot, b)))
+    etat.dans_depot(&espace, |depot| git::continuer(&depot.racine).map(|b| depot.situer(b)))
 }
 
 #[tauri::command(async)]
@@ -754,7 +715,7 @@ pub fn historique_note(etat: State<'_, Etat>, espace: String, chemin: String) ->
 /// Sert avant de restaurer une ancienne version : le texte remplacé reste récupérable.
 #[tauri::command(async)]
 pub fn enregistrer_version(etat: State<'_, Etat>, espace: String) -> Resultat<()> {
-    let message = format!("notes: mise à jour du {}", maintenant("%Y-%m-%d %H:%M"));
+    let message = git::message_du_moment();
     etat.dans_depot(&espace, |depot| {
         let racine = &depot.racine;
         git::initialiser(racine)?;
@@ -1042,13 +1003,7 @@ pub fn lister_notes(etat: State<'_, Etat>) -> Vec<NoteListee> {
 /// créée au besoin.
 #[tauri::command(async)]
 pub fn ouvrir_journal(etat: State<'_, Etat>, espace: String, date: Option<String>) -> Resultat<String> {
-    let maintenant = chrono::Local::now().naive_local();
-    let jour = match date {
-        Some(texte) => chrono::NaiveDate::parse_from_str(&texte, "%Y-%m-%d")
-            .map_err(|_| Erreur::message(format!("date de journal invalide : {texte}")))?,
-        None => maintenant.date(),
-    };
-    journal::ouvrir_a(&etat.racine(&espace)?, jour, maintenant)
+    journal::ouvrir_au(&etat.racine(&espace)?, date.as_deref(), chrono::Local::now().naive_local())
 }
 
 /// Ajoute une saisie rapide à `Inbox.md` de l'espace.
@@ -1069,31 +1024,13 @@ pub fn fermer_capture(app: AppHandle) {
 
 // --- Liens internes, tags et modèles ---
 
-/// Rétrolien avec l'espace de la note qui cite.
-#[derive(serde::Serialize)]
-pub struct RetrolienSitue {
-    pub espace: String,
-    #[serde(flatten)]
-    pub retrolien: Retrolien,
-}
-
 /// Lignes des autres notes qui citent cette note par un lien `[[...]]` : celles de l'espace,
 /// puis celles des autres espaces qui écrivent `[[espace:note]]`.
 #[tauri::command(async)]
 pub fn retroliens(etat: State<'_, Etat>, espace: String, chemin: String) -> Vec<RetrolienSitue> {
     let espaces: Vec<(String, String)> =
         etat.config.lock().unwrap().espaces.iter().map(|e| (e.id.clone(), e.nom.clone())).collect();
-    let Ok(index) = etat.index.read() else { return Vec::new() };
-    let internes = index
-        .retroliens(&espace, &chemin)
-        .into_iter()
-        .filter(|r| r.chemin != chemin)
-        .map(|retrolien| RetrolienSitue { espace: espace.clone(), retrolien });
-    let externes = index
-        .retroliens_externes(&espace, &espaces, &chemin)
-        .into_iter()
-        .map(|(espace, retrolien)| RetrolienSitue { espace, retrolien });
-    internes.chain(externes).collect()
+    etat.index.read().map(|index| index.retroliens_situes(&espace, &espaces, &chemin)).unwrap_or_default()
 }
 
 /// Lignes des autres notes de l'espace qui citent le titre de cette note sans lien.

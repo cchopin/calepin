@@ -480,6 +480,36 @@ pub enum Issue {
     Verrouille,
 }
 
+/// Verrou d'un dépôt entre programmes : l'application et une commande `carnet synchroniser`
+/// lancée par un script ne mènent jamais deux opérations Git de front dans le même dépôt.
+/// L'appel attend son tour ; le verrou tombe avec la valeur renvoyée. Sans dépôt encore créé,
+/// il n'y a rien à verrouiller.
+pub fn verrouiller(racine: &Path) -> Option<std::fs::File> {
+    let fichier = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dossier_git(racine).join("carnet.verrou"))
+        .ok()?;
+    fichier.lock().ok()?;
+    Some(fichier)
+}
+
+/// Message du commit automatique d'une synchronisation.
+pub fn message_du_moment() -> String {
+    format!("notes: mise à jour du {}", chrono::Local::now().format("%Y-%m-%d %H:%M"))
+}
+
+impl Depot {
+    /// Bilan d'une synchronisation, avec des chemins donnés par rapport à l'espace.
+    pub fn situer(&self, mut bilan: Bilan) -> Bilan {
+        for secret in &mut bilan.secrets {
+            secret.chemin = self.sortant(&secret.chemin);
+        }
+        bilan
+    }
+}
+
 #[derive(Serialize, Debug)]
 pub struct Bilan {
     pub issue: Issue,

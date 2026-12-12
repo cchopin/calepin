@@ -2,6 +2,7 @@ pub mod actions;
 mod barre_menus;
 pub mod calendrier;
 pub mod chiffrement;
+pub mod cli;
 mod commandes;
 pub mod config;
 pub mod erreur;
@@ -25,6 +26,7 @@ mod menu;
 pub mod recherche;
 pub mod reunions;
 pub mod secrets;
+pub mod suivi;
 pub mod surveillance;
 
 use std::sync::Mutex;

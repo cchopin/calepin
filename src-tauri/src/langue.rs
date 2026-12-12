@@ -2,6 +2,9 @@
 //! français et servent de clé ; `tr` rend leur traduction quand l'interface est en anglais.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Langue {
@@ -63,6 +66,51 @@ pub fn traduire(texte: &'static str, langue: Langue) -> &'static str {
         Langue::Fr => texte,
         Langue::En => anglais(texte).unwrap_or(texte),
     }
+}
+
+/// Modèles français à trous (`{0}`, `{1}`...) des messages d'erreur et leur traduction : la
+/// table de l'interface, lue ici pour répondre en anglais aux commandes des scripts.
+static ERREURS: LazyLock<Vec<(Regex, String)>> = LazyLock::new(|| {
+    #[derive(serde::Deserialize)]
+    struct Section {
+        messages: Vec<(String, String)>,
+    }
+    let sections: Vec<Section> =
+        serde_json::from_str(include_str!("../../src/lib/langues/erreurs-en.json")).unwrap_or_default();
+    let trou = Regex::new(r"\{\d+\}").unwrap();
+    sections
+        .into_iter()
+        .flat_map(|section| section.messages)
+        .filter_map(|(modele, traduction)| {
+            let morceaux: Vec<String> = trou.split(&modele).map(regex::escape).collect();
+            Regex::new(&format!("(?s)^{}$", morceaux.join("(.+?)"))).ok().map(|motif| (motif, traduction))
+        })
+        .collect()
+});
+
+static TROU: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{(\d+)\}").unwrap());
+
+/// Message d'erreur en anglais, quelle que soit la langue de l'interface. Les messages sont
+/// écrits en français dans le code ; les valeurs insérées sont traduites à leur tour quand ce
+/// sont des messages, et un message inconnu est rendu tel quel.
+pub fn erreur_en_anglais(message: &str) -> String {
+    traduire_erreur(message, 0)
+}
+
+fn traduire_erreur(message: &str, profondeur: usize) -> String {
+    if profondeur > 3 {
+        return message.to_string();
+    }
+    for (motif, traduction) in ERREURS.iter() {
+        let Some(trouve) = motif.captures(message) else { continue };
+        return TROU
+            .replace_all(traduction, |trou: &regex::Captures<'_>| {
+                let rang = trou[1].parse::<usize>().ok().and_then(|n| trouve.get(n + 1));
+                rang.map_or_else(|| trou[0].to_string(), |valeur| traduire_erreur(valeur.as_str(), profondeur + 1))
+            })
+            .into_owned();
+    }
+    message.to_string()
 }
 
 /// Textes des menus, de l'icône de la barre de menus et des dialogues du système.
@@ -156,6 +204,18 @@ fn anglais(texte: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn traduit_les_erreurs_en_anglais_valeurs_comprises() {
+        assert!(ERREURS.len() > 150, "table des traductions illisible");
+        assert_eq!(erreur_en_anglais("espace inconnu : pro"), "unknown space: pro");
+        assert_eq!(
+            erreur_en_anglais("note du jour non créée : accès au fichier impossible : disque plein"),
+            "today's note was not created: the file cannot be accessed: disque plein"
+        );
+        assert_eq!(erreur_en_anglais("argument manquant : nouveau nom"), "missing argument: new name");
+        assert_eq!(erreur_en_anglais("message jamais vu"), "message jamais vu");
+    }
 
     #[test]
     fn le_reglage_prime_sur_la_version_installee() {

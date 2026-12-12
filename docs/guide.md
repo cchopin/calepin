@@ -334,6 +334,24 @@ Le bouton « Partager », en haut à droite de la note ouverte (ou Fichier > « 
 - **Token** : au premier partage, Carnet demande un token GitHub limité au droit « gist » (token classique), ou « Gists » en lecture et écriture (token à droits fins). Il est vérifié puis rangé dans le Trousseau, et n'est écrit nulle part ailleurs. « Retirer le token » l'en enlève.
 - La liste des notes partagées est dans `.carnet/partages.json` : elle suit l'espace d'un Mac à l'autre, et suit les notes renommées ou déplacées. Sur un autre Mac, il suffit de donner un token pour mettre à jour ou arrêter un lien.
 
+### Ligne de commande pour les scripts
+
+Le programme de Carnet répond aussi à des commandes, sans ouvrir de fenêtre et que Carnet soit lancé ou non : un script, un raccourci ou un autre outil peut ainsi lire, modifier et synchroniser les notes. Aucun port n'est ouvert. Les réponses sont en JSON.
+
+```sh
+alias carnet=/Applications/Carnet.app/Contents/MacOS/carnet
+carnet capture "rappeler Paul pour le devis"
+df -h | carnet journal --stdin
+carnet search hébergement --space pro
+carnet sync
+```
+
+- **Lire** : `spaces`, `notes`, `tree`, `read`, `search`, `actions`, `tags`, `backlinks`.
+- **Écrire** : `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete` (vers la corbeille).
+- **Synchroniser** : `status`, `sync`. Un conflit ou un secret trouvé arrête la commande, et se règle dans Carnet.
+
+Les noms des commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais dans les deux versions de Carnet : un script écrit pour l'une marche avec l'autre. `carnet help` résume les commandes. La référence complète, en anglais, avec le format de chaque réponse, les erreurs et des exemples, est dans [cli.md](cli.md).
+
 ### Raccourcis
 
 | Raccourci | Action |
@@ -382,6 +400,7 @@ Le portage pour Windows est récent. Il est compilé et testé par GitHub Action
 - **Fins de ligne** : Carnet demande à Git de ne pas les convertir. Si vous utilisez aussi Git à la main dans le dossier des notes, réglez `git config core.autocrlf false` dans ce dépôt, surtout s'il est chiffré.
 - **Noms de fichiers** : Windows refuse `\ / : * ? " < > |`, les noms qui finissent par un point et quelques noms réservés (`CON`, `NUL`...). Une note créée sur un Mac avec un tel nom ne peut pas être récupérée sous Windows.
 - **Lancement à l'ouverture de session** : il passe par la clé `Run` du registre de l'utilisateur.
+- **Ligne de commande** : `Carnet.exe` n'écrit pas dans la fenêtre d'un terminal. Ses réponses se lisent en les redirigeant, ce que fait un script : `Carnet.exe notes | ConvertFrom-Json` sous PowerShell.
 - **Ce qui manque** : l'export PDF et la lecture du Calendrier (notes de réunion préremplies).
 
 Pour compiler sous Windows : Rust, Node.js 20 ou plus récent, puis `npm install` et `npm run tauri build -- --bundles nsis`.
