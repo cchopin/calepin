@@ -480,17 +480,20 @@ pub enum Issue {
     Verrouille,
 }
 
-/// Verrou d'un dépôt entre programmes : l'application et une commande `carnet synchroniser`
-/// lancée par un script ne mènent jamais deux opérations Git de front dans le même dépôt.
-/// L'appel attend son tour ; le verrou tombe avec la valeur renvoyée. Sans dépôt encore créé,
-/// il n'y a rien à verrouiller.
+/// Verrou d'un dépôt entre programmes : l'application et une commande `carnet sync` lancée par
+/// un script ne mènent jamais deux opérations Git de front dans le même dépôt. L'appel attend
+/// son tour ; le verrou tombe avec la valeur renvoyée. Le fichier verrouillé est rangé dans le
+/// dossier de configuration, sous l'empreinte du chemin : il existe avant même le dépôt, que
+/// deux synchronisations lancées ensemble créeraient sinon chacune de leur côté.
 pub fn verrouiller(racine: &Path) -> Option<std::fs::File> {
-    let fichier = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(dossier_git(racine).join("carnet.verrou"))
-        .ok()?;
+    use sha2::{Digest, Sha256};
+    let reelle = racine.canonicalize().unwrap_or_else(|_| racine.to_path_buf());
+    let empreinte: String =
+        Sha256::digest(reelle.to_string_lossy().as_bytes()).iter().take(16).map(|octet| format!("{octet:02x}")).collect();
+    let dossier = crate::config::dossier_config().ok()?.join("verrous");
+    std::fs::create_dir_all(&dossier).ok()?;
+    let fichier =
+        std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dossier.join(empreinte)).ok()?;
     fichier.lock().ok()?;
     Some(fichier)
 }

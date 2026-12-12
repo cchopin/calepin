@@ -135,3 +135,20 @@ fn synchronise_avec_un_depot_distant() {
     let etat: serde_json::Value = serde_json::from_str(&sortie(&p.carnet(&["status"], ""))).unwrap();
     assert_eq!(etat["status"]["changes"], 0);
 }
+
+#[test]
+fn deux_synchronisations_lancees_ensemble_attendent_leur_tour() {
+    let p = poste();
+    fs::write(p.espace().join("Note.md"), "une note\n").unwrap();
+    // L'espace n'a pas encore de dépôt : sans verrou, chacune le créerait de son côté.
+    let (une, autre) = std::thread::scope(|fils| {
+        let une = fils.spawn(|| p.carnet(&["sync"], ""));
+        let autre = fils.spawn(|| p.carnet(&["sync"], ""));
+        (une.join().unwrap(), autre.join().unwrap())
+    });
+    for resultat in [&une, &autre] {
+        assert!(resultat.status.success(), "{}", erreur(resultat));
+    }
+    let etat: serde_json::Value = serde_json::from_str(&sortie(&p.carnet(&["status"], ""))).unwrap();
+    assert_eq!(etat["status"]["changes"], 0);
+}
