@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 0.5.11 - 2026-12-12
 
 - Ligne de commande pour les scripts : le programme de Carnet répond à `carnet spaces`, `notes`, `tree`, `read`, `search`, `actions`, `tags`, `backlinks`, `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete`, `status` et `sync`, sans ouvrir de fenêtre, que Carnet soit lancé ou non. Les réponses sont en JSON, le texte à écrire peut venir de l'entrée standard, et `carnet help` donne la liste. Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais dans les deux versions. Aucun port n'est ouvert ; les commandes ne touchent qu'aux notes et aux dossiers des espaces, et refusent un espace chiffré dont la clé manque. `carnet sync` fait la même synchronisation que Carnet, détection de secrets comprise, et s'arrête sur un conflit, qui se règle dans Carnet. La référence est dans `docs/cli.md`.
 - Synchronisation : un verrou par dépôt, partagé entre l'application et la ligne de commande, empêche deux synchronisations de se croiser.
