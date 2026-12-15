@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## À venir
+## 0.5.12 - 2026-12-15
 
 - Sécurité : un espace préparé par quelqu'un d'autre (archive, dépôt partagé) ne peut plus faire écrire Carnet hors de son dossier au moyen de liens symboliques, par exemple dans `~/.zshrc`. Un lien vers un fichier absent est refusé, comme l'était déjà un lien vers l'extérieur.
 - Sécurité : Carnet ne lance plus les hooks ni `core.fsmonitor` d'un dépôt, et refuse un dépôt dont la configuration locale peut lancer un autre programme ou mener Git hors du dossier. Un réglage de ce genre qui est le vôtre (Git LFS installé pour ce seul dépôt, par exemple) se déplace dans votre configuration Git personnelle.
