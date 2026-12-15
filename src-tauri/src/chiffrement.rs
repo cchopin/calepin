@@ -354,6 +354,10 @@ pub mod filtre {
             let sha256 = lignes.next()? == "sha256";
             fs::create_dir_all(&dossier).ok()?;
             let fichier = dossier.join("chiffres");
+            // Un dépôt reçu avec son `.git` ne détourne pas cette écriture.
+            if dossier.is_symlink() || fichier.is_symlink() {
+                return None;
+            }
             let mut connus = HashMap::new();
             let mut lues = 0usize;
             for ligne in fs::read_to_string(&fichier).unwrap_or_default().lines() {

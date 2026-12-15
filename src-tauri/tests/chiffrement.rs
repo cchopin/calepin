@@ -337,3 +337,34 @@ fn deux_postes_modifient_la_meme_note_a_des_endroits_differents() {
     assert_eq!(git::synchroniser(&banc.a, "notes: A2").unwrap().issue, Issue::AJour);
     assert_eq!(lire(&banc.a, "note.md"), "# Titre changé par A\n\nligne 2\nligne ajoutée par B\n");
 }
+
+#[test]
+fn un_depot_distant_ne_peut_pas_retirer_le_chiffrement() {
+    let (banc, _) = banc_chiffre();
+    // Quelqu'un qui a accès au dépôt distant, sans la clé, en retire le réglage de chiffrement.
+    let intrus = banc.a.parent().unwrap().join("intrus");
+    brut(banc.a.parent().unwrap(), &["clone", "-q", banc.url(), intrus.to_str().unwrap()]);
+    brut(&intrus, &["rm", "-q", "-f", ".carnet/chiffrement.json", ".gitattributes"]);
+    brut(&intrus, &["-c", "user.name=x", "-c", "user.email=x@exemple.fr", "commit", "-q", "-m", "x"]);
+    brut(&intrus, &["push", "-q", "origin", "HEAD"]);
+
+    fs::write(banc.a.join("note.md"), "très confidentiel\n").unwrap();
+    for _ in 0..2 {
+        let erreur = git::synchroniser(&banc.a, "notes: A").unwrap_err().to_string();
+        assert!(erreur.contains("chiffrement"), "{erreur}");
+    }
+    assert!(chiffrement::reglage(&banc.a).is_some());
+    assert!(!texte(&banc.distant, &["log", "-p", "--all"]).contains("confidentiel"));
+}
+
+#[test]
+fn un_reglage_de_chiffrement_efface_ici_n_est_pas_efface_du_depot() {
+    let (banc, _) = banc_chiffre();
+    fs::remove_file(banc.a.join(".carnet/chiffrement.json")).unwrap();
+    fs::remove_file(banc.a.join(".gitattributes")).unwrap();
+    fs::write(banc.a.join("note.md"), "très confidentiel\n").unwrap();
+    let _ = git::synchroniser(&banc.a, "notes: A");
+    let distants = texte(&banc.distant, &["ls-tree", "-r", "--name-only", "main"]);
+    assert!(distants.contains(".carnet/chiffrement.json"), "{distants}");
+    assert!(!texte(&banc.distant, &["log", "-p", "--all"]).contains("confidentiel"));
+}

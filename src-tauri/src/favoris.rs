@@ -41,7 +41,7 @@ fn ecrire(racine: &Path, mut reglages: Map<String, Value>, favoris: Vec<String>)
     } else {
         reglages.insert(CLE.to_string(), Value::from(favoris));
     }
-    fs::create_dir_all(racine.join(".carnet"))?;
+    crate::fichiers::creer_dossiers(racine, ".carnet")?;
     crate::fichiers::ecrire(racine, REGLAGES, &(serde_json::to_string_pretty(&Value::Object(reglages))? + "\n"))
 }
 

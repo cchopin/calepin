@@ -15,8 +15,12 @@ export interface Morceau {
 const MOTIF =
   /(`+)(?!`)(.+?)(?<!`)\1(?!`)|(\*\*|__)(?=\S)(.+?)(?<=\S)\3|(~~)(?=\S)(.+?)(?<=\S)~~|(?<![\w*])(\*)(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])|(?<![\w_])(_)(?=[^\s_])(.+?)(?<=[^\s_])_(?![\w_])/gu;
 
+/** Au-delà, une cellule reste en texte simple : chercher ses marques prendrait trop de temps. */
+const LONGUEUR_MAX = 5000;
+
 /** Découpe `texte` en morceaux de texte simple, de marques (les signes Markdown) et de contenu mis en forme. */
 export function morceaux(texte: string): Morceau[] {
+  if (texte.length > LONGUEUR_MAX) return [{ genre: "texte", texte }];
   const resultat: Morceau[] = [];
   let position = 0;
   for (const trouve of texte.matchAll(MOTIF)) {

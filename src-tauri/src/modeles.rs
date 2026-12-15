@@ -167,19 +167,22 @@ fn lire_reglages(racine: &Path) -> Reglages {
 }
 
 fn ecrire_reglages(racine: &Path, reglages: &Reglages) -> Resultat<()> {
-    fs::create_dir_all(racine.join(".carnet"))?;
+    crate::fichiers::creer_dossiers(racine, ".carnet")?;
     crate::fichiers::ecrire(racine, REGLAGES, &(serde_json::to_string_pretty(reglages)? + "\n"))
 }
 
-/// Fichiers de modèles de l'espace : (nom sans extension, chemin).
+/// Fichiers de modèles de l'espace : (nom sans extension, chemin). Un lien symbolique qui sort
+/// de l'espace est laissé de côté : son contenu finirait dans une note, puis sur le dépôt distant.
 fn fichiers(racine: &Path) -> Vec<(String, PathBuf)> {
-    let Ok(entrees) = fs::read_dir(racine.join(DOSSIER)) else { return Vec::new() };
+    let Ok(dossier) = crate::fichiers::resoudre(racine, DOSSIER) else { return Vec::new() };
+    let Ok(entrees) = fs::read_dir(dossier) else { return Vec::new() };
     let mut trouves: Vec<(String, PathBuf)> = entrees
         .filter_map(Result::ok)
         .filter_map(|e| {
             let nom = e.file_name().to_string_lossy().into_owned();
             let base = nom.strip_suffix(".md").filter(|b| !b.starts_with('.'))?;
-            Some((base.to_string(), e.path()))
+            let chemin = crate::fichiers::resoudre(racine, &format!("{DOSSIER}/{nom}")).ok()?;
+            Some((base.to_string(), chemin))
         })
         .collect();
     trouves.sort();
@@ -326,7 +329,7 @@ pub fn preparer(racine: &Path, nom: &str) -> Resultat<Emplacement> {
     let nom = crate::fichiers::valider_nom(nom)?;
     let nom = nom.strip_suffix(".md").unwrap_or(nom);
     let contenu = fournis().iter().find(|(n, _)| cle(n) == cle(nom)).map(|(_, t)| *t).unwrap_or(NOTE_SIMPLE);
-    fs::create_dir_all(racine.join(DOSSIER))?;
+    crate::fichiers::creer_dossiers(racine, DOSSIER)?;
     let relatif = format!("{DOSSIER}/{nom}.md");
     crate::fichiers::ecrire(racine, &relatif, contenu)?;
     Ok(Emplacement { espace: None, chemin: relatif })

@@ -64,10 +64,11 @@ fn identifiant(nom: &str, config: &Config) -> String {
 
 /// Crée le dossier de l'espace s'il manque, avec `.carnet/` et un `.gitignore`.
 pub fn preparer_dossier(chemin: &Path) -> Resultat<()> {
-    fs::create_dir_all(chemin.join(".carnet"))?;
-    let gitignore = chemin.join(".gitignore");
-    if !gitignore.exists() {
-        fs::write(gitignore, GITIGNORE)?;
+    fs::create_dir_all(chemin)?;
+    crate::fichiers::creer_dossiers(chemin, ".carnet")?;
+    // Un lien symbolique déjà présent est laissé tel quel, même si sa cible manque.
+    if chemin.join(".gitignore").symlink_metadata().is_err() {
+        crate::fichiers::ecrire(chemin, ".gitignore", GITIGNORE)?;
     }
     Ok(())
 }
@@ -227,9 +228,8 @@ pub fn declarer(config: &Config, racine: &Path) -> Resultat<()> {
     if declares(racine).as_ref() == Some(&liste) {
         return Ok(());
     }
-    fs::create_dir_all(racine.join(".carnet"))?;
-    fs::write(racine.join(DECLARATION), serde_json::to_string_pretty(&liste)? + "\n")?;
-    Ok(())
+    crate::fichiers::creer_dossiers(racine, ".carnet")?;
+    crate::fichiers::ecrire(racine, DECLARATION, &(serde_json::to_string_pretty(&liste)? + "\n"))
 }
 
 /// Un dépôt partagé qui n'a pas encore de déclaration reçoit celle de ce Mac.

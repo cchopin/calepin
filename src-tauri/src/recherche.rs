@@ -194,7 +194,21 @@ const MENTIONS_MAX: usize = 100;
 /// accents graves, liens et images Markdown, adresses web. En caractères.
 fn plages_protegees(ligne: &[char]) -> Vec<(usize, usize)> {
     let mut plages = Vec::new();
-    let suite = |de: usize, motif: &[char]| (de..ligne.len()).find(|&i| ligne[i..].starts_with(motif));
+    // Un signe cherché en vain une fois ne se trouve pas plus loin : sans cette mémoire, une ligne
+    // faite de milliers de crochets ouverts serait relue en entier pour chacun d'eux.
+    let mut absents: Vec<&[char]> = Vec::new();
+    let mut suite = |de: usize, motif: &'static [char]| {
+        if absents.contains(&motif) {
+            return None;
+        }
+        let trouve = (de..ligne.len()).find(|&i| ligne[i..].starts_with(motif));
+        if trouve.is_none() {
+            absents.push(motif);
+        }
+        trouve
+    };
+    // Fin du dernier libellé lu : tous les `[` qui le précèdent ont la même.
+    let mut libelle: Option<usize> = None;
     let mut i = 0;
     while i < ligne.len() {
         let fin = if ligne[i..].starts_with(&['[', '[']) {
@@ -203,8 +217,9 @@ fn plages_protegees(ligne: &[char]) -> Vec<(usize, usize)> {
             suite(i + 1, &['`']).map(|f| f + 1)
         } else if ligne[i] == '[' {
             // Lien ou image Markdown : le libellé et l'adresse sont protégés ensemble.
-            suite(i + 1, &[']'])
-                .filter(|f| ligne.get(f + 1) == Some(&'('))
+            let fin = libelle.filter(|f| *f > i).or_else(|| suite(i + 1, &[']']));
+            libelle = fin;
+            fin.filter(|f| ligne.get(f + 1) == Some(&'('))
                 .and_then(|f| suite(f + 2, &[')']))
                 .map(|f| f + 1)
         } else if ligne[i..].starts_with(&['h', 't', 't', 'p']) {
@@ -324,7 +339,10 @@ impl Index {
 
     fn parcourir(&mut self, espace: &str, racine: &Path, relatif: &str) {
         let chemin = if relatif.is_empty() { racine.to_path_buf() } else { racine.join(relatif) };
-        let Ok(infos) = fs::metadata(&chemin) else { return };
+        // Un lien symbolique n'est pas suivi, comme dans l'arborescence : il pourrait mener hors de
+        // l'espace, ou revenir sur lui-même et faire tourner l'indexation sans fin.
+        let infos = if relatif.is_empty() { fs::metadata(&chemin) } else { fs::symlink_metadata(&chemin) };
+        let Ok(infos) = infos else { return };
         if infos.is_dir() {
             let Ok(entrees) = fs::read_dir(&chemin) else { return };
             for entree in entrees.filter_map(Result::ok) {

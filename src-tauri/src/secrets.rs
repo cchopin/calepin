@@ -157,12 +157,8 @@ pub fn charger_ignores(racine: &Path) -> BTreeSet<String> {
 pub fn ignorer(racine: &Path, empreinte: &str) -> Resultat<()> {
     let mut empreintes = charger_ignores(racine);
     empreintes.insert(empreinte.to_string());
-    let fichier = racine.join(FICHIER_IGNORES);
-    if let Some(parent) = fichier.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(fichier, serde_json::to_string_pretty(&Ignores { empreintes })? + "\n")?;
-    Ok(())
+    crate::fichiers::creer_dossiers(racine, ".carnet")?;
+    crate::fichiers::ecrire(racine, FICHIER_IGNORES, &(serde_json::to_string_pretty(&Ignores { empreintes })? + "\n"))
 }
 
 #[cfg(test)]

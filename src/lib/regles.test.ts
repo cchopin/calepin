@@ -123,6 +123,20 @@ describe("sécurité du code Rust", () => {
     expect(sources["partage.rs"]).toContain('proto = \\"=https\\"');
   });
 
+  it("n'écrit dans un espace que par `fichiers`, qui ne suit pas les liens symboliques", () => {
+    // Les autres fichiers écrivent hors des espaces (configuration, dossier temporaire, export choisi
+    // par l'utilisateur), dans un dossier vide (exemple.rs) ou sur un fichier ordinaire déjà vérifié
+    // (chiffrement.rs).
+    const prevus = ["chiffrement.rs", "commandes.rs", "config.rs", "exemple.rs", "lancement.rs", "partage.rs", "rappel.rs"];
+    expect(fautifs(RUST, /\bfs::(write|copy)\(|File::create\(/, prevus)).toEqual([]);
+  });
+
+  it("ne lance ni les hooks ni le surveillant de fichiers d'un dépôt", () => {
+    const git = Object.fromEntries(RUST)["git.rs"];
+    expect(git).toContain('"core.hooksPath=/dev/null"');
+    expect(git).toContain('"core.fsmonitor=false"');
+  });
+
   it("restreint git aux transports attendus et refuse les adresses douteuses", () => {
     const git = Object.fromEntries(RUST)["git.rs"];
     expect(git).toContain('.env("GIT_ALLOW_PROTOCOL", "https:ssh:file")');

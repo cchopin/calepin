@@ -1,6 +1,7 @@
 // Export d'une note en page HTML autonome : styles, images et diagrammes sont inclus dans le
 // fichier, qui s'ouvre sans Carnet et sans réseau. Le même rendu sert à l'export PDF.
 
+import { sansFermeture } from "./titres";
 import { Marked, type Tokens } from "marked";
 import { tr } from "./langue";
 
@@ -22,8 +23,8 @@ export function sansEntete(markdown: string): string {
 
 /** Titre du document : le premier titre de niveau 1, sinon le nom de la note. */
 export function titreDocument(markdown: string, nom: string): string {
-  const trouve = /^#[ \t]+(.+?)[ \t#]*$/m.exec(sansEntete(markdown).replace(/^(```|~~~)[\s\S]*?^\1[ \t]*$/gm, ""));
-  return trouve ? trouve[1].replace(/[*_`]/g, "").trim() : nom;
+  const trouve = /^#[ \t]+(.+)$/m.exec(sansEntete(markdown).replace(/^(```|~~~)[\s\S]*?^\1[ \t]*$/gm, ""));
+  return trouve ? sansFermeture(trouve[1], true).replace(/[*_`]/g, "").trim() : nom;
 }
 
 /**
@@ -121,6 +122,7 @@ export function pageHtml(titre: string, corps: string): string {
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="Carnet">
 <title>${echapper(titre)}</title>

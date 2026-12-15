@@ -3,7 +3,6 @@
 //! Un élément absent de la liste vient après, dans l'ordre habituel.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -28,7 +27,7 @@ fn ecrire(racine: &Path, mut reglages: Map<String, Value>, mut ordres: Ordres) -
     } else {
         reglages.insert(CLE.to_string(), serde_json::to_value(ordres)?);
     }
-    fs::create_dir_all(racine.join(".carnet"))?;
+    crate::fichiers::creer_dossiers(racine, ".carnet")?;
     crate::fichiers::ecrire(racine, REGLAGES, &(serde_json::to_string_pretty(&Value::Object(reglages))? + "\n"))
 }
 
@@ -156,6 +155,7 @@ pub fn suivre(racine: &Path, ancien: &str, nouveau: &str) -> Resultat<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn espace() -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();

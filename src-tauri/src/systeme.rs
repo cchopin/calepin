@@ -80,6 +80,18 @@ pub fn creer_dossier_prive(dossier: &Path) -> std::io::Result<()> {
     constructeur.create(dossier)
 }
 
+/// Ouvre un fichier vide que l'utilisateur est seul à pouvoir lire, même s'il existait déjà avec
+/// des droits plus larges.
+pub fn creer_fichier_prive(chemin: &Path) -> std::io::Result<fs::File> {
+    let fichier = reserver(fs::OpenOptions::new().write(true).create(true).truncate(true)).open(chemin)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fichier.set_permissions(fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(fichier)
+}
+
 /// Réserve à l'utilisateur le fichier que ces options vont créer.
 pub fn reserver(options: &mut fs::OpenOptions) -> &mut fs::OpenOptions {
     #[cfg(unix)]

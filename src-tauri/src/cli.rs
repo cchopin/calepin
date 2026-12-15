@@ -133,7 +133,7 @@ fn separer(chemin: &str) -> (&str, &str) {
 /// Crée le dossier et ceux qui le contiennent, s'ils manquent.
 fn creer_dossiers(racine: &Path, dossier: &str) -> Resultat<()> {
     if !dossier.is_empty() {
-        std::fs::create_dir_all(fichiers::resoudre(racine, dossier)?)?;
+        fichiers::creer_dossiers(racine, dossier)?;
     }
     Ok(())
 }

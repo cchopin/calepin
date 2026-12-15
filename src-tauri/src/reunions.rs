@@ -225,7 +225,7 @@ pub fn creer_en(racine: &Path, evenement: Option<&Evenement>, maintenant: NaiveD
     let titre = nom_de_fichier(titre_complet, sans_titre);
 
     let dossier = racine.join(nom_dossier);
-    fs::create_dir_all(&dossier)?;
+    crate::fichiers::creer_dossiers(racine, nom_dossier)?;
     let nom = format!("{date} - {titre}.md");
     let relatif = format!("{nom_dossier}/{nom}");
     let chemin = dossier.join(&nom);

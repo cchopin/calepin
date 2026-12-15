@@ -18,18 +18,18 @@ pub struct Noeud {
 }
 
 /// Transforme un chemin relatif en chemin absolu, en refusant toute sortie de l'espace
-/// (`..`, chemin absolu, lien symbolique vers l'extérieur) et l'accès à `.git`.
+/// (`..`, chemin absolu, lien symbolique vers l'extérieur ou vers rien) et l'accès à `.git`.
 pub fn resoudre(racine: &Path, relatif: &str) -> Resultat<PathBuf> {
     let hors = || Erreur::message(format!("chemin hors de l'espace : {relatif}"));
     let mut chemin = racine.to_path_buf();
-    let mut premier = true;
     for composant in Path::new(relatif).components() {
         match composant {
             Component::Normal(partie) => {
-                if premier && partie == ".git" {
+                // À toute profondeur et sans regarder la casse : sur un Mac, « .GIT » est « .git ».
+                // « git~1 » est son nom court sous Windows.
+                if [".git", "git~1"].iter().any(|g| partie.eq_ignore_ascii_case(g)) {
                     return Err(hors());
                 }
-                premier = false;
                 chemin.push(partie);
             }
             Component::CurDir => {}
@@ -38,13 +38,20 @@ pub fn resoudre(racine: &Path, relatif: &str) -> Resultat<PathBuf> {
     }
     let racine_reelle = racine.canonicalize()?;
     let mut existant = chemin.as_path();
-    while !existant.exists() {
+    // Le lien lui-même est cherché, pas sa cible : un lien vers un fichier absent compte, car y
+    // écrire créerait ce fichier. Sa cible étant introuvable, il est refusé.
+    while existant.symlink_metadata().is_err() {
         existant = existant.parent().ok_or_else(hors)?;
     }
-    if !existant.canonicalize()?.starts_with(&racine_reelle) {
+    if !existant.canonicalize().map_err(|_| hors())?.starts_with(&racine_reelle) {
         return Err(hors());
     }
     Ok(chemin)
+}
+
+/// Crée un dossier de l'espace et ceux qui le contiennent, s'ils manquent.
+pub fn creer_dossiers(racine: &Path, dossier: &str) -> Resultat<()> {
+    Ok(fs::create_dir_all(resoudre(racine, dossier)?)?)
 }
 
 /// Chemin dans l'espace, toujours écrit avec des barres obliques, quel que soit le système.
@@ -157,21 +164,48 @@ pub fn lire(racine: &Path, chemin: &str) -> Resultat<String> {
     })
 }
 
-/// Écriture atomique : fichier temporaire dans le même dossier, puis renommage.
 pub fn ecrire(racine: &Path, chemin: &str, contenu: &str) -> Resultat<()> {
+    ecrire_octets(racine, chemin, contenu.as_bytes())
+}
+
+/// Écriture atomique : fichier temporaire dans le même dossier, puis renommage. Un lien
+/// symbolique n'est jamais suivi : le temporaire est toujours un fichier neuf, et le renommage
+/// remplace le lien au lieu d'écrire dans sa cible.
+pub fn ecrire_octets(racine: &Path, chemin: &str, contenu: &[u8]) -> Resultat<()> {
     let cible = resoudre(racine, chemin)?;
-    let nom = cible.file_name().ok_or_else(|| Erreur::message("chemin de note invalide"))?;
-    let temporaire = cible.with_file_name(format!(".{}{SUFFIXE_TEMPORAIRE}", nom.to_string_lossy()));
+    let dossier = cible.parent().filter(|_| cible != racine).ok_or_else(|| Erreur::message("chemin de note invalide"))?;
+    let (mut f, temporaire) = creer_temporaire(dossier)?;
     let resultat = (|| -> std::io::Result<()> {
-        let mut f = fs::File::create(&temporaire)?;
-        f.write_all(contenu.as_bytes())?;
+        f.write_all(contenu)?;
+        // Un fichier remplacé garde ses droits.
+        #[cfg(unix)]
+        if let Ok(infos) = fs::metadata(&cible) {
+            f.set_permissions(infos.permissions())?;
+        }
         f.sync_all()?;
+        drop(f);
         fs::rename(&temporaire, &cible)
     })();
     if resultat.is_err() {
         let _ = fs::remove_file(&temporaire);
     }
     Ok(resultat?)
+}
+
+/// Fichier temporaire neuf. `create_new` échoue si le nom est pris, même par un lien symbolique :
+/// un espace reçu ne peut pas détourner l'écriture en posant un lien à cette place.
+fn creer_temporaire(dossier: &Path) -> std::io::Result<(fs::File, PathBuf)> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NUMERO: AtomicU32 = AtomicU32::new(0);
+    loop {
+        let numero = NUMERO.fetch_add(1, Ordering::Relaxed);
+        let chemin = dossier.join(format!(".{}-{numero}{SUFFIXE_TEMPORAIRE}", std::process::id()));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&chemin) {
+            Ok(f) => return Ok((f, chemin)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 pub const SUFFIXE_TEMPORAIRE: &str = ".tmp-carnet";
@@ -275,7 +309,7 @@ pub fn enregistrer_image(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]
     if donnees.is_empty() || donnees.len() > TAILLE_MAX_IMAGE {
         return Err(Erreur::message("image vide ou trop volumineuse"));
     }
-    deposer(&parent, base, &format!(".{extension}"), donnees)
+    deposer(racine, &parent, base, &format!(".{extension}"), donnees)
 }
 
 /// Enregistre une pièce jointe (script SQL, PDF, archive...) dans le dossier `assets/` voisin
@@ -289,16 +323,16 @@ pub fn enregistrer_piece(racine: &Path, dossier: &str, nom: &str, donnees: &[u8]
     }
     match nom.rsplit_once('.') {
         Some((base, extension)) if !base.is_empty() && !extension.is_empty() => {
-            deposer(&parent, base, &format!(".{}", extension.to_lowercase()), donnees)
+            deposer(racine, &parent, base, &format!(".{}", extension.to_lowercase()), donnees)
         }
-        _ => deposer(&parent, nom.trim_end_matches('.'), "", donnees),
+        _ => deposer(racine, &parent, nom.trim_end_matches('.'), "", donnees),
     }
 }
 
 /// Écrit `donnees` dans `assets/`, sous `base` + `suffixe`, numéroté si le nom est pris.
-fn deposer(parent: &Path, base: &str, suffixe: &str, donnees: &[u8]) -> Resultat<String> {
+fn deposer(racine: &Path, parent: &Path, base: &str, suffixe: &str, donnees: &[u8]) -> Resultat<String> {
     let assets = parent.join("assets");
-    fs::create_dir_all(&assets)?;
+    creer_dossiers(racine, &relatif(racine, &assets))?;
     let mut n = 1;
     loop {
         let fichier = if n == 1 { format!("{base}{suffixe}") } else { format!("{base}-{n}{suffixe}") };
@@ -313,26 +347,33 @@ fn deposer(parent: &Path, base: &str, suffixe: &str, donnees: &[u8]) -> Resultat
     }
 }
 
-/// Extensions que macOS exécute à l'ouverture : ces pièces jointes sont montrées dans le
-/// Finder, jamais lancées depuis une note.
-const EXTENSIONS_EXECUTABLES: [&str; 16] = [
-    "app", "command", "sh", "zsh", "bash", "tool", "terminal", "scpt", "scptd", "applescript", "workflow", "action",
-    "pkg", "mpkg", "jar", "dmg",
+/// Extensions que macOS exécute, installe ou monte à l'ouverture, ou qui renvoient vers autre
+/// chose : ces pièces jointes sont montrées dans le Finder, jamais lancées depuis une note.
+const EXTENSIONS_EXECUTABLES: &[&str] = &[
+    "app", "command", "sh", "zsh", "bash", "csh", "ksh", "fish", "tool", "terminal", "scpt", "scptd", "applescript",
+    "workflow", "action", "shortcut", "pkg", "mpkg", "jar", "jnlp", "dmg", "iso", "img", "cdr", "smi", "sparseimage",
+    "sparsebundle", "xip", "inetloc", "fileloc", "webloc", "mobileconfig", "configprofile", "provisionprofile", "prefpane",
+    "saver", "osax", "qlgenerator", "mdimporter", "plugin", "bundle", "kext", "py", "pyc", "pyw", "pyz", "rb", "pl", "php",
 ];
 
 /// Leurs équivalents sous Windows.
-const EXTENSIONS_EXECUTABLES_WINDOWS: [&str; 22] = [
-    "exe", "com", "bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "lnk",
-    "pif", "hta", "cpl", "reg", "url", "appref-ms",
+const EXTENSIONS_EXECUTABLES_WINDOWS: &[&str] = &[
+    "exe", "com", "bat", "cmd", "ps1", "ps1xml", "psm1", "psd1", "vb", "vbs", "vbe", "js", "jse", "ws", "wsc", "wsf", "wsh",
+    "msi", "msix", "msixbundle", "msp", "msu", "appx", "appxbundle", "appinstaller", "application", "gadget", "scr", "lnk",
+    "pif", "hta", "chm", "cpl", "msc", "inf", "reg", "url", "appref-ms", "settingcontent-ms", "library-ms", "search-ms",
+    "searchconnector-ms", "scf", "sct", "theme", "themepack", "deskthemepack", "diagcab", "rdp", "vhd", "vhdx", "xll", "wll",
 ];
 
-/// Vrai si ouvrir ce fichier reviendrait à l'exécuter.
+/// Vrai si ouvrir ce fichier reviendrait à l'exécuter. Un lien symbolique est jugé sur sa cible.
 pub fn est_executable(fichier: &Path) -> bool {
-    let extension = fichier.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    EXTENSIONS_EXECUTABLES.contains(&extension.as_str())
-        || EXTENSIONS_EXECUTABLES_WINDOWS.contains(&extension.as_str())
-        || fichier.is_dir()
-        || crate::systeme::droit_d_execution(fichier)
+    let vise = fichier.canonicalize().unwrap_or_else(|_| fichier.to_path_buf());
+    let dangereuse = |chemin: &Path| {
+        // Windows ignore les points et les espaces à la fin d'un nom.
+        let nom = chemin.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let extension = nom.trim_end_matches(['.', ' ']).rsplit_once('.').map(|(_, e)| e.to_string()).unwrap_or_default();
+        EXTENSIONS_EXECUTABLES.contains(&extension.as_str()) || EXTENSIONS_EXECUTABLES_WINDOWS.contains(&extension.as_str())
+    };
+    dangereuse(fichier) || dangereuse(&vise) || vise.is_dir() || crate::systeme::droit_d_execution(&vise)
 }
 
 #[cfg(test)]
@@ -391,7 +432,10 @@ mod tests {
         assert!(resoudre(d.path(), "../ailleurs.md").is_err());
         assert!(resoudre(d.path(), "Projets/../../x.md").is_err());
         assert!(resoudre(d.path(), "/etc/passwd").is_err());
-        assert!(resoudre(d.path(), ".git/config").is_err());
+        for chemin in [".git/config", ".GIT/config", "./.Git/hooks/x", "Projets/.git/config", "GIT~1/config"] {
+            assert!(resoudre(d.path(), chemin).is_err(), "{chemin}");
+        }
+        assert!(resoudre(d.path(), ".gitignore").is_ok());
         assert_eq!(resoudre(d.path(), "Projets/beta.md").unwrap(), d.path().join("Projets/beta.md"));
         assert_eq!(resoudre(d.path(), "").unwrap(), d.path());
     }

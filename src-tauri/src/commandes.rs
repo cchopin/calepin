@@ -786,7 +786,7 @@ pub fn exporter_cle(etat: State<'_, Etat>, espace: String, chemin: String) -> Re
     use std::io::Write;
     let nom = etat.config.lock().unwrap().espace(&espace)?.nom.clone();
     let (destinataire, secret) = cle_de(&etat.depot(&espace)?.racine)?;
-    let mut fichier = crate::systeme::reserver(std::fs::OpenOptions::new().write(true).create(true).truncate(true)).open(&chemin)?;
+    let mut fichier = crate::systeme::creer_fichier_prive(std::path::Path::new(&chemin))?;
     fichier.write_all(chiffrement::fichier_export(&nom, &destinataire, &secret).as_bytes())?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 // Plan d'une note : ses titres, pour s'y rendre d'un geste.
 
+import { sansFermeture } from "./titres";
+
 export interface Titre {
   /** Niveau du titre, de 1 à 6. */
   niveau: number;
@@ -29,8 +31,9 @@ export function titresDe(texte: string): Titre[] {
       cloture = barriere;
       continue;
     }
-    const trouve = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(ligne);
-    if (trouve && trouve[2].trim() !== "") titres.push({ niveau: trouve[1].length, texte: trouve[2].trim(), ligne: i + 1 });
+    const trouve = /^ {0,3}(#{1,6})[ \t]+(.*)$/.exec(ligne);
+    const titre = trouve ? sansFermeture(trouve[2]) : "";
+    if (trouve && titre !== "") titres.push({ niveau: trouve[1].length, texte: titre, ligne: i + 1 });
   }
   return titres;
 }

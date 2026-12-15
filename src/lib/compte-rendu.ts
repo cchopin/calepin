@@ -1,3 +1,4 @@
+import { sansFermeture } from "./titres";
 import { dateLisible } from "./actions";
 import { tr } from "./langue";
 
@@ -20,9 +21,9 @@ function section(lignes: string[], nom: RegExp): string[] {
   let niveau = 0;
   const contenu: string[] = [];
   for (const ligne of lignes) {
-    const titre = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(ligne);
+    const titre = /^(#{1,6})\s+(.*)$/.exec(ligne);
     if (niveau === 0) {
-      if (titre && nom.test(sansAccent(titre[2]))) niveau = titre[1].length;
+      if (titre && nom.test(sansAccent(sansFermeture(titre[2], true)))) niveau = titre[1].length;
     } else if (titre && titre[1].length <= niveau) {
       break;
     } else {
@@ -34,7 +35,7 @@ function section(lignes: string[], nom: RegExp): string[] {
 
 const PUCE = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const CASE = /^\[( |x|X)\]\s*/;
-const ECHEANCE = /\s*\((\d{4}-\d{2}-\d{2})\)\s*$/;
+const ECHEANCE = /\((\d{4}-\d{2}-\d{2})\)\s*$/;
 
 function decisions(lignes: string[]): string[] {
   return lignes
@@ -68,7 +69,7 @@ export function compteRendu(texte: string, nomFichier: string): CompteRendu {
   const dateDuNom = /^(\d{4}-\d{2}-\d{2}) - /.exec(nom);
   const date = /^date:\s*["']?(\d{4}-\d{2}-\d{2})/m.exec(entete)?.[1] ?? dateDuNom?.[1] ?? null;
   const titre =
-    lignes.map((l) => /^#\s+(.*?)\s*#*\s*$/.exec(l)?.[1]).find((t) => t) ?? (dateDuNom ? nom.slice(dateDuNom[0].length) : nom);
+    lignes.map((l) => sansFermeture(/^#\s+(.*)$/.exec(l)?.[1] ?? "", true)).find((t) => t) ?? (dateDuNom ? nom.slice(dateDuNom[0].length) : nom);
 
   const lesDecisions = decisions(section(lignes, /^decisions?$/));
   const lesActions = actions(section(lignes, /^actions?$/));

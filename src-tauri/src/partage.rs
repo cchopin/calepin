@@ -256,7 +256,7 @@ fn enregistrer(racine: &Path, registre: &Registre) -> Resultat<()> {
             _ => Ok(()),
         };
     }
-    fs::create_dir_all(racine.join(".carnet"))?;
+    crate::fichiers::creer_dossiers(racine, ".carnet")?;
     crate::fichiers::ecrire(racine, REGISTRE, &(serde_json::to_string_pretty(registre)? + "\n"))
 }
 

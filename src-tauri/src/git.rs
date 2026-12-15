@@ -29,6 +29,13 @@ impl Sortie {
     }
 }
 
+/// Vrai si la configuration du dépôt parle d'un filtre ou d'un pilote « carnet ».
+fn filtre_configure(racine: &Path) -> bool {
+    // Un `.git` qui n'est pas un simple dossier renvoie ailleurs : dans le doute, oui.
+    let git = dossier_git(racine);
+    git.exists() && std::fs::read(git.join("config")).map_or(true, |t| String::from_utf8_lossy(&t).to_lowercase().contains("carnet"))
+}
+
 fn commande(racine: &Path, args: &[&str]) -> Command {
     let mut c = crate::systeme::commande("git");
     c.current_dir(racine)
@@ -36,13 +43,22 @@ fn commande(racine: &Path, args: &[&str]) -> Command {
         .args(["-c", "core.quotepath=false"])
         // Les notes gardent leurs fins de ligne : Git pour Windows les convertirait, et abîmerait
         // au passage les fichiers chiffrés.
-        .args(["-c", "core.autocrlf=false"]);
+        .args(["-c", "core.autocrlf=false"])
+        // Rien de ce qu'un dossier reçu apporte dans son `.git` n'est lancé : ni hook, ni
+        // surveillant de fichiers.
+        .args(["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"])
+        // Git entre le moins possible dans les dépôts imbriqués, qui ont leur propre configuration.
+        .args(["-c", "submodule.recurse=false", "-c", "diff.ignoreSubmodules=dirty"]);
     // Espace chiffré dont la clé est disponible : le filtre de chiffrement est branché sur chaque
     // commande. Sans clé, Git manipule les fichiers chiffrés tels quels.
-    if let Some(destinataire) = chiffrement::destinataire_utilisable(racine) {
+    let destinataire = chiffrement::destinataire_utilisable(racine);
+    // Un `.git` reçu peut aussi porter un faux filtre « carnet » : les vrais réglages le remplacent.
+    if destinataire.is_some() || filtre_configure(racine) {
         for (nom, valeur) in chiffrement::configuration() {
             c.arg("-c").arg(format!("{nom}={valeur}"));
         }
+    }
+    if let Some(destinataire) = destinataire {
         c.env(chiffrement::VARIABLE_DESTINATAIRE, destinataire);
     }
     c.args(args)
@@ -70,7 +86,124 @@ fn commande(racine: &Path, args: &[&str]) -> Command {
     c
 }
 
+/// Réglages d'un dépôt (clés en minuscules, hors noms propres) qui lancent un programme, ou qui
+/// font lire ou écrire Git ailleurs que dans le dossier de l'espace.
+static REGLAGE_REFUSE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?s)^(?:filter\..*\.(?:clean|smudge|process)|diff\.external|diff\..*\.(?:command|textconv)|merge\..*\.driver",
+        r"|gpg\.(?:.*\.)?program|gpg\.ssh\.defaultkeycommand|hook\..*",
+        r"|core\.(?:askpass|gitproxy|alternaterefscommand|worktree)",
+        r"|remote\..*\.(?:uploadpack|receivepack|vcs)|url\..*",
+        // Le token partirait vers un serveur mal identifié, ou un fichier serait écrit n'importe où.
+        r"|http\.(?:.*\.)?(?:sslverify|sslcainfo|sslcapath|cookiefile|savecookies)",
+        r"|include\.path|includeif\..*|extensions\.worktreeconfig)$",
+    ))
+    .unwrap()
+});
+
+static ASSISTANT_SIMPLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]*$").unwrap());
+
+fn reglage_dangereux(racine: &Path, cle: &str, valeur: &str) -> bool {
+    // Les réglages du filtre de Carnet sont remplacés à chaque commande par les siens.
+    if chiffrement::configuration().iter().any(|(nom, _)| *nom == cle) {
+        return false;
+    }
+    if cle.starts_with("credential.") && cle.ends_with(".helper") || cle == "credential.helper" {
+        // « osxkeychain » désigne un assistant installé ; « !commande » ou un chemin, n'importe quoi.
+        return !ASSISTANT_SIMPLE.is_match(valeur);
+    }
+    if cle.starts_with("remote.") && (cle.ends_with(".url") || cle.ends_with(".pushurl")) {
+        return distant_dans_l_espace(racine, valeur);
+    }
+    REGLAGE_REFUSE.is_match(cle)
+}
+
+/// Un dépôt distant rangé dans l'espace lui-même apporterait ses propres hooks, que Git lancerait
+/// à l'envoi. Une adresse relative désigne forcément un dossier voisin de l'espace.
+fn distant_dans_l_espace(racine: &Path, url: &str) -> bool {
+    if valider_url(url).is_err() {
+        return true;
+    }
+    let chemin = match url.trim().strip_prefix("file://") {
+        // Git décode l'adresse, et lit « file://a/b » comme le chemin « //a/b ».
+        Some(reste) => {
+            let reste = percent_encoding::percent_decode_str(reste).decode_utf8_lossy().into_owned();
+            let lecteur = reste.trim_start_matches('/');
+            PathBuf::from(if cfg!(windows) && lecteur.as_bytes().get(1) == Some(&b':') { lecteur.to_string() } else { format!("/{reste}") })
+        }
+        None => PathBuf::from(url.trim()),
+    };
+    match (chemin.canonicalize(), racine.canonicalize()) {
+        (Ok(chemin), Ok(racine)) => chemin.starts_with(racine),
+        _ => false,
+    }
+}
+
+/// La configuration d'un dépôt peut faire lancer un programme par Git. Un clonage ne la transporte
+/// pas, mais un dossier reçu avec son `.git` (archive, disque partagé) oui : elle est donc relue
+/// avant chaque commande. Les hooks et `core.fsmonitor`, eux, sont coupés dans `commande`.
+fn verifier_configuration(racine: &Path) -> Resultat<()> {
+    verifier_un_depot(racine, false)?;
+    for imbrique in depots_imbriques(racine)? {
+        verifier_un_depot(&imbrique, true)?;
+    }
+    Ok(())
+}
+
+/// Dépôts rangés dans celui-ci et suivis par lui, à toute profondeur. Git y entre pour savoir
+/// s'ils ont changé, et suit alors leur configuration.
+fn depots_imbriques(racine: &Path) -> Resultat<Vec<PathBuf>> {
+    const MODE_DEPOT: &[u8] = &0o160000u32.to_be_bytes();
+    let mut trouves = Vec::new();
+    let mut a_voir = vec![racine.to_path_buf()];
+    while let Some(depot) = a_voir.pop() {
+        // L'index est d'abord parcouru tel quel : presque aucun espace n'a de dépôt imbriqué, et
+        // lancer git chaque fois doublerait la durée d'une synchronisation. « link » : index en deux fichiers.
+        let contient = |octets: &[u8], motif: &[u8]| octets.windows(4).any(|f| f == motif);
+        if dossier_git(&depot).is_dir()
+            && std::fs::read(dossier_git(&depot).join("index")).map_or(true, |i| !contient(&i, MODE_DEPOT) && !contient(&i, b"link"))
+        {
+            continue;
+        }
+        let sortie = commande(&depot, &["ls-files", "--stage", "-z"])
+            .output()
+            .map_err(|e| Erreur::message(format!("impossible de lancer git : {e}")))?;
+        for ligne in sortie.stdout.split(|o| *o == 0).filter(|l| l.starts_with(b"160000 ")) {
+            let ligne = String::from_utf8_lossy(ligne);
+            let Some((_, chemin)) = ligne.split_once('\t') else { continue };
+            let imbrique = depot.join(chemin);
+            if est_depot(&imbrique) && !trouves.contains(&imbrique) {
+                trouves.push(imbrique.clone());
+                a_voir.push(imbrique);
+            }
+        }
+    }
+    Ok(trouves)
+}
+
+fn verifier_un_depot(racine: &Path, imbrique: bool) -> Resultat<()> {
+    // Cette lecture ne lance rien. Elle échoue hors d'un dépôt : il n'y a alors rien à vérifier.
+    let sortie = commande(racine, &["config", "--local", "--no-includes", "--list", "-z"])
+        .output()
+        .map_err(|e| Erreur::message(format!("impossible de lancer git : {e}")))?;
+    if !sortie.status.success() {
+        return Ok(());
+    }
+    for reglage in String::from_utf8_lossy(&sortie.stdout).split('\0').filter(|r| !r.is_empty()) {
+        let (cle, valeur) = reglage.split_once('\n').unwrap_or((reglage, ""));
+        // Ce que `commande` neutralise dans l'espace ne l'est pas sûrement dans un dépôt imbriqué.
+        let herite = imbrique && (cle.contains(".carnet.") || cle == "core.fsmonitor" || cle == "core.hookspath");
+        if herite || reglage_dangereux(racine, cle, valeur) {
+            return Err(Erreur::message(format!(
+                "la configuration Git de cet espace contient un réglage qui peut lancer un programme ou sortir du dossier ({cle}) : Carnet n'utilise pas ce dépôt. Si ce réglage est le vôtre, déplacez-le dans votre configuration Git personnelle"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn git(racine: &Path, args: &[&str]) -> Resultat<Sortie> {
+    verifier_configuration(racine)?;
     let sortie = commande(racine, args)
         .output()
         .map_err(|e| Erreur::message(format!("impossible de lancer git : {e}")))?;
@@ -136,6 +269,19 @@ pub fn valider_url(url: &str) -> Resultat<&str> {
     if url.starts_with('-') || !URL_ADMISE.is_match(url) {
         return Err(Erreur::message(
             "adresse de dépôt non reconnue : attendu https://..., ssh://... ou git@serveur:chemin",
+        ));
+    }
+    Ok(url)
+}
+
+/// Refuse une adresse qui contient un mot de passe ou un token : elle serait écrite en clair dans
+/// la configuration de Git et dans celle de Carnet.
+fn sans_secret(url: &str) -> Resultat<&str> {
+    static SECRET: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)^[a-z]+://(?:[^/@\s]*:[^/@\s]+|gh[pousr]_[^/@\s]*|github_pat_[^/@\s]*)@").unwrap());
+    if SECRET.is_match(url) {
+        return Err(Erreur::message(
+            "cette adresse contient un mot de passe ou un token : retirez-le de l'adresse et donnez-le dans le champ prévu",
         ));
     }
     Ok(url)
@@ -316,7 +462,7 @@ pub fn initialiser(racine: &Path) -> Resultat<()> {
 
 /// Clone `url` dans `destination`, qui doit être absente ou vide.
 pub fn cloner(url: &str, destination: &Path) -> Resultat<()> {
-    let url = valider_url(url)?;
+    let url = sans_secret(valider_url(url)?)?;
     let parent = destination.parent().ok_or_else(|| Erreur::message("dossier de destination invalide"))?;
     std::fs::create_dir_all(parent)?;
     let cible = destination.to_string_lossy();
@@ -335,7 +481,7 @@ pub fn definir_distant(racine: &Path, url: Option<&str>) -> Resultat<()> {
     let existe = distant(racine)?.is_some();
     match url.map(str::trim).filter(|u| !u.is_empty()) {
         Some(url) => {
-            let url = valider_url(url)?;
+            let url = sans_secret(valider_url(url)?)?;
             git_ok(racine, &["remote", if existe { "set-url" } else { "add" }, "origin", url])?;
         }
         None if existe => {
@@ -355,6 +501,7 @@ fn hote_https(url: &str) -> Resultat<&str> {
 }
 
 fn identifiants(racine: &Path, assistant: &str, action: &str, entree: &str) -> Resultat<Sortie> {
+    verifier_configuration(racine)?;
     let mut enfant = commande(racine, &["-c", assistant, "credential", action])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -529,6 +676,9 @@ fn pousser(racine: &Path) -> Resultat<()> {
         return Ok(());
     }
     let branche = branche(racine)?;
+    if ref_distante(racine, &branche)? {
+        garder_le_chiffrement(racine, &format!("origin/{branche}"), "HEAD")?;
+    }
     if chiffrement::destinataire(racine).is_some() {
         garantir_chiffrement(racine, &branche)?;
     }
@@ -561,13 +711,25 @@ fn regrouper(racine: &Path, cible: &str, message: &str) -> Resultat<()> {
     Ok(())
 }
 
+/// Crée, s'il manque, le dossier qui contient ce fichier du dépôt.
+fn creer_dossier_de(racine: &Path, chemin: &str) -> Resultat<()> {
+    chemin.rsplit_once('/').map_or(Ok(()), |(dossier, _)| fichiers::creer_dossiers(racine, dossier))
+}
+
 /// Pendant un conflit, le disque garde la version de ce Mac, sans marqueurs de conflit :
 /// les notes restent lisibles et modifiables en attendant le choix.
 fn poser_versions_locales(racine: &Path) -> Resultat<()> {
     for chemin in fichiers_en_conflit(racine)? {
-        let fichier = racine.join(&chemin);
+        // Un lien symbolique en conflit est laissé tel que Git l'a posé.
+        let Ok(fichier) = fichiers::resoudre(racine, &chemin) else { continue };
+        if fichier.is_symlink() {
+            continue;
+        }
         match version(racine, ETAGE_LOCAL, &chemin)? {
-            Some(octets) => std::fs::write(fichier, octets)?,
+            Some(octets) => {
+                creer_dossier_de(racine, &chemin)?;
+                fichiers::ecrire_octets(racine, &chemin, &octets)?;
+            }
             None => {
                 let _ = std::fs::remove_file(fichier);
             }
@@ -609,6 +771,10 @@ pub fn synchroniser(racine: &Path, message: &str) -> Resultat<Bilan> {
         if !a_des_commits(racine)? {
             git_ok(racine, &["reset", "-q", "--hard", &cible])?;
         } else {
+            let commun = git(racine, &["merge-base", "HEAD", &cible])?;
+            if commun.ok {
+                garder_le_chiffrement(racine, &commun.texte(), &cible)?;
+            }
             // Un commit fait hors de Carnet sans le filtre est rechiffré avant d'aller plus loin.
             if chiffrement::destinataire(racine).is_some() {
                 garantir_chiffrement(racine, &branche)?;
@@ -638,6 +804,7 @@ pub fn synchroniser(racine: &Path, message: &str) -> Resultat<Bilan> {
 // --- Chiffrement ---
 
 fn git_avec_entree(racine: &Path, args: &[&str], entree: Vec<u8>) -> Resultat<Sortie> {
+    verifier_configuration(racine)?;
     let lancement = |e: std::io::Error| Erreur::message(format!("impossible de lancer git : {e}"));
     let mut enfant = commande(racine, args)
         .stdin(Stdio::piped())
@@ -806,13 +973,27 @@ fn garantir_chiffrement(racine: &Path, branche: &str) -> Resultat<()> {
     Err(Erreur::message(format!("envoi refusé : {} fichier(s) ne sont pas chiffrés ({exemples})", en_clair.len())))
 }
 
+/// Clé publique inscrite dans le réglage de chiffrement d'un commit, s'il en a un.
+fn destinataire_du_commit(racine: &Path, commit: &str) -> Resultat<Option<String>> {
+    let sortie = git(racine, &["cat-file", "blob", &format!("{commit}:{}", chiffrement::FICHIER)])?;
+    Ok(sortie.ok.then(|| chiffrement::lire_reglage(&String::from_utf8_lossy(&sortie.stdout))).flatten().map(|r| r.destinataire))
+}
+
 /// Clé publique annoncée par le dépôt distant, s'il est chiffré.
 fn destinataire_distant(racine: &Path, branche: &str) -> Option<String> {
-    let sortie = git(racine, &["cat-file", "blob", &format!("origin/{branche}:{}", chiffrement::FICHIER)]).ok()?;
-    if !sortie.ok {
-        return None;
+    destinataire_du_commit(racine, &format!("origin/{branche}")).ok().flatten()
+}
+
+/// Un espace chiffré le reste. Qui peut écrire dans le dépôt distant pourrait en retirer le réglage
+/// de chiffrement, ou y mettre sa propre clé : les notes suivantes partiraient lisibles pour lui.
+/// `avant` et `apres` sont deux commits, le second devant prolonger le premier.
+fn garder_le_chiffrement(racine: &Path, avant: &str, apres: &str) -> Resultat<()> {
+    match destinataire_du_commit(racine, avant)? {
+        Some(cle) if destinataire_du_commit(racine, apres)? != Some(cle.clone()) => Err(Erreur::message(
+            "le réglage de chiffrement de cet espace a été retiré ou changé : la synchronisation est arrêtée pour que vos notes ne partent pas en clair. Remettez le fichier .carnet/chiffrement.json d'origine dans le dépôt",
+        )),
+        _ => Ok(()),
     }
-    chiffrement::lire_reglage(&String::from_utf8_lossy(&sortie.stdout)).map(|r| r.destinataire)
 }
 
 /// Vrai si des notes de cet espace ont déjà été envoyées au dépôt distant.
@@ -836,6 +1017,9 @@ pub fn activer_chiffrement(racine: &Path) -> Resultat<String> {
     if chiffrement::destinataire(racine).is_some() {
         return Err(Erreur::message("cet espace est déjà chiffré"));
     }
+    // Un lien symbolique à la place de ces fichiers ferait écrire hors de l'espace.
+    fichiers::resoudre(racine, chiffrement::ATTRIBUTS)?;
+    fichiers::resoudre(racine, chiffrement::FICHIER)?;
     let (secret, destinataire) = chiffrement::generer();
     chiffrement::trousseau::ecrire(&destinataire, &secret)?;
 
@@ -844,8 +1028,8 @@ pub fn activer_chiffrement(racine: &Path) -> Resultat<String> {
     let defaire = |e: Erreur| -> Erreur {
         let _ = std::fs::remove_file(racine.join(chiffrement::FICHIER));
         let _ = match &anciens {
-            Some(texte) => std::fs::write(&attributs, texte),
-            None => std::fs::remove_file(&attributs),
+            Some(texte) => fichiers::ecrire(racine, chiffrement::ATTRIBUTS, texte),
+            None => std::fs::remove_file(&attributs).map_err(Erreur::from),
         };
         if a_des_commits(racine).unwrap_or(false) {
             let _ = git(racine, &["reset", "-q"]);
@@ -854,7 +1038,7 @@ pub fn activer_chiffrement(racine: &Path) -> Resultat<String> {
     };
 
     let preparer = || -> Resultat<()> {
-        std::fs::create_dir_all(racine.join(".carnet"))?;
+        fichiers::creer_dossiers(racine, ".carnet")?;
         let reglage = chiffrement::Reglage { version: 1, destinataire: destinataire.clone() };
         fichiers::ecrire(racine, chiffrement::FICHIER, &(serde_json::to_string_pretty(&reglage)? + "\n"))?;
         let mut texte = anciens.clone().unwrap_or_default();
@@ -862,7 +1046,7 @@ pub fn activer_chiffrement(racine: &Path) -> Resultat<String> {
             texte.push('\n');
         }
         texte.push_str(chiffrement::BLOC_ATTRIBUTS);
-        std::fs::write(&attributs, texte)?;
+        fichiers::ecrire(racine, chiffrement::ATTRIBUTS, &texte)?;
         configurer_filtre(racine)?;
 
         let envoye = deja_envoye(racine);
@@ -1036,7 +1220,7 @@ pub fn conflits(racine: &Path) -> Resultat<Vec<Conflit>> {
         .into_iter()
         .map(|chemin| {
             let distante = version(racine, ETAGE_DISTANT, &chemin)?;
-            let locale = std::fs::read(racine.join(&chemin)).ok();
+            let locale = fichiers::resoudre(racine, &chemin).ok().and_then(|f| std::fs::read(f).ok());
             let texte = |v: Option<Vec<u8>>| v.map(String::from_utf8);
             let (d, l) = (texte(distante), texte(locale));
             let binaire = matches!(d, Some(Err(_))) || matches!(l, Some(Err(_)));
@@ -1077,10 +1261,8 @@ pub fn resoudre(racine: &Path, chemin: &str, choix: Choix, horodatage: &str) -> 
     let prendre_distante = || -> Resultat<()> {
         match &distante {
             Some(octets) => {
-                if let Some(parent) = cible.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                std::fs::write(&cible, octets)?;
+                creer_dossier_de(racine, chemin)?;
+                fichiers::ecrire_octets(racine, chemin, octets)?;
             }
             None => {
                 let _ = std::fs::remove_file(&cible);
@@ -1096,8 +1278,8 @@ pub fn resoudre(racine: &Path, chemin: &str, choix: Choix, horodatage: &str) -> 
         Choix::Deux if distante.is_some() => {
             if cible.exists() {
                 let copie = chemin_copie(&cible, horodatage);
-                std::fs::copy(&cible, &copie)?;
                 let relatif = crate::fichiers::relatif(racine, &copie);
+                fichiers::ecrire_octets(racine, &relatif, &std::fs::read(&cible)?)?;
                 git_ok(racine, &["add", "--", &relatif])?;
             }
             prendre_distante()?;
@@ -1151,7 +1333,11 @@ pub fn abandonner(racine: &Path) -> Resultat<()> {
     let en_conflit = fichiers_en_conflit(racine)?;
     let mut a_garder = Vec::new();
     for chemin in liste_z(&git(racine, &["diff", "--name-only", "-z"])?) {
-        let Ok(disque) = std::fs::read(racine.join(&chemin)) else { continue };
+        let Ok(fichier) = fichiers::resoudre(racine, &chemin) else { continue };
+        if fichier.is_symlink() {
+            continue;
+        }
+        let Ok(disque) = std::fs::read(fichier) else { continue };
         if en_conflit.contains(&chemin) && version(racine, ETAGE_LOCAL, &chemin)?.as_ref() == Some(&disque) {
             continue;
         }
@@ -1159,7 +1345,8 @@ pub fn abandonner(racine: &Path) -> Resultat<()> {
     }
     git_ok(racine, &["rebase", "--abort"])?;
     for (chemin, octets) in a_garder {
-        std::fs::write(racine.join(chemin), octets)?;
+        creer_dossier_de(racine, &chemin)?;
+        fichiers::ecrire_octets(racine, &chemin, &octets)?;
     }
     Ok(())
 }
@@ -1168,6 +1355,71 @@ pub fn abandonner(racine: &Path) -> Resultat<()> {
 mod tests {
     use super::*;
     use std::fs;
+
+    fn reglage_refuse(cle: &str, valeur: &str) -> bool {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("a.md"), "a").unwrap();
+        initialiser(d.path()).unwrap();
+        assert!(etat(d.path()).is_ok());
+        git_ok(d.path(), &["config", "--local", cle, valeur]).unwrap();
+        let refuse = etat(d.path()).is_err_and(|e| e.to_string().contains("configuration Git de cet espace"));
+        assert_eq!(refuse, synchroniser(d.path(), "notes: essai").is_err(), "{cle}");
+        refuse
+    }
+
+    #[test]
+    fn refuse_un_depot_dont_la_configuration_lance_un_programme() {
+        for cle in [
+            "filter.x.clean", "filter.x.y.smudge", "filter.x.process", "diff.external", "diff.x.textconv", "merge.x.driver",
+            "gpg.program", "gpg.ssh.program", "hook.x.command", "core.askPass", "core.worktree", "remote.origin.receivepack",
+            "url./tmp/x.insteadOf", "http.sslVerify", "http.https://github.com/.sslCAInfo", "http.cookieFile", "include.path", "includeIf.gitdir:/.path", "extensions.worktreeConfig",
+        ] {
+            let valeur = match cle {
+                "core.worktree" => "..",
+                "extensions.worktreeConfig" | "http.sslVerify" => "false",
+                _ => "programme",
+            };
+            assert!(reglage_refuse(cle, valeur), "{cle}");
+        }
+        assert!(reglage_refuse("credential.helper", "!programme"));
+        assert!(reglage_refuse("credential.https://github.com.helper", "/tmp/programme"));
+        assert!(reglage_refuse("remote.origin.url", "./piege.git"));
+    }
+
+    #[test]
+    fn refuse_une_adresse_qui_contient_un_secret() {
+        for url in ["https://moi:motdepasse@github.com/a/b", "https://ghp_abc@github.com/a/b", "https://x:github_pat_1@github.com/a/b"] {
+            assert!(sans_secret(url).is_err(), "{url}");
+        }
+        for url in ["https://moi@github.com/a/b", "https://github.com/a/b", "ssh://git@serveur:22/a/b", "git@github.com:a/b", "https://h:8443/a@b"] {
+            assert!(sans_secret(url).is_ok(), "{url}");
+        }
+    }
+
+    #[test]
+    fn garde_les_reglages_habituels_d_un_depot() {
+        for (cle, valeur) in [
+            ("credential.helper", "osxkeychain"), ("user.name", "Camille"), ("core.ignorecase", "true"),
+            ("core.sshCommand", "ssh -i cle"), ("pull.rebase", "true"), ("filter.carnet.clean", "ancien chemin"),
+        ] {
+            assert!(!reglage_refuse(cle, valeur), "{cle}");
+        }
+    }
+
+    #[test]
+    fn refuse_un_depot_distant_range_dans_l_espace() {
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir(d.path().join("piege.git")).unwrap();
+        let dedans = d.path().join("piege.git").to_string_lossy().into_owned();
+        let sans_barre = dedans.trim_start_matches('/').to_string();
+        assert!(distant_dans_l_espace(d.path(), &dedans));
+        assert!(distant_dans_l_espace(d.path(), &format!("file://{}", dedans.replace("piege", "%70iege"))));
+        if cfg!(unix) {
+            assert!(distant_dans_l_espace(d.path(), &format!("file://{sans_barre}")));
+        }
+        assert!(!distant_dans_l_espace(&d.path().join("piege.git"), &d.path().to_string_lossy()));
+        assert!(!distant_dans_l_espace(d.path(), "git@github.com:moi/notes.git"));
+    }
 
     struct Banc {
         _dossier: tempfile::TempDir,

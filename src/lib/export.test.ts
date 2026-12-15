@@ -180,3 +180,11 @@ describe("markdownAutonome, cas limites", () => {
     expect(await markdownAutonome("![a](a.png)", source)).toBe("![a](data:x;$&$1)");
   });
 });
+
+describe("page exportée", () => {
+  it("interdit tout script, même si du HTML passait dans le corps", () => {
+    const page = pageHtml("Titre", "<p>x</p>");
+    expect(page).toContain("default-src 'none'");
+    expect(page).not.toContain("script-src");
+  });
+});

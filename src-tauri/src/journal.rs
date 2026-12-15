@@ -65,7 +65,7 @@ pub fn ouvrir_a(racine: &Path, date: NaiveDate, maintenant: NaiveDateTime) -> Re
     if chemin.exists() {
         return Ok(relatif);
     }
-    fs::create_dir_all(racine.join(&dossier))?;
+    crate::fichiers::creer_dossiers(racine, &dossier)?;
     let modele = crate::modeles::lire(racine, "journal").unwrap_or_else(|| MODELE.to_string());
     let contenu = appliquer_modele(
         &modele,

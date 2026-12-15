@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## À venir
+
+- Sécurité : un espace préparé par quelqu'un d'autre (archive, dépôt partagé) ne peut plus faire écrire Carnet hors de son dossier au moyen de liens symboliques, par exemple dans `~/.zshrc`. Un lien vers un fichier absent est refusé, comme l'était déjà un lien vers l'extérieur.
+- Sécurité : Carnet ne lance plus les hooks ni `core.fsmonitor` d'un dépôt, et refuse un dépôt dont la configuration locale peut lancer un autre programme ou mener Git hors du dossier. Un réglage de ce genre qui est le vôtre (Git LFS installé pour ce seul dépôt, par exemple) se déplace dans votre configuration Git personnelle.
+- Sécurité : un espace chiffré le reste. Si quelqu'un retire le réglage de chiffrement du dépôt distant, ou y met une autre clé, la synchronisation s'arrête au lieu d'envoyer les notes suivantes en clair.
+- Sécurité : davantage de pièces jointes sont montrées dans le Finder au lieu d'être ouvertes (raccourcis `.inetloc` et `.fileloc`, profils de configuration, images disque, scripts Python, etc.), et un lien symbolique est jugé sur le fichier qu'il vise.
+- Sécurité : une note exportée en HTML interdit les scripts.
+- Sécurité : une note qui contient une très longue ligne piégée ne fige plus la recherche de citations, le plan, les tableaux ni le compte rendu.
+- Sécurité : une clé de chiffrement enregistrée par-dessus un fichier existant n'est plus lisible par les autres comptes du Mac. Une adresse de dépôt qui contient un mot de passe ou un token est refusée, car elle serait écrite en clair. Le dossier `.git` est hors d'atteinte quelles que soient sa casse et sa profondeur.
+- Recherche : les liens symboliques ne sont plus suivis. Des liens en boucle dans un espace bloquaient l'indexation.
+- Modèles : un modèle qui est un lien symbolique vers un fichier hors de l'espace est ignoré.
+
 ## 0.5.11 - 2026-12-12
 
 - Ligne de commande pour les scripts : le programme de Carnet répond à `carnet spaces`, `notes`, `tree`, `read`, `search`, `actions`, `tags`, `backlinks`, `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete`, `status` et `sync`, sans ouvrir de fenêtre, que Carnet soit lancé ou non. Les réponses sont en JSON, le texte à écrire peut venir de l'entrée standard, et `carnet help` donne la liste. Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais dans les deux versions. Aucun port n'est ouvert ; les commandes ne touchent qu'aux notes et aux dossiers des espaces, et refusent un espace chiffré dont la clé manque. `carnet sync` fait la même synchronisation que Carnet, détection de secrets comprise, et s'arrête sur un conflit, qui se règle dans Carnet. La référence est dans `docs/cli.md`.
