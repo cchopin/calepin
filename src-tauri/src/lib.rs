@@ -19,6 +19,7 @@ pub mod lancement;
 pub mod liens;
 pub mod maj;
 pub mod modeles;
+pub mod obsidian;
 pub mod partage;
 mod pdf;
 pub mod rappel;
@@ -112,6 +113,7 @@ pub fn run() {
             commandes::lire_config,
             commandes::langue_interface,
             commandes::ajouter_espace,
+            commandes::importer_obsidian,
             commandes::creer_espaces_par_defaut,
             commandes::creer_espace_exemple,
             commandes::chercher_mise_a_jour,

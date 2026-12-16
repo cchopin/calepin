@@ -153,6 +153,25 @@ export const EN: Record<string, string> = {
   "Mettre à la corbeille": "Move to trash",
   "Mettre {0} à la corbeille": "Move {0} to the trash",
 
+  // --- Import d'un coffre Obsidian ---
+  "Importer un coffre Obsidian...": "Import an Obsidian vault...",
+  "Importer un coffre Obsidian": "Import an Obsidian vault",
+  "Coffre Obsidian": "Obsidian vault",
+  "Les notes et les fichiers sont copiés dans un nouvel espace. Le coffre n'est pas modifié.": "Notes and files are copied into a new space. The vault is not changed.",
+  "Cet espace sera rangé dans le dépôt de vos notes : tout le coffre sera envoyé avec elles à la prochaine synchronisation.": "This space will be stored in the repository of your notes: the whole vault will be sent with them at the next sync.",
+  "Import en cours...": "Importing...",
+  "Importer": "Import",
+  "Import terminé": "Import complete",
+  "Dont notes quotidiennes rangées dans le journal": "Including daily notes filed in the journal",
+  "Images et autres fichiers": "Images and other files",
+  "Liens et images réécrits": "Links and images rewritten",
+  "Dont notes incluses, devenues de simples liens": "Including embedded notes, now plain links",
+  "Liens symboliques laissés de côté": "Symbolic links left out",
+  "Images ou fichiers absents du coffre": "Images or files missing from the vault",
+  "Notes dont l'encodage n'est pas UTF-8, copiées sans conversion": "Notes not encoded in UTF-8, copied without conversion",
+  "Fichiers de plus de 100 Mo, que GitHub refuse": "Files over 100 MB, which GitHub refuses",
+  "Votre coffre Obsidian n'a pas été modifié. Gardez-le le temps de vérifier vos notes.": "Your Obsidian vault was not changed. Keep it until you have checked your notes.",
+
   // --- Menus contextuels ---
   "Garder cet onglet ouvert": "Keep this tab open",
   "Fermer cet onglet": "Close this tab",

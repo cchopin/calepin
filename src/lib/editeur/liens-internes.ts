@@ -98,7 +98,7 @@ export class Annuaire {
   /**
    * Note visée par `[[cible]]` écrit dans la note `depuis`. Un titre seul désigne la note de ce
    * titre ; s'il y en a plusieurs, celle du même dossier, puis la plus proche de la racine.
-   * Avec un `/`, la cible est une fin de chemin.
+   * Avec un `/`, la cible est un chemin complet, sinon une fin de chemin.
    */
   resoudre(cible: string, depuis: string): string | null {
     const voulue = cle(sansMd(cible.trim().replace(/^\/+/, "")));
@@ -107,6 +107,8 @@ export class Annuaire {
       ? this.chemins.filter((_, i) => this.cles[i] === voulue || this.cles[i].endsWith("/" + voulue))
       : (this.parTitre.get(voulue) ?? []);
     if (candidats.length === 0) return null;
+    const exact = voulue.includes("/") ? this.cles.indexOf(voulue) : -1;
+    if (exact >= 0) return this.chemins[exact];
     const dossier = dossierDe(depuis);
     const rang = (c: string): [number, number, string] => [dossierDe(c) === dossier ? 0 : 1, c.split("/").length, c];
     return candidats.reduce((meilleur, c) => {

@@ -32,19 +32,19 @@ pub fn titre_de(chemin: &str) -> &str {
     sans_md(chemin.rsplit('/').next().unwrap_or(chemin))
 }
 
-fn dossier_de(chemin: &str) -> &str {
+pub(crate) fn dossier_de(chemin: &str) -> &str {
     chemin.rfind('/').map(|i| &chemin[..i]).unwrap_or("")
 }
 
 #[derive(PartialEq, Clone, Copy)]
-enum Genre {
+pub(crate) enum Genre {
     Entete,
     Code,
     Texte,
 }
 
 /// Découpe une note en lignes (saut de ligne compris) rangées par nature.
-fn lignes(texte: &str) -> Vec<(Genre, &str)> {
+pub(crate) fn lignes(texte: &str) -> Vec<(Genre, &str)> {
     let mut sortie = Vec::new();
     let brutes: Vec<&str> = texte.split_inclusive('\n').collect();
     let nue = |l: &str| l.trim_end_matches(['\n', '\r']).to_string();
@@ -76,7 +76,7 @@ fn lignes(texte: &str) -> Vec<(Genre, &str)> {
 }
 
 /// Remplace le code en ligne par des espaces, octet pour octet : les positions restent celles de la ligne.
-fn sans_code(ligne: &str) -> String {
+pub(crate) fn sans_code(ligne: &str) -> String {
     let octets = ligne.as_bytes();
     let mut sortie = octets.to_vec();
     let mut i = 0;
@@ -188,7 +188,7 @@ pub fn tags(texte: &str) -> Vec<String> {
 
 /// Note visée par `[[cible]]` écrit dans la note `depuis`, parmi les notes de l'espace.
 /// Un titre seul désigne la note de ce titre ; s'il y en a plusieurs, celle du même dossier,
-/// puis la plus proche de la racine. Avec un `/`, la cible est une fin de chemin.
+/// puis la plus proche de la racine. Avec un `/`, la cible est un chemin complet, sinon une fin de chemin.
 pub fn resoudre<'a>(cible: &str, depuis: &str, notes: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let voulue = cle(sans_md(cible.trim().trim_start_matches('/')));
     if voulue.is_empty() {
@@ -207,7 +207,7 @@ pub fn resoudre<'a>(cible: &str, depuis: &str, notes: impl IntoIterator<Item = &
                 cle(titre_de(note)) == voulue
             }
         })
-        .min_by_key(|note| (dossier_de(note) != dossier, note.matches('/').count(), note.to_string()))
+        .min_by_key(|note| (par_chemin && cle(sans_md(note)) != voulue, dossier_de(note) != dossier, note.matches('/').count(), note.to_string()))
 }
 
 /// Réécrit les cibles des liens : `nouvelle(cible)` donne la cible de remplacement, ou `None` pour

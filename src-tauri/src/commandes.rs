@@ -25,6 +25,7 @@ use crate::espaces;
 use crate::exemple;
 use crate::fichiers::{self, Noeud};
 use crate::git::{self, Bilan, Choix, Conflit, Depot, EtatSynchro, Version};
+use crate::obsidian;
 use crate::partage::{self, Inscrit, Partage, Publication};
 use crate::secrets;
 use crate::suivi;
@@ -152,21 +153,52 @@ pub fn ajouter_espace(
             git::cloner(url, &dossier)?;
         }
     }
+    inscrire_espace(&app, &etat, &nom, &dossier, distant.as_deref())
+}
+
+/// Ajoute à la liste un espace dont le dossier est prêt, et l'affiche.
+fn inscrire_espace(app: &AppHandle, etat: &Etat, nom: &str, dossier: &Path, distant: Option<&str>) -> Resultat<Config> {
+    let domicile = config::domicile()?;
     let config = etat.modifier(|c| {
-        let espace = espaces::ajouter(c, &nom, &chemin, &domicile)?;
+        let espace = espaces::ajouter(c, nom, &dossier.to_string_lossy(), &domicile)?;
         c.espace_actif = Some(espace.id.clone());
-        if let Some(url) = &distant {
-            git::definir_distant(&dossier, Some(url))?;
-            c.espaces.last_mut().expect("espace ajouté").distant = Some(url.clone());
-        } else if let Err(e) = git::initialiser(&dossier) {
+        if let Some(url) = distant {
+            git::definir_distant(dossier, Some(url))?;
+            c.espaces.last_mut().expect("espace ajouté").distant = Some(url.to_string());
+        } else if let Err(e) = git::initialiser(dossier) {
             // L'espace reste utilisable ; la synchronisation dira pourquoi elle ne se fait pas.
             eprintln!("dépôt de l'espace {} non créé : {e}", espace.nom);
         }
         Ok(())
     })?;
-    declarer_espaces(&config, espaces::depot_partage(&dossier));
-    etat.appliquer_espaces(&app);
+    declarer_espaces(&config, espaces::depot_partage(dossier));
+    etat.appliquer_espaces(app);
     Ok(config)
+}
+
+#[derive(serde::Serialize)]
+pub struct Importation {
+    config: Config,
+    bilan: obsidian::Bilan,
+}
+
+/// Copie un coffre Obsidian dans un nouvel espace. Le coffre n'est jamais modifié.
+#[tauri::command(async)]
+pub fn importer_obsidian(
+    app: AppHandle,
+    etat: State<'_, Etat>,
+    coffre: String,
+    nom: String,
+    chemin: String,
+) -> Resultat<Importation> {
+    let domicile = config::domicile()?;
+    let dossier = espaces::developper(&chemin, &domicile);
+    {
+        espaces::verifier(&etat.config.lock().unwrap(), &nom, &dossier)?;
+    }
+    let bilan = obsidian::importer(&espaces::developper(&coffre, &domicile), &dossier)?;
+    let config = inscrire_espace(&app, &etat, &nom, &dossier, None)?;
+    Ok(Importation { config, bilan })
 }
 
 #[tauri::command]

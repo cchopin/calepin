@@ -11,6 +11,7 @@
   import DialogueHistorique from "./lib/composants/DialogueHistorique.svelte";
   import DialogueEspace from "./lib/composants/DialogueEspace.svelte";
   import DialogueMiseAJour from "./lib/composants/DialogueMiseAJour.svelte";
+  import DialogueObsidian from "./lib/composants/DialogueObsidian.svelte";
   import DialogueRaccourcis from "./lib/composants/DialogueRaccourcis.svelte";
   import DialogueRenommerEspace from "./lib/composants/DialogueRenommerEspace.svelte";
   import DialogueReglages from "./lib/composants/DialogueReglages.svelte";
@@ -50,6 +51,7 @@
       <div class="boutons">
         <button class="principal" onclick={() => void creerEspacesParDefaut()}>{tr("Créer les espaces par défaut")}</button>
         <button onclick={() => (etat.dialogueEspace = true)}>{tr("Choisir un dossier")}</button>
+        <button onclick={() => (etat.dialogueObsidian = true)}>{tr("Importer un coffre Obsidian")}</button>
       </div>
       <p class="precision">{tr("Les espaces par défaut sont pro, perso et autres, rangés dans ~/Carnet.")}</p>
       <p class="precision">
@@ -78,6 +80,7 @@
 
 {#if etat.menu}<MenuContextuel />{/if}
 {#if etat.dialogueEspace}<DialogueEspace />{/if}
+{#if etat.dialogueObsidian}<DialogueObsidian />{/if}
 {#if etat.dialogueTableau}<DialogueTableau />{/if}
 {#if etat.dialogueRenommerEspace}<DialogueRenommerEspace />{/if}
 {#if etat.dialoguePartage}<DialoguePartage />{/if}

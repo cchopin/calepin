@@ -119,6 +119,22 @@ export const rapprocherEspaces = () => invoke<Config | null>("rapprocher_espaces
 export const ajouterEspace = (nom: string, chemin: string, distant: string | null, token: string | null) =>
   invoke<Config>("ajouter_espace", { nom, chemin, distant, token });
 
+/** Ce que l'import d'un coffre Obsidian a fait, et les chemins à vérifier. */
+export interface BilanObsidian {
+  notes: number;
+  pieces: number;
+  modeles: number;
+  journal: number;
+  liens: number;
+  inclusions: number;
+  ignores: number;
+  introuvables: string[];
+  illisibles: string[];
+  trop_gros: string[];
+}
+export const importerObsidian = (coffre: string, nom: string, chemin: string) =>
+  invoke<{ config: Config; bilan: BilanObsidian }>("importer_obsidian", { coffre, nom, chemin });
+
 export const etatSynchro = (espace: string) => invoke<EtatSynchro>("etat_synchro", { espace });
 export const etatChiffrement = (espace: string) => invoke<InfoChiffrement>("etat_chiffrement", { espace });
 export const activerChiffrement = (espace: string) => invoke<InfoChiffrement>("activer_chiffrement", { espace });

@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## À venir
+
+- Import d'un coffre Obsidian (menu du nom de l'espace, palette ou écran de bienvenue) : les notes et les fichiers sont copiés dans un nouvel espace, les images, les inclusions, les modèles et les notes quotidiennes sont adaptés à Carnet, et un bilan liste ce qui est à vérifier. Le coffre n'est jamais modifié.
+- Liens : un chemin complet (`[[A/Note]]`) mène toujours à cette note, même écrit depuis un dossier qui contient un autre `A/Note`.
+
 ## 0.5.12 - 2026-12-15
 
 - Sécurité : un espace préparé par quelqu'un d'autre (archive, dépôt partagé) ne peut plus faire écrire Carnet hors de son dossier au moyen de liens symboliques, par exemple dans `~/.zshrc`. Un lien vers un fichier absent est refusé, comme l'était déjà un lien vers l'extérieur.

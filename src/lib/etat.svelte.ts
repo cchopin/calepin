@@ -82,6 +82,7 @@ export const etat = $state({
   edition: null as string | null,
   menu: null as Menu | null,
   dialogueEspace: false,
+  dialogueObsidian: false,
   dialogueTableau: false,
   dialogueRenommerEspace: false,
   /** Modèle fourni montré en aperçu (il n'a pas de fichier à ouvrir). */
@@ -364,6 +365,16 @@ export async function ajouterEspace(
   appliquerConfig(config);
   await rafraichirArbre();
   return true;
+}
+
+/** Copie un coffre Obsidian dans un nouvel espace et l'affiche. `null` en cas d'échec, signalé. */
+export async function importerObsidian(coffre: string, nom: string, chemin: string): Promise<api.BilanObsidian | null> {
+  const importation = await essayer(() => api.importerObsidian(coffre, nom, chemin));
+  if (!importation) return null;
+  appliquerConfig(importation.config);
+  etat.vue = "notes";
+  await rafraichirArbre();
+  return importation.bilan;
 }
 
 export async function creerEspacesParDefaut() {
@@ -911,6 +922,7 @@ export function menuEspaces(x: number, y: number) {
       action: () => void changerEspace(espace.id),
     })),
     { libelle: tr("Ajouter un espace..."), action: () => (etat.dialogueEspace = true), separateur: true },
+    { libelle: tr("Importer un coffre Obsidian..."), action: () => (etat.dialogueObsidian = true) },
     { libelle: tr("Dépôt distant..."), action: () => crochets.menu("depot-distant") },
     { libelle: tr("Chiffrement de l'espace..."), action: () => crochets.menu("chiffrement") },
     { libelle: tr("Nom et icône de l'espace..."), action: () => (etat.dialogueRenommerEspace = true) },

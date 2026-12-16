@@ -167,6 +167,12 @@
         libelle: tr("Ajouter un espace..."),
         action: () => void (etat.dialogueEspace = true),
       },
+      {
+        cle: "c:obsidian",
+        genre: "Commande",
+        libelle: tr("Importer un coffre Obsidian..."),
+        action: () => void (etat.dialogueObsidian = true),
+      },
       ...etat.espaces
         .filter((e) => e.id !== etat.espaceActif)
         .map(

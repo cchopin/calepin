@@ -102,7 +102,7 @@ Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
 2. Décompressez-la et glissez `Carnet.app` dans Applications.
 3. Au premier lancement, macOS refuse d'ouvrir l'application, car elle n'est pas signée par un développeur identifié. Autorisez-la dans Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
 
-Carnet propose ensuite de créer vos premiers espaces, d'ouvrir un dossier de notes existant ou de découvrir l'application dans l'espace d'exemple. Quand une nouvelle version paraît, Carnet la signale et l'installe si vous le demandez.
+Carnet propose ensuite de créer vos premiers espaces, d'ouvrir un dossier de notes existant, d'importer un coffre Obsidian ou de découvrir l'application dans l'espace d'exemple. Quand une nouvelle version paraît, Carnet la signale et l'installe si vous le demandez.
 
 ### Windows (version d'essai)
 

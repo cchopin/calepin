@@ -54,6 +54,8 @@ describe("Annuaire", () => {
     expect(annuaire.resoudre("alpha/plan", "a.md")).toBe("Projets/Alpha/Plan.md");
     expect(annuaire.resoudre("/Projets/Plan", "a.md")).toBe("Projets/Plan.md");
     expect(annuaire.resoudre("ha/Plan", "a.md")).toBeNull();
+    // Un chemin complet l'emporte sur la fin d'un autre, même dans le dossier de la note.
+    expect(new Annuaire(["Sous/A/Note.md", "A/Note.md"]).resoudre("A/Note", "Sous/A/x.md")).toBe("A/Note.md");
   });
   it("écrit le chemin quand le titre ne suffit pas", () => {
     expect(annuaire.ecrire("Réunions/Comité sécurité.md")).toBe("Comité sécurité");

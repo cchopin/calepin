@@ -58,6 +58,20 @@ Le menu Aide > « Espace d'exemple » (ou la palette, ou le lien de l'écran de 
 - Les dates des actions d'exemple sont calculées le jour de la création.
 - Vous pouvez le modifier librement, puis le retirer de la liste par le menu de l'espace. Tant que le dossier existe, la commande le rouvre tel que vous l'avez laissé ; supprimez le dossier pour repartir d'un exemple neuf.
 
+### Importer un coffre Obsidian
+
+« Importer un coffre Obsidian... » (menu du nom de l'espace, palette, ou écran de bienvenue) copie un coffre dans un nouvel espace. Le coffre est seulement lu : il reste tel quel, et Obsidian peut continuer à s'en servir.
+
+- **Repris sans changement** : le texte, les liens `[[note]]`, les tags, l'en-tête YAML, les dates de modification.
+- **Images et fichiers** : `![[image.png]]` devient une image Markdown, `![[document.pdf]]` un lien vers le fichier. Les tailles (`|300`) sont retirées. Un dossier qui ne contient aucune note est rangé dans un dossier `assets`, et les adresses suivent.
+- **Notes incluses** : `![[note]]` devient le lien `[[note]]`, Carnet n'affichant pas une note dans une autre.
+- **Notes quotidiennes** : celles nommées `AAAA-MM-JJ`, dans le dossier réglé dans Obsidian (la racine sans réglage), vont dans le journal. Les autres formats de date restent à leur place.
+- **Modèles** : ceux du module Modèles d'Obsidian deviennent des modèles de l'espace, avec leurs variables (`{{title}}`, `{{date}}`, `{{time}}`). Ceux de Templater ne sont pas convertis.
+- **Laissés tels quels dans le texte** : encadrés `> [!note]`, surlignage `==texte==`, commentaires `%%texte%%`, requêtes Dataview. Les fichiers `.canvas` et `.base` sont copiés, mais Carnet ne les ouvre pas.
+- **Non copiés** : les fichiers cachés (dont `.obsidian`, la corbeille et l'historique Git) et les liens symboliques.
+
+Un bilan s'affiche à la fin, avec la liste des images absentes du coffre. Si l'import échoue, la copie commencée est retirée.
+
 ### Éditeur
 
 Le Markdown est rendu en place : titres, gras, italique, barré, code en ligne, listes, citations, filets, liens et images. La syntaxe d'un élément réapparaît dès que le curseur arrive sur sa ligne. Le fichier reste du Markdown standard, rien n'est ajouté.
