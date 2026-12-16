@@ -94,6 +94,16 @@ Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en
 
 Au premier lancement, ouvrez l'**espace d'exemple** (lien de l'écran de bienvenue, ou menu Aide). C'est un mode d'emploi fait de notes : chaque fonction y est expliquée dans une note qui s'en sert, avec quelques cases « À essayer », et un petit projet fictif montre des notes liées entre elles. Les captures de cette page en viennent. Il reste sur votre ordinateur, et se retire d'un clic.
 
+## Venir d'Obsidian
+
+« Importer un coffre Obsidian » (écran de bienvenue, menu du nom de l'espace ou palette) copie un coffre dans un nouvel espace. Les liens, les tags et l'en-tête des notes restent tels quels ; les images, les pièces jointes, les modèles et les notes quotidiennes sont adaptés à Carnet. Le coffre n'est jamais modifié, et un bilan liste ce qui est à vérifier.
+
+| Choisir le coffre | Lire le bilan |
+|---|---|
+| ![La fenêtre d'import : le coffre, le nom de l'espace et son dossier](docs/captures/import-obsidian.png) | ![Le bilan de l'import : notes, images, modèles, liens réécrits et une image absente du coffre](docs/captures/import-obsidian-bilan.png) |
+
+Ce qui est converti et ce qui ne l'est pas est détaillé dans le [guide](docs/guide.md#importer-un-coffre-obsidian).
+
 ## Installer
 
 Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.

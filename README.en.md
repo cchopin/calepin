@@ -95,6 +95,14 @@ The commands, their options, the JSON keys and the error messages are in English
 
 At first launch, open the **example space** (link on the welcome screen, or the Help menu). It is a user guide made of notes: each feature is explained in a note that uses it, with a few "Try it" boxes, and a small fictitious project shows notes linked to each other. It exists in French and in English, stays on your computer, and is removed in one click.
 
+## Coming from Obsidian
+
+"Import an Obsidian vault" (welcome screen, space name menu or palette) copies a vault into a new space. Links, tags and note headers are kept as they are; images, attachments, templates and daily notes are adapted to Carnet. The vault is never changed, and a report lists what needs a look.
+
+| Choose the vault | Read the report |
+|---|---|
+| ![The import window: the vault, the name of the space and its folder](docs/captures/import-obsidian.png) | ![The import report: notes, images, templates, rewritten links and one image missing from the vault](docs/captures/import-obsidian-bilan.png) |
+
 ## Install
 
 You need an Apple Silicon Mac running macOS 12 or later.
