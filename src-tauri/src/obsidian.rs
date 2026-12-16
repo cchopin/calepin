@@ -8,9 +8,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
-use std::time::SystemTime;
 
 use chrono::NaiveDate;
 use percent_encoding::percent_decode_str;
@@ -34,6 +33,9 @@ static VARIABLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{\s*(title|d
 const IMAGES: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 /// GitHub refuse un fichier plus gros.
 const TAILLE_GITHUB: u64 = 100 * 1024 * 1024;
+/// Au-delà, une note n'est pas chargée en mémoire : elle est copiée telle quelle.
+const TAILLE_NOTE: u64 = 20 * 1024 * 1024;
+const TAILLE_REGLAGE: u64 = 1024 * 1024;
 
 /// Ce que l'import a fait, et ce qui demande un coup d'œil.
 #[derive(Serialize, Default, Debug)]
@@ -53,6 +55,10 @@ pub struct Bilan {
     pub introuvables: Vec<String>,
     /// Notes qui ne sont pas du texte UTF-8, copiées telles quelles.
     pub illisibles: Vec<String>,
+    /// Modèles illisibles ou trop longs, qui n'ont pas été copiés.
+    pub non_repris: Vec<String>,
+    /// Notes trop longues pour être converties, copiées telles quelles.
+    pub demesurees: Vec<String>,
     /// Fichiers trop gros pour GitHub.
     pub trop_gros: Vec<String>,
 }
@@ -109,15 +115,21 @@ fn adresse(depuis: &str, cible: &str) -> String {
     let communs = de.iter().zip(&vers[..vers.len() - 1]).take_while(|(a, b)| a == b).count();
     let chemin = [vec![".."; de.len() - communs], vers[communs..].to_vec()].concat().join("/");
     let mut sortie = String::with_capacity(chemin.len());
-    for c in chemin.chars() {
-        // `%` et `#` auraient un autre sens dans une adresse ; `|` couperait une cellule de tableau.
-        if " ()<>%#?|".contains(c) {
+    encoder(&chemin, &mut sortie);
+    sortie
+}
+
+/// Encode ce qui aurait un autre sens dans une adresse : `%` et `#` ; `|`, qui couperait une cellule
+/// de tableau ; `:`, qui ferait d'un fichier nommé « https:exemple » une adresse du web ; un saut de
+/// ligne ou une parenthèse, qui sortirait du lien.
+fn encoder(texte: &str, sortie: &mut String) {
+    for c in texte.chars() {
+        if " ()<>%#?|:\\".contains(c) || c.is_ascii_control() {
             sortie.push_str(&format!("%{:02X}", c as u32));
         } else {
             sortie.push(c);
         }
     }
-    sortie
 }
 
 /// Plan de l'import : où va chaque fichier du coffre.
@@ -137,7 +149,12 @@ fn est_note(chemin: &str) -> bool {
 
 /// Réglage d'un module d'Obsidian, `None` s'il est absent.
 fn reglage(coffre: &Path, fichier: &str, nom: &str) -> Option<String> {
-    let texte = fs::read_to_string(coffre.join(".obsidian").join(fichier)).ok()?;
+    let chemin = coffre.join(".obsidian").join(fichier);
+    // Un tube ou un lien vers un fichier sans fin bloquerait la lecture.
+    if !chemin.symlink_metadata().ok().is_some_and(|i| i.is_file() && i.len() <= TAILLE_REGLAGE) {
+        return None;
+    }
+    let texte = fs::read_to_string(chemin).ok()?;
     let valeur: serde_json::Value = serde_json::from_str(&texte).ok()?;
     Some(valeur.get(nom)?.as_str()?.trim_matches('/').to_string()).filter(|v| !v.is_empty())
 }
@@ -323,11 +340,16 @@ impl Conversion<'_> {
         let extension = nom.rsplit('.').next().unwrap_or("").to_lowercase();
         let image = inclus && IMAGES.contains(&extension.as_str());
         let texte = libelle.split('|').map(|l| l.trim_end_matches('\\')).find(|l| !l.trim().is_empty() && !(inclus && TAILLE.is_match(l)));
+        let mut suite = String::new();
+        if let Some(ancre) = ancre.strip_prefix('#') {
+            suite.push('#');
+            encoder(ancre, &mut suite);
+        }
         Some(if image {
             let defaut = nom.rsplit_once('.').map_or(nom, |(base, _)| base);
             format!("![{}]({adresse})", texte.unwrap_or(defaut))
         } else {
-            format!("[{}]({adresse}{})", texte.unwrap_or(nom), ancre.replace(' ', "%20"))
+            format!("[{}]({adresse}{suite})", texte.unwrap_or(nom))
         })
     }
 
@@ -427,50 +449,125 @@ fn verifier(coffre: &Path, destination: &Path) -> Resultat<()> {
     Ok(())
 }
 
-/// Fichier neuf de l'espace, qui garde la date de modification de l'original.
-fn creer(destination: &Path, relatif: &str, date: Option<SystemTime>, remplir: impl FnOnce(&mut fs::File) -> std::io::Result<()>) -> Resultat<()> {
-    crate::fichiers::creer_dossiers(destination, dossier_de(relatif))?;
-    let chemin = crate::fichiers::resoudre(destination, relatif)?;
-    let mut fichier = fs::OpenOptions::new().write(true).create_new(true).open(chemin)?;
-    remplir(&mut fichier)?;
-    if let Some(date) = date {
-        fichier.set_modified(date)?;
-    }
-    Ok(())
+/// Copie en cours : ce qu'elle a créé, pour pouvoir le retirer sans toucher au reste.
+struct Copie<'a> {
+    coffre: &'a Path,
+    destination: &'a Path,
+    crees: Vec<PathBuf>,
 }
 
-fn copier(coffre: &Path, destination: &Path, plan: &Plan, bilan: &mut Bilan) -> Resultat<()> {
-    for (ancien, nouveau) in &plan.places {
-        let source = coffre.join(ancien);
+impl Copie<'_> {
+    /// Fichier neuf de l'espace : ni écrasement, ni lien suivi. Il garde de l'original la date, la
+    /// marque « téléchargé d'Internet » et les droits de lecture, jamais celui de s'exécuter.
+    fn creer(&mut self, relatif: &str, original: &str, remplir: impl FnOnce(&mut fs::File) -> std::io::Result<()>) -> Resultat<()> {
+        crate::fichiers::creer_dossiers(self.destination, dossier_de(relatif))?;
+        let chemin = crate::fichiers::resoudre(self.destination, relatif)?;
+        let mut fichier = fs::OpenOptions::new().write(true).create_new(true).open(&chemin)?;
+        self.crees.push(chemin.clone());
+        let source = self.coffre.join(original);
         let infos = fs::metadata(&source)?;
-        let date = infos.modified().ok();
-        if infos.len() > TAILLE_GITHUB {
-            bilan.trop_gros.push(nouveau.clone());
+        // Avant le contenu : un fichier privé ne doit être lisible à aucun moment.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fichier.set_permissions(fs::Permissions::from_mode(infos.permissions().mode() & 0o644 | 0o600))?;
         }
-        if !est_note(ancien) {
-            bilan.pieces += 1;
-            creer(destination, nouveau, date, |f| std::io::copy(&mut fs::File::open(&source)?, f).map(drop))?;
-            continue;
+        remplir(&mut fichier)?;
+        if let Ok(date) = infos.modified() {
+            fichier.set_modified(date)?;
         }
-        bilan.notes += 1;
-        let octets = match String::from_utf8(fs::read(&source)?) {
-            Ok(texte) => Conversion { plan, ancien, nouveau, bilan: &mut *bilan }.texte(&texte).into_bytes(),
-            Err(e) => {
-                bilan.illisibles.push(nouveau.clone());
-                e.into_bytes()
+        drop(fichier);
+        garder_la_quarantaine(&source, &chemin)
+    }
+
+    fn tout(&mut self, plan: &Plan, bilan: &mut Bilan) -> Resultat<()> {
+        for (ancien, nouveau) in &plan.places {
+            let source = self.coffre.join(ancien);
+            let taille = fs::metadata(&source)?.len();
+            if taille > TAILLE_GITHUB {
+                bilan.trop_gros.push(nouveau.clone());
             }
-        };
-        creer(destination, nouveau, date, |f| f.write_all(&octets))?;
+            let note = est_note(ancien);
+            *if note { &mut bilan.notes } else { &mut bilan.pieces } += 1;
+            if !note || taille > TAILLE_NOTE {
+                if note {
+                    bilan.demesurees.push(nouveau.clone());
+                }
+                self.creer(nouveau, ancien, |f| std::io::copy(&mut fs::File::open(&source)?, f).map(drop))?;
+                continue;
+            }
+            let octets = match String::from_utf8(fs::read(&source)?) {
+                Ok(texte) => Conversion { plan, ancien, nouveau, bilan: &mut *bilan }.texte(&texte).into_bytes(),
+                Err(e) => {
+                    bilan.illisibles.push(nouveau.clone());
+                    e.into_bytes()
+                }
+            };
+            self.creer(nouveau, ancien, |f| f.write_all(&octets))?;
+        }
+        self.modeles(plan, bilan)
     }
-    for (ancien, nom) in &plan.modeles {
-        let chemin = format!("{}/{nom}.md", modeles::DOSSIER);
-        let Ok(texte) = String::from_utf8(fs::read(coffre.join(ancien))?) else {
-            bilan.illisibles.push(ancien.clone());
-            continue;
-        };
-        bilan.modeles += 1;
-        creer(destination, &chemin, None, |f| f.write_all(convertir_modele(&texte).as_bytes()))?;
+
+    fn modeles(&mut self, plan: &Plan, bilan: &mut Bilan) -> Resultat<()> {
+        for (ancien, nom) in &plan.modeles {
+            let source = self.coffre.join(ancien);
+            if fs::metadata(&source)?.len() > TAILLE_NOTE {
+                bilan.non_repris.push(ancien.clone());
+                continue;
+            }
+            let Ok(texte) = String::from_utf8(fs::read(&source)?) else {
+                bilan.non_repris.push(ancien.clone());
+                continue;
+            };
+            bilan.modeles += 1;
+            let chemin = format!("{}/{nom}.md", modeles::DOSSIER);
+            self.creer(&chemin, ancien, |f| f.write_all(convertir_modele(&texte).as_bytes()))?;
+        }
+        Ok(())
     }
+
+    /// Retire les fichiers créés, puis leurs dossiers s'ils sont vides : un fichier arrivé
+    /// d'ailleurs entre-temps reste à sa place.
+    fn annuler(&self, existait: bool) {
+        for fichier in &self.crees {
+            let _ = fs::remove_file(fichier);
+        }
+        for fichier in &self.crees {
+            let mut dossier = fichier.parent();
+            while let Some(d) = dossier.filter(|d| d.starts_with(self.destination) && (!existait || *d != self.destination)) {
+                if fs::remove_dir(d).is_err() {
+                    break;
+                }
+                dossier = d.parent();
+            }
+        }
+        if !existait {
+            let _ = fs::remove_dir(self.destination);
+        }
+    }
+}
+
+/// Sans cette marque, macOS et Windows n'avertiraient plus à l'ouverture d'un programme reçu.
+fn garder_la_quarantaine(source: &Path, copie: &Path) -> Resultat<()> {
+    #[cfg(target_os = "macos")]
+    {
+        const MARQUE: &str = "com.apple.quarantine";
+        if let Some(valeur) = xattr::get(source, MARQUE)? {
+            xattr::set(copie, MARQUE, &valeur)?;
+        }
+    }
+    #[cfg(windows)]
+    {
+        let flux = |chemin: &Path| {
+            let mut nom = chemin.as_os_str().to_owned();
+            nom.push(":Zone.Identifier");
+            PathBuf::from(nom)
+        };
+        if let Ok(valeur) = fs::read(flux(source)) {
+            fs::OpenOptions::new().write(true).create(true).truncate(true).open(flux(copie))?.write_all(&valeur)?;
+        }
+    }
+    let _ = (source, copie);
     Ok(())
 }
 
@@ -485,17 +582,10 @@ pub fn importer(coffre: &Path, destination: &Path) -> Resultat<Bilan> {
     bilan.journal = plan.journal;
     let existait = destination.exists();
     fs::create_dir_all(destination)?;
-    if let Err(e) = copier(coffre, destination, &plan, &mut bilan) {
-        retirer_copie(destination, existait);
+    let mut copie = Copie { coffre, destination, crees: Vec::new() };
+    if let Err(e) = copie.tout(&plan, &mut bilan) {
+        copie.annuler(existait);
         return Err(Erreur::message(format!("import interrompu, rien n'a été gardé : {e}")));
     }
     Ok(bilan)
-}
-
-/// Le dossier était vide ou absent avant l'import : tout ce qu'il contient vient de la copie.
-fn retirer_copie(destination: &Path, existait: bool) {
-    let _ = fs::remove_dir_all(destination);
-    if existait {
-        let _ = fs::create_dir(destination);
-    }
 }

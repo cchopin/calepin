@@ -169,6 +169,8 @@ export const EN: Record<string, string> = {
   "Liens symboliques laissés de côté": "Symbolic links left out",
   "Images ou fichiers absents du coffre": "Images or files missing from the vault",
   "Notes dont l'encodage n'est pas UTF-8, copiées sans conversion": "Notes not encoded in UTF-8, copied without conversion",
+  "Notes de plus de 20 Mo, copiées sans conversion": "Notes over 20 MB, copied without conversion",
+  "Modèles illisibles ou trop longs, non copiés": "Unreadable or oversized templates, not copied",
   "Fichiers de plus de 100 Mo, que GitHub refuse": "Files over 100 MB, which GitHub refuses",
   "Votre coffre Obsidian n'a pas été modifié. Gardez-le le temps de vérifier vos notes.": "Your Obsidian vault was not changed. Keep it until you have checked your notes.",
 

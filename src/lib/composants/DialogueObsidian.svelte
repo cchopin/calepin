@@ -24,6 +24,8 @@
       ? [
           { titre: tr("Images ou fichiers absents du coffre"), liste: bilan.introuvables },
           { titre: tr("Notes dont l'encodage n'est pas UTF-8, copiées sans conversion"), liste: bilan.illisibles },
+          { titre: tr("Notes de plus de 20 Mo, copiées sans conversion"), liste: bilan.demesurees },
+          { titre: tr("Modèles illisibles ou trop longs, non copiés"), liste: bilan.non_repris },
           { titre: tr("Fichiers de plus de 100 Mo, que GitHub refuse"), liste: bilan.trop_gros },
         ].filter((r) => r.liste.length > 0)
       : [],

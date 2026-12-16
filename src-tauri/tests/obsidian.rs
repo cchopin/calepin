@@ -222,3 +222,140 @@ fn un_gros_coffre_et_une_ligne_piegee_restent_rapides() {
     assert_eq!((bilan.notes, bilan.liens), (1506, 1500));
     assert!(debut.elapsed().as_secs() < 30, "{:?}", debut.elapsed());
 }
+
+// --- Coffres piégés ---
+
+#[cfg(unix)]
+fn lancer_avec_limite(d: &tempfile::TempDir) -> Result<obsidian::Bilan, String> {
+    let (coffre, espace) = (d.path().join("coffre"), d.path().join("espace"));
+    let (envoi, retour) = std::sync::mpsc::channel();
+    std::thread::spawn(move || drop(envoi.send(obsidian::importer(&coffre, &espace).map_err(|e| e.to_string()))));
+    retour.recv_timeout(std::time::Duration::from_secs(20)).expect("l'import est bloqué")
+}
+
+/// Un réglage qui est un tube, ou un lien vers un fichier sans fin, ne bloque pas l'import.
+#[cfg(unix)]
+#[test]
+fn un_reglage_piege_est_ignore() {
+    let d = coffre(&[("2026-01-01.md", "n")]);
+    let reglage = d.path().join("coffre/.obsidian/templates.json");
+    assert!(std::process::Command::new("mkfifo").arg(&reglage).status().unwrap().success());
+    assert_eq!(lancer_avec_limite(&d).unwrap().notes, 1);
+}
+
+/// Une « note » énorme est copiée sans être chargée en mémoire ni convertie.
+#[test]
+fn une_note_demesuree_est_copiee_sans_conversion() {
+    let d = coffre(&[("N.md", "n")]);
+    let f = fs::File::create(d.path().join("coffre/Enorme.md")).unwrap();
+    f.set_len(60 * 1024 * 1024).unwrap();
+    let bilan = importer(&d);
+    assert_eq!(bilan.demesurees, ["Enorme.md"]);
+    assert_eq!(fs::metadata(d.path().join("espace/Enorme.md")).unwrap().len(), 60 * 1024 * 1024);
+}
+
+/// Le nom d'un fichier ne peut pas se faire passer pour une adresse du web, ni sortir du lien.
+#[cfg(unix)]
+#[test]
+fn un_nom_de_fichier_trompeur_reste_un_fichier() {
+    let d = coffre(&[
+        ("https:piege.exemple.pdf", "x"),
+        ("saut\n# Titre.pdf", "x"),
+        ("doc.pdf", "x"),
+        ("N.md", "[[https:piege.exemple.pdf]] [[doc.pdf#a) b]]\n"),
+        ("Sous/M.md", "[a](saut%0A%23%20Titre.pdf)\n"),
+    ]);
+    importer(&d);
+    assert_eq!(lire(&d, "N.md"), "[https:piege.exemple.pdf](https%3Apiege.exemple.pdf) [doc.pdf](doc.pdf#a%29%20b)\n");
+    assert_eq!(lire(&d, "Sous/M.md"), "[a](../saut%0A%23%20Titre.pdf)\n");
+}
+
+/// Un programme copié perd le droit de s'exécuter, garde la marque « téléchargé d'Internet »,
+/// et un fichier privé le reste.
+#[cfg(target_os = "macos")]
+#[test]
+fn les_droits_et_la_quarantaine_suivent() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = coffre(&[("N.md", "n"), ("outil.command", "#!/bin/sh\n"), ("prive.pdf", "x")]);
+    let c = d.path().join("coffre");
+    let droits = |f: &Path, m: u32| fs::set_permissions(f, fs::Permissions::from_mode(m)).unwrap();
+    droits(&c.join("outil.command"), 0o755);
+    droits(&c.join("prive.pdf"), 0o600);
+    droits(&c.join("N.md"), 0o600);
+    let marque = "0083;5f000000;Safari;";
+    let xattr = |args: &[&str], f: &Path| std::process::Command::new("/usr/bin/xattr").args(args).arg(f).output().unwrap();
+    assert!(xattr(&["-w", "com.apple.quarantine", marque], &c.join("outil.command")).status.success());
+    importer(&d);
+    let e = d.path().join("espace");
+    let mode = |f: &str| fs::metadata(e.join(f)).unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode("outil.command"), mode("prive.pdf"), mode("N.md")), (0o644, 0o600, 0o600));
+    let lue = xattr(&["-p", "com.apple.quarantine"], &e.join("outil.command"));
+    assert_eq!(String::from_utf8_lossy(&lue.stdout).trim(), marque);
+}
+
+/// Un fichier arrivé d'ailleurs dans le dossier de destination n'est jamais effacé par le nettoyage.
+#[cfg(unix)]
+#[test]
+fn le_nettoyage_ne_retire_que_ce_que_l_import_a_cree() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = coffre(&[("Z/illisible.md", "z")]);
+    let c = d.path().join("coffre");
+    for n in 0..3000 {
+        poser(&c, &format!("A/{n}.md"), "a");
+    }
+    fs::set_permissions(c.join("Z/illisible.md"), fs::Permissions::from_mode(0o000)).unwrap();
+    let espace = d.path().join("espace");
+    let guet = espace.clone();
+    let voisin = std::thread::spawn(move || {
+        while !guet.join("A").is_dir() {
+            std::thread::yield_now();
+        }
+        fs::write(guet.join("A/arrivé d'ailleurs.md"), "précieux").unwrap();
+    });
+    assert!(obsidian::importer(&c, &espace).is_err());
+    voisin.join().unwrap();
+    assert_eq!(fs::read_to_string(espace.join("A/arrivé d'ailleurs.md")).unwrap(), "précieux");
+    assert_eq!(fs::read_dir(espace.join("A")).unwrap().count(), 1);
+}
+
+#[cfg(windows)]
+#[test]
+fn la_marque_de_windows_suit() {
+    let d = coffre(&[("N.md", "n"), ("outil.exe", "x")]);
+    let marque = "[ZoneTransfer]\r\nZoneId=3\r\n";
+    fs::write(d.path().join("coffre").join("outil.exe:Zone.Identifier"), marque).unwrap();
+    importer(&d);
+    assert_eq!(fs::read_to_string(d.path().join("espace").join("outil.exe:Zone.Identifier")).unwrap(), marque);
+}
+
+/// Textes aléatoires : ni plantage, ni adresse du web que la note ne contenait pas.
+#[test]
+fn des_textes_aleatoires_ne_font_ni_planter_ni_apparaitre_d_adresse() {
+    const MORCEAUX: [&str; 30] = [
+        "[[", "]]", "![[", "![", "[", "]", "](", "(", ")", "<", ">", "`", "```", "|", "\\|", "\\", "#", "%", "%2", "%C3", "\n", "\r\n", " ",
+        "é", "🎉", "a.png", "N 1", "../", "https:x.pdf", "300",
+    ];
+    let d = coffre(&[("a.png", "i"), ("Sous/b.png", "i")]);
+    let c = d.path().join("coffre");
+    if cfg!(unix) {
+        poser(&c, "https:x.pdf", "x");
+    }
+    let mut graine: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut hasard = |n: usize| {
+        graine ^= graine << 13;
+        graine ^= graine >> 7;
+        graine ^= graine << 17;
+        (graine % n as u64) as usize
+    };
+    for n in 0..2000 {
+        let texte: String = (0..hasard(60)).map(|_| MORCEAUX[hasard(MORCEAUX.len())]).collect();
+        poser(&c, &format!("D{}/N {n}.md", n % 5), texte);
+    }
+    importer(&d);
+    for n in 0..2000 {
+        let chemin = format!("D{}/N {n}.md", n % 5);
+        let avant = fs::read_to_string(c.join(&chemin)).unwrap();
+        let apres = lire(&d, &chemin);
+        assert!(apres.matches("](https:").count() <= avant.matches("](https:").count(), "{avant:?}\n{apres:?}");
+    }
+}

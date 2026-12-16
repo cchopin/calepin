@@ -130,6 +130,8 @@ export interface BilanObsidian {
   ignores: number;
   introuvables: string[];
   illisibles: string[];
+  non_repris: string[];
+  demesurees: string[];
   trop_gros: string[];
 }
 export const importerObsidian = (coffre: string, nom: string, chemin: string) =>

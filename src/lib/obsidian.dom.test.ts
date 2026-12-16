@@ -15,7 +15,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: choisir }));
 const { etat } = await import("./etat.svelte");
 const { default: Dialogue } = await import("./composants/DialogueObsidian.svelte");
 
-const BILAN = { notes: 3, pieces: 1, modeles: 1, journal: 1, liens: 4, inclusions: 1, ignores: 0, introuvables: ["Atlas : perdue.png"], illisibles: [], trop_gros: [] };
+const BILAN = { notes: 3, pieces: 1, modeles: 1, journal: 1, liens: 4, inclusions: 1, ignores: 0, introuvables: ["Atlas : perdue.png"], illisibles: [], non_repris: [], demesurees: [], trop_gros: [] };
 const attendre = async () => {
   for (let i = 0; i < 20; i++) await tick();
   await new Promise((r) => setTimeout(r));
