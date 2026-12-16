@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## À venir
+## 0.5.13 - 2026-12-16
 
 - Import d'un coffre Obsidian (menu du nom de l'espace, palette ou écran de bienvenue) : les notes et les fichiers sont copiés dans un nouvel espace, les images, les inclusions, les modèles et les notes quotidiennes sont adaptés à Carnet, et un bilan liste ce qui est à vérifier. Le coffre n'est jamais modifié.
 - Liens : un chemin complet (`[[A/Note]]`) mène toujours à cette note, même écrit depuis un dossier qui contient un autre `A/Note`.
