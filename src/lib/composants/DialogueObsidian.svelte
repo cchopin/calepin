@@ -3,6 +3,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import * as api from "../api";
   import { etat, importerObsidian, signaler } from "../etat.svelte";
+  import { suivreNouvelEspace } from "../synchro.svelte";
 
   let coffre = $state("");
   let nomSaisi = $state<string | null>(null);
@@ -46,8 +47,11 @@
     if (bilan) return fermer();
     if (!valide || enCours) return;
     enCours = true;
+    // L'erreur d'un essai précédent ne doit pas rester affichée après une réussite.
+    etat.erreur = null;
     bilan = await importerObsidian(coffre, nom, chemin);
     enCours = false;
+    if (bilan && etat.espaceActif) suivreNouvelEspace(etat.espaceActif);
   }
 </script>
 

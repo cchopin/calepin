@@ -192,9 +192,13 @@
   }
   .boutons {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     justify-content: center;
     margin: 22px 0 14px;
+  }
+  .boutons button {
+    white-space: nowrap;
   }
   .precision {
     font-size: 12px;

@@ -144,6 +144,12 @@ function rafraichirBientot(espace: string) {
   );
 }
 
+/** Espace qui vient d'être rempli : son état s'affiche, et il part après le délai habituel. */
+export function suivreNouvelEspace(espace: string) {
+  rafraichirBientot(espace);
+  planifier(espace);
+}
+
 /** Clic sur l'indicateur : ouvre ce qui demande une décision, sinon synchronise. */
 export function agir(espace: string) {
   const s = suivi(espace);

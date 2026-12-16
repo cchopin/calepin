@@ -64,5 +64,9 @@ describe("import d'un coffre Obsidian", () => {
     expect(etat.erreur).toContain("coffre Obsidian");
     expect(etat.dialogueObsidian).toBe(true);
     expect(document.querySelector("input")!.value).toBe("/Users/x/Mon coffre");
+    // Un nouvel essai réussi efface l'erreur.
+    importer.mockResolvedValue({ config: { espaces: [], espace_actif: null }, bilan: BILAN });
+    await envoyer();
+    expect(etat.erreur).toBeNull();
   });
 });
