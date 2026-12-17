@@ -153,6 +153,8 @@ article pre { background: var(--creux); padding: 1rem 1.2rem; border-radius: 9px
 table { border-collapse: collapse; width: 100%; font-size: .97rem; }
 th, td { text-align: left; vertical-align: top; padding: .55rem .9rem .55rem 0; border-bottom: 1px solid var(--bord); }
 
+.page-doc blockquote { margin: 1.5rem 0; padding: .1rem 1.25rem; border-left: 3px solid currentColor; }
+
 .tableau:has(th:nth-child(6)) { margin-right: -5rem; }
 .tableau:has(th:nth-child(6)) table { min-width: 48rem; font-size: .88rem; }
 
