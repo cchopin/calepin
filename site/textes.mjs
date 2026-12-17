@@ -1,0 +1,187 @@
+// Textes de la page d'accueil, une entrée par langue. Le code entre accents graves devient <code>.
+
+export const TEXTES = {
+  fr: {
+    titre: "Carnet : notes Markdown pour Mac, synchronisées par Git",
+    description:
+      "Application de notes Markdown libre et gratuite pour Mac et Windows : des fichiers sur votre disque, synchronisés par Git, avec chiffrement intégré.",
+    menu: { fonctions: "Fonctions", obsidian: "Venir d'Obsidian", guide: "Guide", autre: "English" },
+    h1: "Vos notes en Markdown, synchronisées par Git",
+    chapeau:
+      "Carnet est une application de notes pour les métiers techniques. Vos notes restent de simples fichiers sur votre Mac, et Git les emmène sur les autres. Sans compte à créer ni extension à installer.",
+    telecharger: "Télécharger pour Mac",
+    telechargerNote: "Gratuit et libre. Mac Apple Silicon, macOS 12 ou plus récent.",
+    windows: "Version d'essai pour Windows",
+    demoAide: "Survolez ou touchez une ligne : le Markdown réapparaît, comme dans Carnet.",
+    demo: [
+      ["h", "# Bascule du serveur Atlas", "Bascule du serveur Atlas"],
+      ["p", "Suite de [[Point Atlas]], fenêtre **samedi 6 h**.", "Suite de <a>Point Atlas</a>, fenêtre <strong>samedi 6 h</strong>."],
+      ["c", "- [x] Copie d'essai vérifiée", "Copie d'essai vérifiée"],
+      ["a", "- [ ] @camille prévenir les équipes (2026-12-18)", "@camille prévenir les équipes (2026-12-18)"],
+      ["a", "- [ ] @paul relancer `rsync` à froid", "@paul relancer <code>rsync</code> à froid"],
+      ["q", "> Retour arrière possible jusqu'à midi.", "Retour arrière possible jusqu'à midi."],
+    ],
+    capture: ["projet", "Carnet sur Mac : une note de projet avec un tableau et un diagramme, la barre latérale et ses dossiers"],
+    fichiersTitre: "Des fichiers sur votre disque, un dépôt qui vous appartient",
+    fichiers: [
+      "Un espace est un dossier, une note est un fichier `.md`. Vous pouvez les ouvrir avec n'importe quel éditeur, aujourd'hui ou dans dix ans.",
+      "Carnet enregistre, récupère et envoie par Git, vers le dépôt de votre choix. Si une note a changé sur deux Mac, il montre les deux versions et vous laisse choisir.",
+      "Activez le chiffrement et le contenu part illisible vers le dépôt, alors que rien ne change sur votre Mac. La clé reste dans le Trousseau.",
+    ],
+    surMac: "Sur votre Mac",
+    surDepot: "Dans le dépôt, espace chiffré",
+    noteClaire: "# Décision : hébergement d'Atlas\n\nOn garde deux serveurs, sauvegarde\nvérifiée chaque nuit.\n\n- [ ] @camille fermer l'ancien accès",
+    secretTitre: "Un mot de passe collé par erreur ne part pas",
+    secret:
+      "Carnet reconnaît les tokens, les clés privées, les chaînes de connexion et les mots de passe. La ligne est surlignée pendant la frappe, et l'envoi reste bloqué tant que vous n'avez pas tranché.",
+    secretLignes: ["serveur : sql-atlas-02", "mot de passe : Nord-4721-quai", "port : 1433"],
+    secretEtat: "Envoi bloqué : secret détecté",
+    fonctionsTitre: "Ce qu'il faut au quotidien, déjà là",
+    fonctions: [
+      ["Tableaux", "Éditez les cellules comme dans une grille, triez, collez depuis Excel. Le fichier garde un tableau Markdown propre."],
+      ["Code et diagrammes", "SQL, PowerShell, Bash, Python, JSON et YAML colorés, avec un bouton pour copier. Les blocs Mermaid s'affichent en diagrammes."],
+      ["Actions ouvertes", "Toutes les cases non cochées dans une seule vue, par échéance et par personne. Une notification le matin rappelle celles du jour."],
+      ["Réunions", "Un raccourci crée la note de la réunion en cours à partir du Calendrier, avec ses participants, puis prépare le compte rendu par mail."],
+      ["Liens et rétroliens", "Écrivez `[[` pour relier deux notes. Chaque note montre celles qui la citent, et un renommage corrige les liens."],
+      ["Recherche et palette", "Cmd+K ouvre une note ou lance une commande. La recherche plein texte couvre tous vos espaces."],
+      ["Journal et capture", "Cmd+J ouvre la note du jour. Depuis la barre de menus, une idée se note sans ouvrir la fenêtre."],
+      ["Partage et exports", "Publiez une note par un lien GitHub non répertorié, ou exportez-la en HTML, PDF ou Markdown."],
+    ],
+    vues: [
+      ["tableaux", "Un tableau Markdown affiché en grille, avec du code et de la mise en forme dans les cellules", "Les tableaux s'éditent comme une grille"],
+      ["actions", "La vue des actions ouvertes : chaque case non cochée avec sa personne, son échéance et sa note", "Les actions de toutes vos notes, par échéance"],
+    ],
+    scriptTitre: "Vos scripts peuvent y écrire aussi",
+    script: "Le programme répond à des commandes, en JSON, que Carnet soit ouvert ou non. Aucun port n'est ouvert.",
+    scriptCode: `carnet capture "rappeler Paul pour le devis"
+df -h | carnet journal --stdin
+carnet search hébergement --space pro
+carnet sync`,
+    scriptLien: "Toutes les commandes (en anglais)",
+    obsidianTitre: "Vous venez d'Obsidian ?",
+    obsidian: [
+      "Carnet copie votre coffre dans un nouvel espace, sans jamais modifier l'original. Les liens, les tags et l'en-tête des notes sont gardés ; les images, les modèles et les notes quotidiennes sont adaptés.",
+      "À la fin, un bilan liste ce qui est à vérifier. Les requêtes Dataview et les modèles Templater ne sont pas convertis.",
+    ],
+    obsidianLien: "Ce qui est converti, en détail",
+    obsidianVue: ["import-obsidian-bilan", "Le bilan de l'import d'un coffre Obsidian : notes, images, modèles, liens réécrits et une image absente du coffre"],
+    installerTitre: "Installer Carnet",
+    etapes: [
+      "Téléchargez l'archive, décompressez-la et glissez Carnet dans Applications.",
+      "Au premier lancement, macOS refuse de l'ouvrir : Carnet n'est pas signé par un développeur identifié auprès d'Apple.",
+      "Allez dans Réglages Système > Confidentialité et sécurité, puis cliquez « Ouvrir quand même ». Ce n'est à faire qu'une fois.",
+    ],
+    installerSuite: "Le code est public : vous pouvez le lire, ou compiler l'application vous-même.",
+    autresFichiers: "Autres fichiers et versions",
+    code: "Code source sur GitHub",
+    faqTitre: "Questions fréquentes",
+    faq: [
+      ["Carnet est-il gratuit ?", "Oui. Carnet est un logiciel libre, sous licence MIT, sans abonnement ni version payante."],
+      ["Faut-il un compte GitHub ?", "Non. Sans dépôt distant, vos notes et leur historique restent sur votre Mac. Pour les synchroniser, donnez l'adresse d'un dépôt Git, chez GitHub par exemple. Seul le partage d'une note par un lien demande un compte GitHub."],
+      ["Mes notes passent-elles par un serveur de Carnet ?", "Non, il n'y en a pas, et l'application n'a aucune télémétrie. Elle contacte votre dépôt, et GitHub pour chercher une nouvelle version (désactivable) ou partager une note à votre demande."],
+      ["Quelle différence avec Obsidian ?", "Les deux travaillent sur des fichiers Markdown locaux. Dans Carnet, la synchronisation Git, le chiffrement, la détection de secrets et les tableaux sont intégrés. En contrepartie, il n'a ni extensions ni application mobile."],
+      ["Carnet marche-t-il sous Windows ?", "Oui, en version d'essai, sous Windows 10 et 11. L'export PDF et la lecture du Calendrier n'y sont pas encore."],
+    ],
+    pied: { sync: "Synchroniser plusieurs Mac", cli: "Ligne de commande", nouveautes: "Nouveautés", licence: "Licence MIT", legal: "Mentions légales", traceur: "Ce site n'utilise ni cookie ni outil de mesure." },
+    sommaire: "Sur cette page",
+    nav: "Navigation principale",
+    passer: "Aller au contenu",
+  },
+
+  en: {
+    titre: "Carnet: Markdown notes for Mac, synced with Git",
+    description:
+      "Free, open source Markdown note-taking app for Mac and Windows: plain files on your disk, synced with Git, with encryption built in.",
+    menu: { fonctions: "Features", obsidian: "Coming from Obsidian", guide: "Guide", autre: "Français" },
+    h1: "Your notes in Markdown, synced with Git",
+    chapeau:
+      "Carnet is a note-taking app for technical jobs. Your notes stay plain files on your Mac, and Git carries them to the others. No account to create, no extension to install.",
+    telecharger: "Download for Mac",
+    telechargerNote: "Free and open source. Apple Silicon Mac, macOS 12 or later.",
+    windows: "Trial version for Windows",
+    demoAide: "Hover over or tap a line: the Markdown comes back, as it does in Carnet.",
+    demo: [
+      ["h", "# Atlas server switchover", "Atlas server switchover"],
+      ["p", "Follows [[Atlas check-in]], window **Saturday 6 a.m.**", "Follows <a>Atlas check-in</a>, window <strong>Saturday 6 a.m.</strong>"],
+      ["c", "- [x] Trial copy checked", "Trial copy checked"],
+      ["a", "- [ ] @camille warn the teams (2026-12-18)", "@camille warn the teams (2026-12-18)"],
+      ["a", "- [ ] @paul run `rsync` again, cold", "@paul run <code>rsync</code> again, cold"],
+      ["q", "> We can roll back until noon.", "We can roll back until noon."],
+    ],
+    capture: ["accueil-en", "Carnet on a Mac: the example space, with its folders in the sidebar and its home note open"],
+    fichiersTitre: "Files on your disk, in a repository you own",
+    fichiers: [
+      "A space is a folder, a note is an `.md` file. You can open them with any editor, today or in ten years.",
+      "Carnet commits, pulls and pushes with Git, to the repository you choose. If a note changed on two Macs, it shows both versions and lets you pick.",
+      "Turn on encryption and the content reaches the repository unreadable, while nothing changes on your Mac. The key stays in the Keychain.",
+    ],
+    surMac: "On your Mac",
+    surDepot: "In the repository, encrypted space",
+    noteClaire: "# Decision: hosting Atlas\n\nWe keep two servers, with a backup\nchecked every night.\n\n- [ ] @camille close the old access",
+    secretTitre: "A password pasted by mistake does not leave",
+    secret:
+      "Carnet recognizes tokens, private keys, connection strings and passwords. The line is highlighted as you type, and the push stays blocked until you have decided.",
+    secretLignes: ["server: sql-atlas-02", "password: North-4721-quay", "port: 1433"],
+    secretEtat: "Push blocked: secret detected",
+    fonctionsTitre: "What you need every day, already there",
+    fonctions: [
+      ["Tables", "Edit cells as in a grid, sort, paste from Excel. The file keeps a clean Markdown table."],
+      ["Code and diagrams", "Highlighted SQL, PowerShell, Bash, Python, JSON and YAML, with a copy button. Mermaid blocks are shown as diagrams."],
+      ["Open actions", "Every unchecked box in a single view, by due date and by person. A morning notification reminds you of the day's."],
+      ["Meetings", "A shortcut creates the note of the meeting in progress from Calendar, with its participants, then prepares the email summary."],
+      ["Links and backlinks", "Type `[[` to link two notes. Each note shows the ones that mention it, and renaming fixes the links."],
+      ["Search and palette", "Cmd+K opens a note or runs a command. Full-text search covers all your spaces."],
+      ["Journal and capture", "Cmd+J opens today's note. From the menu bar, you can write down an idea without opening the window."],
+      ["Sharing and exports", "Publish a note through an unlisted GitHub link, or export it as HTML, PDF or Markdown."],
+    ],
+    vues: [],
+    scriptTitre: "Your scripts can write there too",
+    script: "The program answers commands, in JSON, whether Carnet is open or not. No port is opened.",
+    scriptCode: `carnet capture "call Paul back about the quote"
+df -h | carnet journal --stdin
+carnet search hosting --space work
+carnet sync`,
+    scriptLien: "All the commands",
+    obsidianTitre: "Coming from Obsidian?",
+    obsidian: [
+      "Carnet copies your vault into a new space and never changes the original. Links, tags and note headers are kept; images, templates and daily notes are adapted.",
+      "At the end, a report lists what needs a look. Dataview queries and Templater templates are not converted.",
+    ],
+    obsidianLien: "What is converted, in detail",
+    obsidianVue: null,
+    installerTitre: "Install Carnet",
+    etapes: [
+      "Download the archive, unzip it and drag Carnet into Applications.",
+      "At first launch, macOS refuses to open it: Carnet is not signed by a developer identified with Apple.",
+      "Go to System Settings > Privacy & Security, then click \"Open Anyway\". You only have to do this once.",
+    ],
+    installerSuite: "The code is public: you can read it, or build the app yourself.",
+    autresFichiers: "Other files and versions",
+    code: "Source code on GitHub",
+    faqTitre: "Frequently asked questions",
+    faq: [
+      ["Is Carnet free?", "Yes. Carnet is open source software under the MIT license, with no subscription and no paid version."],
+      ["Do I need a GitHub account?", "No. Without a remote repository, your notes and their history stay on your Mac. To sync them, give the address of a Git repository, on GitHub for example. Only sharing a note by link requires a GitHub account."],
+      ["Do my notes go through a Carnet server?", "No, there is none, and the app has no telemetry. It contacts your repository, and GitHub to check for a new version (can be turned off) or to share a note when you ask."],
+      ["How is it different from Obsidian?", "Both work on local Markdown files. In Carnet, Git sync, encryption, secret detection and tables are built in. On the other hand, it has no plugins and no mobile app."],
+      ["Does Carnet work on Windows?", "Yes, as a trial version, on Windows 10 and 11. PDF export and reading the Calendar are not there yet."],
+    ],
+    pied: { sync: "Sync several Macs", cli: "Command line", nouveautes: "Changelog", licence: "MIT license", legal: "Legal notice", traceur: "This site uses no cookies and no analytics." },
+    sommaire: "On this page",
+    nav: "Main navigation",
+    passer: "Skip to content",
+  },
+};
+
+/** Pages tirées de la documentation du dépôt. `paire` relie les deux langues d'une même page. */
+export const PAGES = [
+  { langue: "fr", paire: "guide", source: "docs/guide.md", url: "/guide/", titre: "Guide de Carnet : mode d'emploi complet", description: "Mode d'emploi de Carnet : éditeur Markdown, tableaux, diagrammes, import d'un coffre Obsidian, synchronisation Git, chiffrement, modèles et raccourcis." },
+  { langue: "en", paire: "guide", source: "docs/guide.en.md", url: "/en/guide/", titre: "Carnet guide: the complete user manual", description: "How to use Carnet: Markdown editor, tables, diagrams, importing an Obsidian vault, Git sync, encryption, templates and keyboard shortcuts." },
+  { langue: "fr", paire: "sync", source: "docs/synchronisation.md", url: "/synchronisation/", titre: "Synchroniser ses notes Markdown sur plusieurs Mac avec Git", description: "Pas à pas : créer un dépôt privé, relier Carnet sur le premier Mac, retrouver ses notes sur le second, avec ou sans chiffrement." },
+  { langue: "en", paire: "sync", source: "docs/synchronisation.en.md", url: "/en/sync/", titre: "Sync Markdown notes across several Macs with Git", description: "Step by step: create a private repository, connect Carnet on the first Mac and find your notes on the second, with or without encryption." },
+  { langue: "en", paire: "cli", source: "docs/cli.md", url: "/en/command-line/", titre: "Carnet command line: notes from your scripts", description: "Reference of the Carnet command line: read, write, search and sync Markdown notes from a script, with answers in JSON." },
+  { langue: "fr", paire: "nouveautes", source: "CHANGELOG.md", url: "/nouveautes/", titre: "Nouveautés de Carnet, version par version", description: "Le journal des modifications de Carnet : nouvelles fonctions, corrections et sécurité, version par version." },
+  { langue: "en", paire: "nouveautes", source: "CHANGELOG.en.md", url: "/en/changelog/", titre: "Carnet changelog, version by version", description: "The Carnet changelog: new features, fixes and security, version by version." },
+  { langue: "fr", paire: "legal", source: "site/pages/mentions-legales.md", url: "/mentions-legales/", titre: "Mentions légales et confidentialité - Carnet", description: "Éditeur et hébergeur du site de Carnet, et ce qu'il fait de vos données : ni cookie, ni mesure d'audience." },
+  { langue: "en", paire: "legal", source: "site/pages/legal.md", url: "/en/legal/", titre: "Legal notice and privacy - Carnet", description: "Publisher and host of the Carnet site, and what it does with your data: no cookies, no analytics." },
+];

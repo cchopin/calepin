@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import capacites from "../../src-tauri/capabilities/default.json";
 import configuration from "../../src-tauri/tauri.conf.json";
 import controle from "../../.github/workflows/controle.yml?raw";
+import site from "../../.github/workflows/site.yml?raw";
 import windows from "../../.github/workflows/windows.yml?raw";
 
 const INTERFACE = Object.entries(import.meta.glob<string>(["../**/*.ts", "../**/*.svelte"], { query: "?raw", import: "default", eager: true }))
@@ -92,7 +93,7 @@ describe("sécurité de la configuration", () => {
   });
 
   it("épingle les actions des flux GitHub par leur empreinte", () => {
-    for (const flux of [controle, windows]) {
+    for (const flux of [controle, site, windows]) {
       const actions = [...flux.matchAll(/uses:\s*(\S+)/g)].map((t) => t[1]);
       expect(actions.length).toBeGreaterThan(0);
       for (const action of actions) expect(action).toMatch(/@[0-9a-f]{40}$/);

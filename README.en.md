@@ -10,6 +10,8 @@ Carnet is a macOS note-taking app designed for technical jobs: database administ
 
 Carnet comes in two versions, French and English: download the one you want, and change the language later in the settings if you wish. The other screenshots on this page show the French version.
 
+Website: [carnet.tely.info](https://carnet.tely.info/en/)
+
 ## Why Carnet
 
 - **Your notes belong to you.** They are plain `.md` files in folders. They can be read with any editor, today and in ten years.
@@ -103,6 +105,8 @@ At first launch, open the **example space** (link on the welcome screen, or the 
 |---|---|
 | ![The import window: the vault, the name of the space and its folder](docs/captures/import-obsidian.png) | ![The import report: notes, images, templates, rewritten links and one image missing from the vault](docs/captures/import-obsidian-bilan.png) |
 
+What is converted and what is not is detailed in the [guide](docs/guide.en.md#importing-an-obsidian-vault).
+
 ## Install
 
 You need an Apple Silicon Mac running macOS 12 or later.
@@ -121,7 +125,7 @@ A first port exists for Windows 10 and 11 (64-bit). It passes the automated test
 2. Download the portable archive (`Carnet.exe`, nothing to install) or the installer. The files whose name ends with `-en` are the English version.
 3. At first launch, Windows warns that the publisher is unknown: "More info", then "Run anyway".
 
-Still missing on Windows: PDF export and reading the Calendar. Details are in the [guide](docs/guide.md#carnet-sous-windows) (in French).
+Still missing on Windows: PDF export and reading the Calendar. Details are in the [guide](docs/guide.en.md#carnet-on-windows).
 
 ## Build it yourself
 
@@ -136,15 +140,15 @@ npm run tauri build                     # the French version
 
 ## Going further
 
-The detailed documentation is in French for now; the example space covers the same ground in English.
-
-- [Syncing across several Macs](docs/synchronisation.md): the setup step by step, from the first Mac to the second.
-- [Full guide](docs/guide.md): how each feature works, shortcuts, where the data is, tests.
+- [Syncing across several Macs](docs/synchronisation.en.md): the setup step by step, from the first Mac to the second.
+- [Full guide](docs/guide.en.md): how each feature works, shortcuts, where the data is, tests.
 - [Command line](docs/cli.md): the reference of the API for scripts.
-- [Changelog](CHANGELOG.md).
-- [Project rules](docs/regles.md) (in French): security and code quality, and how they are checked.
+- [Changelog](CHANGELOG.en.md).
+- [Project rules](docs/regles.en.md): security and code quality, and how they are checked.
 
 Carnet is written in Rust and TypeScript, with Tauri 2, Svelte 5 and CodeMirror 6. The code, its comments and its identifiers are in French.
+
+The website is built by `node site/construire.mjs`: its home page is in `site/`, the rest comes from `docs/`.
 
 ## License
 

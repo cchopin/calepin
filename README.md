@@ -8,6 +8,8 @@ Carnet est une application macOS de prise de notes pensée pour les métiers tec
 
 ![Carnet : une note de projet avec un tableau et un diagramme, la barre latérale et ses dossiers](docs/captures/projet.png)
 
+Site : [carnet.tely.info](https://carnet.tely.info/)
+
 ## Pourquoi Carnet
 
 - **Vos notes vous appartiennent.** Ce sont de simples fichiers `.md` dans des dossiers. Ils restent lisibles avec n'importe quel éditeur, aujourd'hui comme dans dix ans.
@@ -144,6 +146,8 @@ CARNET_LANGUE=en npm run tauri build    # la version anglaise
 - [Règles du projet](docs/regles.md) : sécurité et qualité du code, et comment elles sont vérifiées.
 
 Carnet est écrit en Rust et en TypeScript, avec Tauri 2, Svelte 5 et CodeMirror 6.
+
+Le site est construit par `node site/construire.mjs` : sa page d'accueil est dans `site/`, le reste vient de `docs/`.
 
 ## Licence
 
