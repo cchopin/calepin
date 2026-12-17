@@ -1,6 +1,6 @@
 # Carnet compared with Obsidian, Notion, Capacities, Logseq and Joplin
 
-> **Comparison made on December 17, 2026.** Software evolves, and so do prices: check each tool's site before you choose. This page is written by the publisher of Carnet, and the sources are at the bottom.
+> **Comparison made on December 17, 2026** by the publisher of Carnet, based on the [sources](#sources) listed below. These tools change quickly: features and prices may have changed since then.
 
 ## The table
 
