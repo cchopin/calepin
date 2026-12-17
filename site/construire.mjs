@@ -118,6 +118,7 @@ ${corps}
 <footer>
 <nav aria-label="Documentation">
 <a href="${pageDe(langue, "guide").url}">${t.menu.guide}</a>
+<a href="${pageDe(langue, "alternatives").url}">${t.comparer}</a>
 <a href="${pageDe(langue, "sync").url}">${p.sync}</a>
 <a href="${pageDe(langue, "cli").url}">${p.cli}</a>
 <a href="${pageDe(langue, "nouveautes").url}">${p.nouveautes}</a>
@@ -240,7 +241,7 @@ ${t.vues.length ? `<div class="vues">${t.vues.map(([nom, alt, legende]) => `<fig
 </section>
 
 <section class="bloc${t.obsidianVue ? " cote" : ""}" id="obsidian">
-<div><h2>${t.obsidianTitre}</h2>${t.obsidian.map((p) => `<p>${p}</p>`).join("")}<p><a href="${guide}#${langue === "fr" ? "importer-un-coffre-obsidian" : "importing-an-obsidian-vault"}">${t.obsidianLien}</a></p></div>
+<div><h2>${t.obsidianTitre}</h2>${t.obsidian.map((p) => `<p>${p}</p>`).join("")}<p><a href="${guide}#${langue === "fr" ? "importer-un-coffre-obsidian" : "importing-an-obsidian-vault"}">${t.obsidianLien}</a></p><p><a href="${pageDe(langue, "alternatives").url}">${t.comparer}</a></p></div>
 ${t.obsidianVue ? image(t.obsidianVue, "(min-width: 900px) 550px, 92vw") : ""}
 </section>
 
