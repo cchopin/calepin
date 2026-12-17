@@ -136,6 +136,19 @@ function ligneDemo([genre, source, rendu], rang) {
   return `<div class="ligne ${genre}${rang === 3 ? " active" : ""}" tabindex="0"><span class="rendu">${coche}<span>${rendu}</span></span><span class="source" aria-hidden="true">${ech(source)}</span></div>`;
 }
 
+/** Illustration du partage : le bouton de Carnet, puis la page que voit le destinataire. */
+function pagePartagee(t) {
+  const { titre, texte, tableau, cases } = t.partagePage;
+  const [entetes, ...lignes] = tableau;
+  return `<div class="partage">
+<p class="etat"><span class="pastille">${t.partageBouton}</span><span>${t.partageCopie}</span></p>
+<div class="navigateur"><p class="adresse">gist.github.com/${t.partageCompte}/5d41f0c8e7</p>
+<div class="contenu"><p class="titre">${titre}</p><p>${texte}</p>
+<table><thead><tr>${entetes.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${lignes.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
+${cases.map(([genre, c]) => `<p class="tache"><i class="case${genre === "c" ? " faite" : ""}"></i>${c}</p>`).join("")}</div></div>
+</div>`;
+}
+
 function accueil(langue) {
   const t = TEXTES[langue];
   const url = ACCUEILS[langue];
@@ -167,6 +180,11 @@ tN4w+Yb7JpE2mUoH9sLxRfGd
 \u00d8x\u00b2\u2260k\u00a7\u00fe7\u00bf\u00c6z\u0192\u00b1Q\u00f0\u221e4\u00a5v\u00ac
 p\u00e6\u2202\u00d09\u00a4\u00df\u00b5u\u00de\u00a3W\u00f82\u2206</pre></figure>
 </div>
+</section>
+
+<section class="bloc cote" id="${langue === "fr" ? "partage" : "sharing"}">
+<div><h2>${t.partageTitre}</h2>${t.partage.map((p) => `<p>${p}</p>`).join("")}<p><a href="${guide}#${langue === "fr" ? "partage-par-un-lien" : "sharing-by-link"}">${t.partageLien}</a></p></div>
+${pagePartagee(t)}
 </section>
 
 <section class="bloc cote">

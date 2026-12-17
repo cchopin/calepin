@@ -90,6 +90,15 @@ pre { overflow-x: auto; line-height: 1.6; margin: 0; }
 .cote > * { min-width: 0; }
 .cote h2 { margin-bottom: 1rem; }
 .cote > img, .vues img { border-radius: 10px; }
+.etat { display: flex; align-items: center; gap: .9rem; margin: 0 0 .9rem; font-size: .95rem; color: var(--discret); }
+.pastille { background: var(--couverture); color: #fff; font-weight: 600; padding: .35rem .95rem; border-radius: 8px; }
+.navigateur { border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; }
+.navigateur .adresse { margin: 0; max-width: none; background: var(--creux); padding: .7rem 1.5rem; font: .88rem var(--mono); color: var(--discret); overflow-wrap: anywhere; }
+.contenu { --papier: var(--fond); padding: 1.4rem 1.5rem 1.6rem; }
+.contenu p { margin: 0 0 1rem; }
+.contenu .titre { font-size: 1.4rem; font-weight: 700; letter-spacing: -.02em; margin-bottom: .6rem; }
+.contenu table { margin-bottom: 1.1rem; }
+.contenu .tache { display: flex; align-items: center; gap: .6rem; margin: .4rem 0 0; }
 .secret { border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; }
 .secret pre { padding: 1.4rem 1.5rem; line-height: 2; }
 .secret mark { background: var(--alerte-fond); color: inherit; padding: .2em .4em; margin-left: -.4em; border-radius: 4px; }
