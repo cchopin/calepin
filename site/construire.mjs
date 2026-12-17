@@ -80,6 +80,7 @@ function gabarit({ langue, url, titre, description, versions, corps, donnees, cl
 <title>${ech(titre)}</title>
 <meta name="description" content="${ech(description)}">
 ${indexer ? `<link rel="canonical" href="${SITE}${url}">\n${alternatives.join("\n")}` : '<meta name="robots" content="noindex">'}
+${indexer ? `<link rel="alternate" type="text/markdown" href="${SITE}${url}index.md">` : ""}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Carnet">
 <meta property="og:title" content="${ech(titre)}">
@@ -148,6 +149,27 @@ function pagePartagee(t) {
 <figure><svg viewBox="0 0 480 130" role="img" aria-label="${legende}"><path class="grille" d="M0 32.5H480M0 65H480M0 97.5H480"/><path class="aire" d="M0 112L48 106 96 109 144 84 192 38 240 24 288 31 336 27 384 70 432 103 480 108V130H0Z"/><path class="courbe" d="M0 112L48 106 96 109 144 84 192 38 240 24 288 31 336 27 384 70 432 103 480 108"/></svg><figcaption>${legende}</figcaption></figure>
 ${cases.map(([genre, c]) => `<p class="tache"><i class="case${genre === "c" ? " faite" : ""}"></i>${c}</p>`).join("")}</div></div>
 </div>`;
+}
+
+/** L'accueil en Markdown, pour les outils qui préfèrent le texte à la page. */
+function accueilMarkdown(langue) {
+  const t = TEXTES[langue];
+  const fr = langue === "fr";
+  const liste = (textes) => textes.map((p) => `- ${p}`).join("\n");
+  const page = (paire) => SITE + pageDe(langue, paire).url;
+  return [
+    `# Carnet${fr ? " :" : ":"} ${t.h1}`,
+    t.chapeau,
+    `${t.telechargerNote} [${t.telecharger}](${archiveMac(langue)}), [${t.windows}](${DEPOT}/releases/latest), [${t.code}](${DEPOT}).`,
+    `## ${t.fichiersTitre}`, liste(t.fichiers),
+    `## ${t.partageTitre}`, liste(t.partage),
+    `## ${t.secretTitre}`, t.secret,
+    `## ${t.fonctionsTitre}`, t.fonctions.map(([nom, texte]) => `- **${nom}**${fr ? " :" : ":"} ${texte}`).join("\n"),
+    `## ${t.scriptTitre}`, t.script, "```sh\n" + t.scriptCode + "\n```", `[${t.scriptLien}](${page("cli")})`,
+    `## ${t.obsidianTitre}`, t.obsidian.join("\n\n"), `[${t.obsidianLien}](${page("guide")})`,
+    `## ${t.installerTitre}`, t.etapes.map((e, i) => `${i + 1}. ${e}`).join("\n"),
+    `## ${t.faqTitre}`, ...t.faq.flatMap(([q, r]) => [`### ${q}`, r]),
+  ].join("\n\n") + "\n";
 }
 
 function accueil(langue) {
@@ -227,8 +249,7 @@ ${t.obsidianVue ? image(t.obsidianVue, "(min-width: 900px) 550px, 92vw") : ""}
 ${t.faq.map(([q, r]) => `<details><summary><h3>${q}</h3></summary><p>${r}</p></details>`).join("\n")}
 </section>`;
 
-  const donnees = {
-    "@context": "https://schema.org",
+  const application = {
     "@type": "SoftwareApplication",
     name: "Carnet",
     description: t.description,
@@ -243,6 +264,14 @@ ${t.faq.map(([q, r]) => `<details><summary><h3>${q}</h3></summary><p>${r}</p></d
     inLanguage: ["fr", "en"],
     offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
   };
+  const site = { "@type": "WebSite", name: "Carnet", url: `${SITE}/`, inLanguage: ["fr", "en"] };
+  const questions = {
+    "@type": "FAQPage",
+    inLanguage: langue,
+    mainEntity: t.faq.map(([q, r]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: r } })),
+  };
+  const donnees = { "@context": "https://schema.org", "@graph": [application, site, questions] };
+  ecrire(`${url}index.md`, accueilMarkdown(langue));
   ecrire(url, gabarit({ langue, url, titre: t.titre, description: t.description, versions: ACCUEILS, corps, donnees }));
 }
 
@@ -264,10 +293,21 @@ function lien(href, source) {
   return `${DEPOT}/blob/main/${cible}`;
 }
 
+/** Texte d'une page de documentation, ses liens relatifs remplacés par des adresses complètes. */
+function markdownAbsolu(texte, source) {
+  // Le code (blocs et passages entre accents graves) est reconnu en premier et laissé tel quel.
+  return texte.replace(/^```[\s\S]*?^```|(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)|\]\(([^)\s]+)\)/gm, (trouve, _accents, href) => {
+    if (!href) return trouve;
+    const cible = lien(href, source);
+    return `](${cible.startsWith("#") ? SITE + PAGES.find((p) => p.source === source).url + cible : cible.startsWith("/") ? SITE + cible : cible})`;
+  });
+}
+
 function documentation(page) {
   const t = TEXTES[page.langue];
   // Le choix de langue du fichier fait double emploi avec le menu du site.
   const texte = readFileSync(join(racine, page.source), "utf8").replace(/^(\*\*Français\*\* \||\[Français\]).*\n/m, "");
+  ecrire(`${page.url}index.md`, markdownAbsolu(texte, page.source));
   const sommaire = [];
   const vues = new Map();
   const marked = new Marked({
@@ -327,5 +367,28 @@ const adresses = groupes.flatMap((g) =>
   Object.values(g).map((u) => `<url><loc>${SITE}${u}</loc>${Object.entries(g).map(([l, a]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${SITE}${a}"/>`).join("")}</url>`),
 );
 ecrire("/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${adresses.join("\n")}\n</urlset>\n`);
+const resume = (l) => [
+  `- [${TEXTES[l].h1}](${SITE}${ACCUEILS[l]}index.md): ${TEXTES[l].description}`,
+  ...PAGES.filter((p) => p.langue === l).map((p) => `- [${p.titre}](${SITE}${p.url}index.md): ${p.description}`),
+].join("\n");
+ecrire("/llms.txt", `# Carnet
+
+> ${TEXTES.en.description}
+
+Carnet (French for "notebook") is a desktop app for macOS (Apple Silicon) and Windows 10/11, under the MIT license. It is available in English and in French. It has no plugins, no mobile app and no server of its own: notes are Markdown files synced through a Git repository chosen by the user.
+
+## English
+
+${resume("en")}
+
+## Français
+
+${resume("fr")}
+
+## Optional
+
+- [Source code](${DEPOT}): Rust and TypeScript, with Tauri 2, Svelte 5 and CodeMirror 6.
+- [Releases](${DEPOT}/releases): downloads for macOS and Windows.
+`);
 ecrire("/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 process.stdout.write(`${adresses.length} pages dans ${sortie}\n`);
