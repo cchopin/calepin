@@ -65,7 +65,7 @@
 <section class="vue" aria-labelledby="titre-actions">
   <header>
     <h1 id="titre-actions">{tr("Actions ouvertes")}</h1>
-    <span class="compte">{visibles.length}{visibles.length === dansLeFiltre ? "" : ` sur ${dansLeFiltre}`}</span>
+    <span class="compte">{visibles.length === dansLeFiltre ? visibles.length : tr("{0} sur {1}", visibles.length, dansLeFiltre)}</span>
     <span class="pousse"></span>
     <select aria-label={tr("Espace")} bind:value={filtres.espace}>
       <option value={null}>{tr("Tous les espaces")}</option>
