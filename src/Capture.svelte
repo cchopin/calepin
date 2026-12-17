@@ -6,8 +6,11 @@
   import * as api from "./lib/api";
 
   const CLE_ESPACE = "capture-espace";
+  const CLE_BROUILLON = "capture-brouillon";
 
-  let texte = $state("");
+  // Le texte en cours traverse le rechargement qui suit un changement de langue.
+  let texte = $state(sessionStorage.getItem(CLE_BROUILLON) ?? "");
+  sessionStorage.removeItem(CLE_BROUILLON);
   let espaces = $state<api.Espace[]>([]);
   let espace = $state("");
   let erreur = $state<string | null>(null);
@@ -59,6 +62,10 @@
     void preparer();
     const ecoutes = [
       listen("capture-ouverte", () => void preparer()),
+      listen("langue-changee", () => {
+        sessionStorage.setItem(CLE_BROUILLON, texte);
+        location.reload();
+      }),
       // Un clic ailleurs referme la fenêtre ; le texte en cours est gardé pour la prochaine fois.
       getCurrentWindow().onFocusChanged(({ payload: active }) => {
         if (!active) fermer();

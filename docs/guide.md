@@ -220,12 +220,11 @@ Menu Carnet > « Réglages... » (Cmd+,) :
 
 ### Langue
 
-Carnet est publié en deux versions, française et anglaise : interface, menus, messages d'erreur, modèles fournis et espace d'exemple. Sur la page des versions, les fichiers dont le nom finit par `-en` sont la version anglaise. La langue est d'abord celle de la version installée ; les réglages (Cmd+,) permettent ensuite de choisir « Français » ou « English », et le choix prend effet au prochain lancement.
+Carnet contient le français et l'anglais : interface, menus, messages d'erreur, modèles fournis et espace d'exemple. Au premier lancement, il prend la langue du système, ou l'anglais si le système n'est ni en français ni en anglais. Le menu Carnet > Langue et les réglages (Cmd+,) permettent de choisir « Français », « English » ou « Langue du système ». Le changement est immédiat : Carnet enregistre les notes ouvertes et recharge la fenêtre.
 
-- Chaque version se met à jour avec l'archive de sa langue, quel que soit le réglage.
+- Jusqu'à la 0.5.13, Carnet était publié en deux versions, une par langue. En passant à la version unique, Carnet garde la langue choisie dans les réglages ; sans choix, il la reconnaît aux espaces par défaut ou à l'espace d'exemple, et sinon suit le système.
 - En anglais, les espaces par défaut s'appellent `work`, `personal` et `other` au lieu de `pro`, `perso` et `autres`. Les espaces déjà créés gardent leur nom.
-- Pour compiler la version anglaise : `CARNET_LANGUE=en npm run tauri build`.
-
+- Les boîtes de dialogue de macOS, comme le choix d'un dossier, suivent la langue du système.
 - Les notes ne sont jamais traduites : seuls les textes de l'application changent.
 - Les modèles fournis portent un nom par langue (« réunion » et « meeting », par exemple). Un modèle que vous avez modifié reste tel quel dans son espace.
 - En anglais, les notes de réunion vont dans le dossier `Meetings`. Si l'espace a déjà un dossier `Réunions` et pas de dossier `Meetings`, Carnet continue d'y ranger les notes, et inversement.
@@ -332,7 +331,7 @@ carnet sync
 - **Écrire** : `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete` (vers la corbeille).
 - **Synchroniser** : `status`, `sync`. Un conflit ou un secret trouvé arrête la commande, et se règle dans Carnet.
 
-Les noms des commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais dans les deux versions de Carnet : un script écrit pour l'une marche avec l'autre. `carnet help` résume les commandes. La référence complète, en anglais, avec le format de chaque réponse, les erreurs et des exemples, est dans [cli.md](cli.md).
+Les noms des commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais quelle que soit la langue de Carnet : un script marche partout. `carnet help` résume les commandes. La référence complète, en anglais, avec le format de chaque réponse, les erreurs et des exemples, est dans [cli.md](cli.md).
 
 ### Raccourcis
 

@@ -85,6 +85,19 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .build()
 }
 
+/// Remet l'icône, son menu et la fenêtre de capture dans la langue en cours.
+pub fn traduire(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(icone) = app.tray_by_id(ICONE_BARRE) {
+        icone.set_menu(Some(menu(app)?))?;
+        icone.set_tooltip(Some(t("Carnet : capture rapide")))?;
+    }
+    if let Some(fenetre) = fenetre(app) {
+        fenetre.set_title(t("Capture rapide"))?;
+        fenetre.emit("langue-changee", ())?;
+    }
+    Ok(())
+}
+
 pub fn installer(app: &AppHandle) -> tauri::Result<()> {
     // Fenêtre créée cachée dès le lancement : elle s'affiche ensuite sans délai.
     WebviewWindowBuilder::new(app, FENETRE, WebviewUrl::App("index.html".into()))

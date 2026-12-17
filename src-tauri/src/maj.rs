@@ -53,16 +53,7 @@ pub fn plus_recente(candidate: &str, actuelle: &str) -> bool {
 
 /// Suffixe des archives que Carnet sait installer sur ce système.
 pub fn cible() -> Option<&'static str> {
-    cible_de(crate::langue::ORIGINE)
-}
-
-/// La version anglaise se met à jour avec l'archive anglaise, quel que soit le réglage de langue.
-fn cible_de(origine: crate::langue::Langue) -> Option<&'static str> {
-    let nom = match origine {
-        crate::langue::Langue::Fr => "macos-arm64",
-        crate::langue::Langue::En => "macos-arm64-en",
-    };
-    (cfg!(target_os = "macos") && cfg!(target_arch = "aarch64")).then_some(nom)
+    (cfg!(target_os = "macos") && cfg!(target_arch = "aarch64")).then_some("macos-arm64")
 }
 
 /// Lit la réponse de GitHub sur la dernière version. `None` si elle n'est pas plus récente.
@@ -306,20 +297,17 @@ mod tests {
         assert_eq!(empreinte(&fichier).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 
+    /// L'archive « -en » n'est publiée que pour les versions anglaises d'avant la 0.6.
     #[test]
-    fn la_version_anglaise_prend_l_archive_anglaise() {
+    fn ignore_l_archive_des_anciennes_versions_anglaises() {
         let mut reponse = reponse("0.6.0");
-        let anglaise = json!({
+        let ancienne = json!({
             "name": "Carnet-0.6.0-macos-arm64-en.zip",
             "browser_download_url": "https://github.com/cchopin/calepin/releases/download/v0.6.0/Carnet-0.6.0-macos-arm64-en.zip",
             "digest": format!("sha256:{}", "cd".repeat(32)),
         });
-        reponse["assets"].as_array_mut().unwrap().push(anglaise);
-        let archive = lire(&reponse, "0.5.5", Some("macos-arm64-en")).unwrap().archive.unwrap();
-        assert!(archive.url.ends_with("-macos-arm64-en.zip"));
-        assert_eq!(archive.empreinte, "cd".repeat(32));
-        if let Some(cible) = cible_de(crate::langue::Langue::En) {
-            assert_eq!(cible, "macos-arm64-en");
-        }
+        reponse["assets"].as_array_mut().unwrap().insert(0, ancienne);
+        let archive = lire(&reponse, "0.5.13", Some("macos-arm64")).unwrap().archive.unwrap();
+        assert!(archive.url.ends_with("-macos-arm64.zip"));
     }
 }

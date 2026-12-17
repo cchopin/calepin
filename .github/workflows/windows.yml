@@ -28,23 +28,17 @@ jobs:
       - name: Tests Rust
         working-directory: src-tauri
         run: cargo test --no-fail-fast
-      # Deux versions sont publiées : la française, puis l'anglaise (CARNET_LANGUE=en).
-      - name: Compilation et archives, en français puis en anglais
+      - name: Compilation et archives
         shell: pwsh
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force sortie | Out-Null
-          foreach ($langue in "fr", "en") {
-            $suffixe = if ($langue -eq "en") { "-en" } else { "" }
-            $env:CARNET_LANGUE = $langue
-            Remove-Item -Recurse -Force src-tauri/target/release/bundle/nsis -ErrorAction SilentlyContinue
-            npm run tauri build -- --bundles nsis
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Copy-Item src-tauri/target/release/carnet.exe sortie/Carnet.exe
-            Compress-Archive -Path sortie/Carnet.exe -DestinationPath "sortie/Carnet-$version-windows-x64-portable$suffixe.zip"
-            Copy-Item src-tauri/target/release/bundle/nsis/*.exe "sortie/Carnet-$version-windows-x64-installation$suffixe.exe"
-            Remove-Item sortie/Carnet.exe
-          }
+          npm run tauri build -- --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item src-tauri/target/release/carnet.exe sortie/Carnet.exe
+          Compress-Archive -Path sortie/Carnet.exe -DestinationPath "sortie/Carnet-$version-windows-x64-portable.zip"
+          Copy-Item src-tauri/target/release/bundle/nsis/*.exe "sortie/Carnet-$version-windows-x64-installation.exe"
+          Remove-Item sortie/Carnet.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: carnet-windows

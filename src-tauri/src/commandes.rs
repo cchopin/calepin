@@ -121,6 +121,25 @@ pub fn langue_interface() -> &'static str {
     crate::langue::actuelle().code()
 }
 
+/// Change la langue de l'interface : « fr », « en » ou « systeme ». Les menus suivent tout de
+/// suite ; l'interface se recharge si la langue renvoyée n'est pas la sienne.
+#[tauri::command]
+pub fn definir_langue(app: AppHandle, etat: State<'_, Etat>, reglage: String) -> Resultat<&'static str> {
+    if !crate::langue::reglage_valide(&reglage) {
+        return Err(Erreur::message("langue inconnue"));
+    }
+    etat.modifier(|c| {
+        c.langue = Some(reglage.clone());
+        Ok(())
+    })?;
+    crate::langue::definir(crate::langue::voulue(&reglage));
+    // Même sans changement de langue : la coche du menu doit revenir sur le bon choix.
+    if let Err(e) = crate::menu::installer(&app).and_then(|()| crate::barre_menus::traduire(&app)) {
+        eprintln!("menus non traduits : {e}");
+    }
+    Ok(crate::langue::actuelle().code())
+}
+
 fn non_vide(valeur: Option<String>) -> Option<String> {
     valeur.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
@@ -641,8 +660,6 @@ pub struct Reglages {
     lancement_session: bool,
     rappel_actions: bool,
     verifier_versions: bool,
-    /// « fr », « en », ou rien pour garder la langue de la version installée.
-    langue: Option<String>,
 }
 
 /// Enregistre les réglages généraux. Le raccourci global est rebranché tout de suite ; s'il est
@@ -657,12 +674,7 @@ pub fn definir_reglages(app: AppHandle, etat: State<'_, Etat>, reglages: Reglage
         lancement_session,
         rappel_actions,
         verifier_versions,
-        langue,
     } = reglages;
-    let langue = non_vide(langue);
-    if langue.as_deref().is_some_and(|l| !crate::langue::reglage_valide(l)) {
-        return Err(Erreur::message("langue inconnue"));
-    }
     if !(1..=240).contains(&inactivite_minutes) {
         return Err(Erreur::message("le délai d'inactivité va de 1 à 240 minutes"));
     }
@@ -685,7 +697,6 @@ pub fn definir_reglages(app: AppHandle, etat: State<'_, Etat>, reglages: Reglage
         }
     }
     crate::lancement::appliquer(lancement_session)?;
-    // La langue change au prochain lancement : l'interface ouverte reste cohérente d'ici là.
     etat.modifier(|c| {
         if let Some(id) = &espace_reunions {
             c.espace(id)?;
@@ -696,7 +707,6 @@ pub fn definir_reglages(app: AppHandle, etat: State<'_, Etat>, reglages: Reglage
         c.lancement_session = lancement_session;
         c.rappel_actions = rappel_actions;
         c.verifier_versions = verifier_versions;
-        c.langue = langue.clone();
         Ok(())
     })
 }

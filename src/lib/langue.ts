@@ -6,6 +6,8 @@ import { ERREURS_EN } from "./langues/erreurs-en";
 import { s } from "./plateforme";
 
 export type Langue = "fr" | "en";
+/** Choix de l'utilisateur : une langue, ou celle du système. */
+export type ReglageLangue = Langue | "systeme";
 
 let langue: Langue = "fr";
 

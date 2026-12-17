@@ -10,7 +10,7 @@ import type { EntreeMenu } from "./editeur/tableau";
 import { aplatir, compterDues, jour } from "./actions";
 import { borneLargeur, LARGEUR_BARRE, ongletsAFermer, type Portee } from "./onglets";
 import { ajouterRecent, lireLieux, Parcours, type Lieu } from "./navigation";
-import { tr } from "./langue";
+import { langueActuelle, tr, type ReglageLangue } from "./langue";
 
 export interface Onglet {
   id: number;
@@ -63,8 +63,8 @@ export const etat = $state({
   /** Envoyer le matin une notification des actions du jour et en retard. */
   rappelActions: true,
   verifierVersions: true,
-  /** Réglage de langue : « fr », « en », ou `null` tant que rien n'a été choisi. */
-  langue: null as string | null,
+  /** Réglage de langue : une langue, ou celle du système. */
+  langue: "systeme" as ReglageLangue,
   /** Version plus récente trouvée sur GitHub. */
   miseAJour: null as api.MiseAJour | null,
   dialogueMiseAJour: false,
@@ -263,7 +263,7 @@ function appliquerConfig(config: api.Config) {
   etat.lancementSession = config.lancement_session;
   etat.rappelActions = config.rappel_actions;
   etat.verifierVersions = config.verifier_versions;
-  etat.langue = config.langue ?? null;
+  etat.langue = config.langue ?? "systeme";
   etat.espaceReunions = config.espace_reunions;
   const actif = config.espaces.find((e) => e.id === config.espace_actif) ?? config.espaces[0];
   etat.espaceActif = actif?.id ?? null;
@@ -599,6 +599,23 @@ async function ecrire(id: number) {
 
 export async function enregistrerTout() {
   await Promise.all(etat.onglets.map((o) => enregistrer(o.id)));
+}
+
+// --- Langue ---
+
+/**
+ * Change la langue de l'interface. Ses textes sont calculés au chargement : la page est
+ * rechargée, une fois les notes enregistrées, et retrouve ses onglets comme à un lancement.
+ */
+export async function changerLangue(reglage: ReglageLangue) {
+  await enregistrerTout();
+  // Une note qui ne s'enregistre pas serait perdue au rechargement : l'erreur est affichée, et le
+  // réglage en cours est redonné pour que la coche du menu revienne à sa place.
+  if (etat.onglets.some((o) => o.modifie)) reglage = etat.langue;
+  const langue = await essayer(() => api.definirLangue(reglage));
+  if (!langue) return;
+  etat.langue = reglage;
+  if (langue !== langueActuelle()) location.reload();
 }
 
 // --- Notes de réunion ---
@@ -1226,6 +1243,7 @@ const FAMILLES: [string, (suite: string) => void][] = [
       if (etat.actif !== null && etat.vue === "notes") pont.plier(genre);
     },
   ],
+  ["langue-", (reglage) => void changerLangue(reglage as ReglageLangue)],
   ["exporter-", (format) => void import("./exports").then((m) => m.exporterNote(format as "html" | "pdf" | "md"))],
 ];
 

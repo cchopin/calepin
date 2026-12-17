@@ -2,6 +2,12 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
+## À venir
+
+- Une seule application pour le français et l'anglais. Au premier lancement, Carnet prend la langue du système ; le menu Carnet > Langue et les réglages permettent d'en changer, sans relancer. Qui avait la version anglaise garde l'anglais.
+- Interface en anglais : le compteur des actions ouvertes et le bouton qui montre la source d'un diagramme sont traduits.
+- macOS : la demande d'accès au Calendrier est traduite en anglais.
+
 ## 0.5.13 - 2026-12-16
 
 - Import d'un coffre Obsidian (menu du nom de l'espace, palette ou écran de bienvenue) : les notes et les fichiers sont copiés dans un nouvel espace, les images, les inclusions, les modèles et les notes quotidiennes sont adaptés à Carnet, et un bilan liste ce qui est à vérifier. Le coffre n'est jamais modifié.

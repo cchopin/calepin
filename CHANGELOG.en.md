@@ -2,6 +2,12 @@
 
 [Français](CHANGELOG.md) | **English**
 
+## Unreleased
+
+- A single app for French and English. At first launch, Carnet takes the language of the system; the Carnet > Language menu and the settings let you change it, without restarting. Whoever had the English version keeps English.
+- Interface in English: the open actions counter and the button that shows the source of a diagram are translated.
+- macOS: the request for access to the Calendar is translated into English.
+
 ## 0.5.13 - 2026-12-16
 
 - Import of an Obsidian vault (space name menu, palette or welcome screen): notes and files are copied into a new space, images, embeds, templates and daily notes are adapted to Carnet, and a report lists what needs a look. The vault is never changed.

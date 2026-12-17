@@ -16,7 +16,7 @@ Site : [carnet.tely.info](https://carnet.tely.info/)
 - **Git fait la synchronisation.** Chaque espace est un dépôt : historique complet, retour en arrière, plusieurs Mac, sans service tiers.
 - **Rien ne sort sans vous.** Aucune télémétrie, aucun serveur. Les seuls accès réseau sont celui de Git vers le dépôt que vous avez choisi, celui de GitHub quand vous décidez de partager une note par un lien, et la recherche d'une nouvelle version sur GitHub au lancement, qui se désactive dans les réglages.
 - **Tout au clavier.** Une palette de commandes, des raccourcis pour chaque geste, et l'aide qui les rappelle.
-- **En français ou en anglais.** Carnet se télécharge dans l'une ou l'autre langue : interface, menus, modèles et espace d'exemple. La langue se change ensuite dans les réglages.
+- **En français ou en anglais.** Interface, menus, modèles et espace d'exemple suivent la langue du système, et un menu permet d'en changer à tout moment.
 
 ## Ce que vous pouvez faire
 
@@ -90,7 +90,7 @@ carnet sync                                        # commit, récupération et e
 - **Synchroniser** : `status`, `sync`, avec la détection de secrets et le chiffrement de l'espace. Un conflit arrête la commande et se règle dans Carnet.
 - **Garde-fous** : les commandes ne touchent qu'aux notes et aux dossiers des espaces, jamais à `.git`, aux réglages ni aux pièces jointes, et refusent un espace chiffré dont la clé manque.
 
-Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais dans les deux versions de Carnet. `carnet help` les résume ; la [référence](docs/cli.md) décrit chaque commande et le format de sa réponse.
+Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais quelle que soit la langue de Carnet. `carnet help` les résume ; la [référence](docs/cli.md) décrit chaque commande et le format de sa réponse.
 
 ## Essayer en cinq minutes
 
@@ -110,7 +110,7 @@ Ce qui est converti et ce qui ne l'est pas est détaillé dans le [guide](docs/g
 
 Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
 
-1. Téléchargez l'archive de la [dernière version](https://github.com/cchopin/calepin/releases/latest) : `Carnet-<version>-macos-arm64.zip` pour la version française, `Carnet-<version>-macos-arm64-en.zip` pour la version anglaise.
+1. Téléchargez l'archive de la [dernière version](https://github.com/cchopin/calepin/releases/latest) : `Carnet-<version>-macos-arm64.zip`.
 2. Décompressez-la et glissez `Carnet.app` dans Applications.
 3. Au premier lancement, macOS refuse d'ouvrir l'application, car elle n'est pas signée par un développeur identifié. Autorisez-la dans Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
 
@@ -121,7 +121,7 @@ Carnet propose ensuite de créer vos premiers espaces, d'ouvrir un dossier de no
 Un premier portage existe pour Windows 10 et 11 (64 bits). Il passe les tests automatiques sur Windows, mais il est jeune : attendez-vous à des défauts d'aspect.
 
 1. Installez [Git pour Windows](https://git-scm.com/download/win), dont Carnet se sert pour synchroniser.
-2. Téléchargez l'archive portable (`Carnet.exe`, rien à installer) ou l'installateur. Les fichiers dont le nom finit par `-en` sont la version anglaise.
+2. Téléchargez l'archive portable (`Carnet.exe`, rien à installer) ou l'installateur.
 3. Au premier lancement, Windows prévient que l'éditeur est inconnu : « Informations complémentaires », puis « Exécuter quand même ».
 
 Ce qui manque encore sous Windows : l'export PDF et la lecture du Calendrier. Le détail est dans le [guide](docs/guide.md#carnet-sous-windows).
@@ -133,8 +133,7 @@ Il faut Rust, Node.js 20 ou plus récent et les outils en ligne de commande Xcod
 ```sh
 npm install
 npm run tauri dev      # lancer en développement
-npm run tauri build    # produire Carnet.app, en français
-CARNET_LANGUE=en npm run tauri build    # la version anglaise
+npm run tauri build    # produire Carnet.app
 ```
 
 ## Aller plus loin

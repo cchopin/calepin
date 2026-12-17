@@ -2,17 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- Interface en français : les boîtes de dialogue du système suivent. -->
+  <!-- Les boîtes de dialogue du système sont en français ou en anglais, selon macOS. Textes traduits dans `macos/`. -->
   <key>CFBundleDevelopmentRegion</key>
-  <string>fr</string>
+  <string>en</string>
   <key>CFBundleLocalizations</key>
   <array>
+    <string>en</string>
     <string>fr</string>
   </array>
   <key>NSCalendarsFullAccessUsageDescription</key>
-  <string>Carnet lit vos réunions du moment pour préremplir les notes de réunion.</string>
+  <string>Carnet reads your current meetings to prefill the meeting notes.</string>
   <key>NSCalendarsUsageDescription</key>
-  <string>Carnet lit vos réunions du moment pour préremplir les notes de réunion.</string>
+  <string>Carnet reads your current meetings to prefill the meeting notes.</string>
   <key>CFBundleAllowMixedLocalizations</key>
   <true/>
 </dict>

@@ -674,7 +674,7 @@ pub fn lancer_si_demande() -> Option<i32> {
     let resultat = (|| -> Resultat<Reponse> {
         // La configuration est seulement lue : une commande ne change ni les espaces ni les réglages.
         let config = config::charger(&config::dossier_config()?)?;
-        langue::definir(langue::voulue(config.langue.as_deref(), langue::ORIGINE));
+        langue::definir(langue::voulue(&config.reglage_langue()));
         executer(&mots, &config, &mut std::io::stdin().lock())
     })();
     Some(match resultat {

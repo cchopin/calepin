@@ -24,7 +24,9 @@ const ACCUEILS = { fr: "/", en: "/en/" };
 const ech = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const enLigne = (t) => ech(t).replace(/`([^`]+)`/g, "<code>$1</code>");
 const fichier = (nom) => `${DEPOT}/releases/download/v${version}/${nom}`;
-const archiveMac = (l) => fichier(`Carnet-${version}-macos-arm64${l === "en" ? "-en" : ""}.zip`);
+/** Jusqu'à la 0.5.13, chaque langue avait ses fichiers ; ensuite, une seule application contient les deux. */
+const suffixe = (l) => (l === "en" && version.startsWith("0.5.") ? "-en" : "");
+const archiveMac = (l) => fichier(`Carnet-${version}-macos-arm64${suffixe(l)}.zip`);
 const pageDe = (langue, paire) => PAGES.find((p) => p.paire === paire && p.langue === langue) ?? PAGES.find((p) => p.paire === paire);
 
 /** Espaces insécables du français, hors code et hors balises. */
@@ -251,8 +253,8 @@ ${t.obsidianVue ? image(t.obsidianVue, "(min-width: 900px) 550px, 92vw") : ""}
 <div class="fichiers">
 <a class="bouton" href="${archiveMac(langue)}">${t.telecharger}</a>
 <p id="windows">${t.windows}</p>
-<a href="${fichier(`Carnet-${version}-windows-x64-installation${langue === "en" ? "-en" : ""}.exe`)}">${langue === "fr" ? "Installateur" : "Installer"} (.exe)</a>
-<a href="${fichier(`Carnet-${version}-windows-x64-portable${langue === "en" ? "-en" : ""}.zip`)}">${langue === "fr" ? "Version portable" : "Portable version"} (.zip)</a>
+<a href="${fichier(`Carnet-${version}-windows-x64-installation${suffixe(langue)}.exe`)}">${langue === "fr" ? "Installateur" : "Installer"} (.exe)</a>
+<a href="${fichier(`Carnet-${version}-windows-x64-portable${suffixe(langue)}.zip`)}">${langue === "fr" ? "Version portable" : "Portable version"} (.zip)</a>
 <a href="${DEPOT}/releases">${t.autresFichiers}</a>
 </div>
 </section>

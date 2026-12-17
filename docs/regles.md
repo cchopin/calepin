@@ -75,7 +75,7 @@ Les droits accordés à l'interface, et leur raison :
 ## Textes de l'interface
 
 - Pas de tiret long, pas d'émoticône, majuscule seulement à la première lettre.
-- Les commandes pour les scripts sont en anglais dans les deux versions (noms, options, clés du JSON, messages d'erreur, aide), pour qu'un script marche partout. Le code reste en français : les clés sont traduites à la sortie (`cli.rs`) et les erreurs par la table de l'interface, `src/lib/langues/erreurs-en.json`, que Rust lit aussi.
+- Les commandes pour les scripts sont en anglais dans les deux langues (noms, options, clés du JSON, messages d'erreur, aide), pour qu'un script marche partout. Le code reste en français : les clés sont traduites à la sortie (`cli.rs`) et les erreurs par la table de l'interface, `src/lib/langues/erreurs-en.json`, que Rust lit aussi.
 - Tout texte passe par `tr("...")`, le français servant de clé, et a sa traduction dans `src/lib/langues/en.ts`.
 
 Vérifié par `regles.test.ts` et `langue.test.ts`.

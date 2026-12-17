@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::erreur::{Erreur, Resultat};
+use crate::langue::Langue;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Espace {
@@ -44,7 +45,8 @@ pub struct Config {
     /// Au lancement, Carnet demande à GitHub s'il existe une version plus récente.
     #[serde(default = "oui")]
     pub verifier_versions: bool,
-    /// Langue de l'interface : « fr » ou « en ». Absente : celle de la version installée.
+    /// Langue de l'interface : « fr », « en » ou « systeme ». Absente d'une configuration écrite
+    /// avant la 0.6 : voir `reglage_langue`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub langue: Option<String>,
 }
@@ -78,6 +80,26 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Réglage de langue en vigueur. Jusqu'à la 0.5, Carnet était publié en deux versions, une par
+    /// langue, et la configuration ne disait pas laquelle était installée. Les espaces que chacune
+    /// créait le disent : qui avait la version anglaise la garde, même sur un système en français.
+    /// Sans indice, ou avec des indices contraires, la langue est celle du système.
+    pub fn reglage_langue(&self) -> String {
+        if let Some(reglage) = &self.langue {
+            return reglage.clone();
+        }
+        let creee_en = |langue: Langue| {
+            let noms = crate::espaces::par_defaut(langue);
+            self.espaces.iter().any(|e| noms.contains(&e.nom.as_str()) || e.nom == crate::exemple::nom(langue))
+        };
+        match (creee_en(Langue::Fr), creee_en(Langue::En)) {
+            (true, false) => Langue::Fr.code(),
+            (false, true) => Langue::En.code(),
+            _ => crate::langue::SYSTEME,
+        }
+        .to_string()
+    }
+
     pub fn espace(&self, id: &str) -> Resultat<&Espace> {
         self.espaces
             .iter()
@@ -172,6 +194,28 @@ mod tests {
         };
         enregistrer(d.path(), &config).unwrap();
         assert_eq!(charger(d.path()).unwrap(), config);
+    }
+
+    #[test]
+    fn une_config_sans_langue_garde_celle_de_la_version_d_avant() {
+        let reglage = |langue: Option<&str>, noms: &[&str]| {
+            let espaces = noms
+                .iter()
+                .map(|nom| Espace { id: nom.to_string(), nom: nom.to_string(), chemin: "/tmp".into(), distant: None, icone: None })
+                .collect();
+            Config { espaces, langue: langue.map(str::to_string), ..Config::default() }.reglage_langue()
+        };
+        assert_eq!(reglage(None, &["work", "personal", "other"]), "en");
+        assert_eq!(reglage(None, &["pro", "Altair"]), "fr");
+        assert_eq!(reglage(None, &["Example"]), "en");
+        assert_eq!(reglage(None, &["Exemple"]), "fr");
+        // Aucun indice, ou des indices contraires : la langue du système.
+        assert_eq!(reglage(None, &[]), "systeme");
+        assert_eq!(reglage(None, &["Notes"]), "systeme");
+        assert_eq!(reglage(None, &["pro", "work"]), "systeme");
+        // Un choix enregistré n'est jamais deviné.
+        assert_eq!(reglage(Some("systeme"), &["pro"]), "systeme");
+        assert_eq!(reglage(Some("en"), &["pro"]), "en");
     }
 
     #[test]

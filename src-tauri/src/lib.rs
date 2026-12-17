@@ -40,9 +40,11 @@ use commandes::Etat;
 /// Prépare l'application au lancement : configuration, langue, espaces, raccourci, menus.
 fn preparer(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let dossier_config = config::dossier_config()?;
-    let (config, ecartee) = config::charger_ou_ecarter(&dossier_config);
-    // Langue de l'interface : celle du réglage, sinon celle de la version installée.
-    langue::definir(langue::voulue(config.langue.as_deref(), langue::ORIGINE));
+    let (mut config, ecartee) = config::charger_ou_ecarter(&dossier_config);
+    // Le réglage déduit est retenu : il sera écrit avec la prochaine modification.
+    let reglage = config.reglage_langue();
+    langue::definir(langue::voulue(&reglage));
+    config.langue = Some(reglage);
     if let Some(ecartee) = ecartee {
         annoncer_configuration_ecartee(app, &ecartee);
     }
@@ -70,7 +72,7 @@ fn preparer(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     rappel::surveiller(app.clone());
     barre_menus::installer(app)?;
-    app.set_menu(menu::construire(app)?)?;
+    menu::installer(app)?;
     app.on_menu_event(|app, evenement| menu::relayer(app, evenement.id().as_ref()));
     Ok(())
 }
@@ -112,6 +114,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commandes::lire_config,
             commandes::langue_interface,
+            commandes::definir_langue,
             commandes::ajouter_espace,
             commandes::importer_obsidian,
             commandes::creer_espaces_par_defaut,

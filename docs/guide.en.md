@@ -98,7 +98,7 @@ Only folders and `.md` files are shown. Hidden items and `assets` folders are no
 
 Each space is a local Git repository, with or without a remote repository. Carnet uses the `git` of the system.
 
-- **Automatic**: at launch, each space fetches the remote repository (rebase). After 5 minutes without a change, and on closing, changes are saved in a commit and then pushed. The commit message is in French in both versions: `notes: mise à jour du YYYY-MM-DD HH:MM`. The delay is set in the settings (Cmd+,).
+- **Automatic**: at launch, each space fetches the remote repository (rebase). After 5 minutes without a change, and on closing, changes are saved in a commit and then pushed. The commit message is in French in both languages: `notes: mise à jour du YYYY-MM-DD HH:MM`. The delay is set in the settings (Cmd+,).
 - **On demand**: File menu > Sync now (Cmd+Shift+S), or a click on the indicator.
 - **Indicator**, at the top right: up to date, local changes, syncing, error, conflict, push blocked by a secret, or "Saved on this Mac" when the space has no remote repository. Hovering gives the details, right-clicking the other actions.
 - **Remote repository**: File menu > Remote repository, or the "Remote repository" field of the assistant that adds a space. With an address, the assistant clones the repository if the folder is empty; otherwise it links the existing folder to the repository and merges the notes from both sides.
@@ -161,7 +161,7 @@ Cmd+Shift+M, even when Carnet is in the background, or File menu > Meeting note.
 - If a note with the same title exists at an earlier date, a "Previous meeting" link leads to it.
 - **Space**: the space named "work" (or "pro"), otherwise the displayed space. The settings (Cmd+,) let you choose another one.
 - **Shortcut**: it can be changed or removed in the settings (Cmd+,), with immediate effect. Note that Cmd+Shift+M is also the microphone shortcut in Teams; as long as Carnet is open, Carnet receives it.
-- **Template**: a `.carnet/modeles/meeting.md` file in the space replaces the built-in template. Variables, in French in both versions: `{{date}}`, `{{heure}}` (time), `{{titre}}` (title), `{{participants}}`, `{{lien_teams}}` (Teams link), `{{precedente}}` (previous meeting). A line whose Teams link or previous meeting is empty disappears.
+- **Template**: a `.carnet/modeles/meeting.md` file in the space replaces the built-in template. Variables, in French in both languages: `{{date}}`, `{{heure}}` (time), `{{titre}}` (title), `{{participants}}`, `{{lien_teams}}` (Teams link), `{{precedente}}` (previous meeting). A line whose Teams link or previous meeting is empty disappears.
 - **Access to Calendar**: macOS asks for it at first use. If you refuse, the note is blank; access can be restored in System Settings > Privacy & Security > Calendars. Carnet only reads, and only the events of the moment.
 
 ### Open actions
@@ -224,12 +224,11 @@ Carnet menu > "Settings..." (Cmd+,):
 
 ### Language
 
-Carnet is published in two versions, French and English: interface, menus, error messages, built-in templates and example space. On the releases page, the files whose name ends with `-en` are the English version. The language is at first that of the installed version; the settings (Cmd+,) then let you choose "Français" or "English", and the choice takes effect at the next launch.
+Carnet includes both French and English: interface, menus, error messages, built-in templates and example space. At first launch, it takes the language of the system, or English if the system is in neither French nor English. The Carnet > Language menu and the settings (Cmd+,) let you choose "Français", "English" or "System language". The change is immediate: Carnet saves the open notes and reloads the window.
 
-- Each version updates itself with the archive of its language, whatever the setting.
+- Up to 0.5.13, Carnet was published in two versions, one per language. When moving to the single version, Carnet keeps the language chosen in the settings; without a choice, it recognizes it from the default spaces or the example space, and otherwise follows the system.
 - In English, the default spaces are called `work`, `personal` and `other` instead of `pro`, `perso` and `autres`. Spaces already created keep their name.
-- To build the English version: `CARNET_LANGUE=en npm run tauri build`.
-
+- macOS dialogs, such as choosing a folder, follow the language of the system.
 - Notes are never translated: only the texts of the app change.
 - The built-in templates have one name per language ("réunion" and "meeting", for example). A template you have changed stays as it is in its space.
 - In English, meeting notes go to the `Meetings` folder. If the space already has a `Réunions` folder and no `Meetings` folder, Carnet keeps filing the notes there, and vice versa.
@@ -285,7 +284,7 @@ Templates are Markdown files kept in `.carnet/modeles/` of a space, and they can
 - **Creating from a template**: the arrow next to the "New note" button, right-clicking a folder ("New note from a template..."), the File menu or the palette.
 - **Default template of a folder**: right-click the folder, "Default template...". Every note created in this folder or its subfolders gets it (for example the incident template for `Incidents/`). The palette also offers "Default template of the space...". These choices are recorded in `.carnet/reglages.json`, so they are synced with the space.
 - **Editing or creating a template**: "Edit a template..." in the palette. A built-in template is first copied into the space; typing a new name creates a template.
-- **Variables**, in French in both versions: `{{titre}}` (title), `{{date}}`, `{{heure}}` (time), and for meeting notes `{{participants}}`, `{{lien_teams}}` (Teams link), `{{precedente}}` (previous meeting). A line whose Teams link or previous meeting is empty disappears.
+- **Variables**, in French in both languages: `{{titre}}` (title), `{{date}}`, `{{heure}}` (time), and for meeting notes `{{participants}}`, `{{lien_teams}}` (Teams link), `{{precedente}}` (previous meeting). A line whose Teams link or previous meeting is empty disappears.
 
 ### History of a note
 
@@ -336,7 +335,7 @@ carnet sync
 - **Write**: `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete` (to the trash).
 - **Sync**: `status`, `sync`. A conflict or a secret found stops the command, and is settled in Carnet.
 
-The names of the commands, their options, the JSON keys and the error messages are in English in both versions of Carnet: a script written for one works with the other. `carnet help` summarizes the commands. The full reference, with the format of each answer, the errors and examples, is in [cli.md](cli.md).
+The names of the commands, their options, the JSON keys and the error messages are in English whatever the language of Carnet: a script works everywhere. `carnet help` summarizes the commands. The full reference, with the format of each answer, the errors and examples, is in [cli.md](cli.md).
 
 ### Shortcuts
 
@@ -424,8 +423,7 @@ npm run tauri dev
 ### Producing the app
 
 ```sh
-CARNET_LANGUE=en npm run tauri build    # the English version
-npm run tauri build                     # the French version
+npm run tauri build
 ```
 
 The app is produced in `src-tauri/target/release/bundle/macos/Carnet.app`, with an ad hoc signature.

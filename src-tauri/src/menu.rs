@@ -1,8 +1,8 @@
 //! Barre de menus, dans la langue de l'interface. Les entrées propres à Carnet sont relayées
 //! à l'interface par l'événement `menu`.
 
-use tauri::menu::{AboutMetadata, Menu, MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
-use tauri::{AppHandle, Emitter, Wry};
+use tauri::menu::{AboutMetadata, CheckMenuItemBuilder, Menu, MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::langue::tr as t;
 
@@ -20,7 +20,12 @@ fn raccourci(app: &AppHandle, id: &str, libelle: &str, touches: &str) -> tauri::
     MenuItemBuilder::with_id(id, libelle).accelerator(touches).build(app)
 }
 
-pub fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+/// Met en place la barre de menus, ou la remplace quand la langue change.
+pub fn installer(app: &AppHandle) -> tauri::Result<()> {
+    app.set_menu(construire(app)?).map(|_| ())
+}
+
+fn construire(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     MenuBuilder::new(app)
         .items(&[
             &application(app)?,
@@ -40,6 +45,7 @@ fn application(app: &AppHandle) -> Sousmenu {
         .item(&PredefinedMenuItem::about(app, Some(t("À propos de Carnet")), Some(AboutMetadata::default()))?)
         .separator()
         .item(&raccourci(app, "reglages", t("Réglages..."), "CmdOrCtrl+,")?)
+        .item(&langues(app)?)
         .separator()
         .item(&PredefinedMenuItem::hide(app, Some(t("Masquer Carnet")))?)
         .item(&PredefinedMenuItem::hide_others(app, Some(t("Masquer les autres")))?)
@@ -47,6 +53,21 @@ fn application(app: &AppHandle) -> Sousmenu {
         .separator()
         // Entrée propre à Carnet : les notes sont enregistrées et synchronisées avant de quitter.
         .item(&raccourci(app, "quitter", t("Quitter Carnet"), "CmdOrCtrl+Q")?)
+        .build()
+}
+
+/// Choix de la langue. « Français » et « English » restent écrits dans leur langue : chacun
+/// retrouve la sienne, même depuis une interface qu'il ne lit pas.
+fn langues(app: &AppHandle) -> Sousmenu {
+    let reglage = app.state::<crate::commandes::Etat>().config.lock().unwrap().reglage_langue();
+    let choix = |code: &str, libelle: &str| {
+        CheckMenuItemBuilder::with_id(format!("langue-{code}"), libelle).checked(reglage == code).build(app)
+    };
+    SubmenuBuilder::new(app, t("Langue"))
+        .item(&choix(crate::langue::SYSTEME, t("Langue du système"))?)
+        .separator()
+        .item(&choix("fr", "Français")?)
+        .item(&choix("en", "English")?)
         .build()
 }
 

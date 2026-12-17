@@ -74,7 +74,7 @@ The permissions granted to the interface, and their reason:
 ## Interface texts
 
 - No em dash, no emoticon, a capital on the first letter only.
-- The commands for scripts are in English in both editions (names, options, JSON keys, error messages, help), so that a script works everywhere. The code stays in French: the keys are translated on output (`cli.rs`) and the errors through the table of the interface, `src/lib/langues/erreurs-en.json`, which Rust reads too.
+- The commands for scripts are in English in both languages (names, options, JSON keys, error messages, help), so that a script works everywhere. The code stays in French: the keys are translated on output (`cli.rs`) and the errors through the table of the interface, `src/lib/langues/erreurs-en.json`, which Rust reads too.
 - Every text goes through `tr("...")`, with the French text as the key, and has its translation in `src/lib/langues/en.ts`.
 
 Checked by `regles.test.ts` and `langue.test.ts`.

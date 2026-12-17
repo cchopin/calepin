@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { langueActuelle, touches, tr } from "../langue";
+  import { touches, tr, type ReglageLangue } from "../langue";
   import * as api from "../api";
-  import { etat } from "../etat.svelte";
+  import { changerLangue, etat } from "../etat.svelte";
   import { depuisFrappe, lisible } from "../raccourcis";
 
   let minutes = $state(etat.inactiviteMinutes);
@@ -10,7 +10,7 @@
   let lancement = $state(etat.lancementSession);
   let rappel = $state(etat.rappelActions);
   let versions = $state(etat.verifierVersions);
-  let langue = $state(etat.langue ?? langueActuelle());
+  let langue = $state<ReglageLangue>(etat.langue);
   /** Vrai pendant qu'on attend la frappe du nouveau raccourci. */
   let saisie = $state(false);
   let enCours = $state(false);
@@ -53,7 +53,6 @@
         lancementSession: lancement,
         rappelActions: rappel,
         verifierVersions: versions,
-        langue,
       });
       etat.inactiviteMinutes = config.inactivite_minutes;
       etat.raccourciReunion = config.raccourci_reunion;
@@ -61,8 +60,8 @@
       etat.lancementSession = config.lancement_session;
       etat.rappelActions = config.rappel_actions;
       etat.verifierVersions = config.verifier_versions;
-      etat.langue = config.langue ?? null;
       fermer();
+      if (langue !== etat.langue) await changerLangue(langue);
     } catch (e) {
       erreur = typeof e === "string" ? e : String(e);
     } finally {
@@ -139,11 +138,12 @@
     <label>
       {tr("Langue")}
       <select bind:value={langue}>
+        <option value="systeme">{tr("Langue du système")}</option>
         <option value="fr">Français</option>
         <option value="en">English</option>
       </select>
     </label>
-    <p>{tr("La langue change au prochain lancement de Carnet.")}</p>
+    <p>{tr("Le changement est immédiat. Vos notes ne sont pas traduites.")}</p>
 
     {#if erreur}<p class="erreur" role="alert">{erreur}</p>{/if}
     <div class="boutons">

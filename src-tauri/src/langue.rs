@@ -31,29 +31,34 @@ impl Langue {
     }
 }
 
-/// Langue d'origine de cette version de Carnet. Carnet est publié en deux versions, française
-/// et anglaise : la seconde est compilée avec `CARNET_LANGUE=en`.
-pub const ORIGINE: Langue = origine(option_env!("CARNET_LANGUE"));
+/// Réglage « langue du système » : l'interface suit la langue de macOS ou de Windows.
+pub const SYSTEME: &str = "systeme";
 
-const fn origine(variable: Option<&str>) -> Langue {
-    match variable {
-        Some(v) if matches!(v.as_bytes(), b"en") => Langue::En,
-        _ => Langue::Fr,
-    }
-}
-
-/// Réglage de langue valide : « fr » ou « en ».
+/// Réglage de langue valide : « fr », « en » ou « systeme ».
 pub fn reglage_valide(reglage: &str) -> bool {
-    matches!(reglage, "fr" | "en")
+    matches!(reglage, "fr" | "en" | SYSTEME)
 }
 
-/// Langue à retenir : celle du réglage s'il y en a un, sinon `origine`, celle de la version installée.
-pub fn voulue(reglage: Option<&str>, origine: Langue) -> Langue {
+/// Langue que demande un réglage. Tout ce qui n'est ni « fr » ni « en » suit le système.
+pub fn voulue(reglage: &str) -> Langue {
     match reglage {
-        Some("fr") => Langue::Fr,
-        Some("en") => Langue::En,
-        _ => origine,
+        "fr" => Langue::Fr,
+        "en" => Langue::En,
+        _ => preferee(sys_locale::get_locales()),
     }
+}
+
+/// Première langue que Carnet connaît parmi celles du système, de la préférée à la dernière
+/// (« fr-CA », « en_GB »...). Anglais si aucune n'est connue.
+fn preferee(langues: impl Iterator<Item = String>) -> Langue {
+    langues
+        .filter_map(|etiquette| match etiquette.split(['-', '_']).next()?.to_lowercase().as_str() {
+            "fr" => Some(Langue::Fr),
+            "en" => Some(Langue::En),
+            _ => None,
+        })
+        .next()
+        .unwrap_or(Langue::En)
 }
 
 /// Texte dans la langue en cours. Un texte sans traduction reste en français.
@@ -123,6 +128,8 @@ fn anglais(texte: &str) -> Option<&'static str> {
         "Masquer les autres" => "Hide Others",
         "Tout afficher" => "Show All",
         "Quitter Carnet" => "Quit Carnet",
+        "Langue" => "Language",
+        "Langue du système" => "System language",
         // Fichier
         "Fichier" => "File",
         "Nouvelle note" => "New note",
@@ -218,19 +225,23 @@ mod tests {
     }
 
     #[test]
-    fn le_reglage_prime_sur_la_version_installee() {
-        assert_eq!(voulue(Some("en"), Langue::Fr), Langue::En);
-        assert_eq!(voulue(Some("fr"), Langue::En), Langue::Fr);
+    fn un_choix_prime_sur_la_langue_du_systeme() {
+        assert_eq!(voulue("en"), Langue::En);
+        assert_eq!(voulue("fr"), Langue::Fr);
+        assert!(reglage_valide(SYSTEME) && !reglage_valide("de") && !reglage_valide(""));
     }
 
     #[test]
-    fn sans_reglage_la_langue_est_celle_de_la_version() {
-        assert_eq!(voulue(None, Langue::Fr), Langue::Fr);
-        assert_eq!(voulue(None, Langue::En), Langue::En);
-        assert_eq!(voulue(Some("xx"), Langue::En), Langue::En);
-        assert_eq!(origine(Some("en")), Langue::En);
-        assert_eq!(origine(Some("fr")), Langue::Fr);
-        assert_eq!(origine(None), Langue::Fr);
+    fn la_langue_du_systeme_est_la_premiere_connue() {
+        let preferee = |langues: &[&str]| preferee(langues.iter().map(|l| l.to_string()));
+        assert_eq!(preferee(&["fr-FR", "en-US"]), Langue::Fr);
+        assert_eq!(preferee(&["en-GB", "fr-FR"]), Langue::En);
+        assert_eq!(preferee(&["de-CH", "fr-CH", "en-US"]), Langue::Fr);
+        assert_eq!(preferee(&["fr"]), Langue::Fr);
+        assert_eq!(preferee(&["FR_ca"]), Langue::Fr);
+        // Ni français ni anglais, ou rien d'annoncé : l'anglais. « fro » n'est pas « fr ».
+        assert_eq!(preferee(&["ja-JP", "fro"]), Langue::En);
+        assert_eq!(preferee(&[]), Langue::En);
     }
 
     #[test]
