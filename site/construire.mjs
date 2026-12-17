@@ -138,13 +138,14 @@ function ligneDemo([genre, source, rendu], rang) {
 
 /** Illustration du partage : le bouton de Carnet, puis la page que voit le destinataire. */
 function pagePartagee(t) {
-  const { titre, texte, tableau, cases } = t.partagePage;
+  const { titre, texte, tableau, cases, image: legende } = t.partagePage;
   const [entetes, ...lignes] = tableau;
   return `<div class="partage">
 <p class="etat"><span class="pastille">${t.partageBouton}</span><span>${t.partageCopie}</span></p>
 <div class="navigateur"><p class="adresse">gist.github.com/${t.partageCompte}/5d41f0c8e7</p>
 <div class="contenu"><p class="titre">${titre}</p><p>${texte}</p>
 <table><thead><tr>${entetes.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${lignes.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
+<figure><svg viewBox="0 0 480 130" role="img" aria-label="${legende}"><path class="grille" d="M0 32.5H480M0 65H480M0 97.5H480"/><path class="aire" d="M0 112L48 106 96 109 144 84 192 38 240 24 288 31 336 27 384 70 432 103 480 108V130H0Z"/><path class="courbe" d="M0 112L48 106 96 109 144 84 192 38 240 24 288 31 336 27 384 70 432 103 480 108"/></svg><figcaption>${legende}</figcaption></figure>
 ${cases.map(([genre, c]) => `<p class="tache"><i class="case${genre === "c" ? " faite" : ""}"></i>${c}</p>`).join("")}</div></div>
 </div>`;
 }

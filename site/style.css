@@ -98,6 +98,12 @@ pre { overflow-x: auto; line-height: 1.6; margin: 0; }
 .contenu p { margin: 0 0 1rem; }
 .contenu .titre { font-size: 1.4rem; font-weight: 700; letter-spacing: -.02em; margin-bottom: .6rem; }
 .contenu table { margin-bottom: 1.1rem; }
+.contenu figure { margin: 0 0 1.1rem; }
+.contenu svg { display: block; width: 100%; height: auto; background: #101820; border-radius: 8px; }
+.contenu .grille { stroke: #2a3947; }
+.contenu .aire { fill: #2f5d8a; opacity: .45; }
+.contenu .courbe { fill: none; stroke: #8fbdeb; stroke-width: 2.5; stroke-linejoin: round; }
+.contenu figcaption { font-size: .9rem; color: var(--discret); margin-top: .45rem; }
 .contenu .tache { display: flex; align-items: center; gap: .6rem; margin: .4rem 0 0; }
 .secret { border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; }
 .secret pre { padding: 1.4rem 1.5rem; line-height: 2; }
