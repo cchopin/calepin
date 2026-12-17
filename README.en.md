@@ -2,7 +2,7 @@
 
 [Français](README.md) | **English**
 
-**Your notes in Markdown, on your Mac, synced by Git. Nothing else between you and your files.**
+**Your notes in Markdown, on your computer, synced by Git. Nothing else between you and your files.**
 
 Carnet is a macOS note-taking app designed for technical jobs: database administration, operations, security. Everything needed day to day is built in, with no extension to install and no account to create.
 
@@ -32,7 +32,7 @@ Website: [carnet.tely.info](https://carnet.tely.info/en/)
 
 | Tables edited like a grid | Highlighted code, ready to copy |
 |---|---|
-| ![A Markdown table shown as a grid, with code and formatting in the cells](docs/captures/tableaux.png) | ![Highlighted SQL, Bash, PowerShell and JSON code blocks](docs/captures/code.png) |
+| ![A Markdown table shown as a grid, with code and formatting in the cells](docs/captures/tableaux-en.png) | ![Highlighted SQL, Bash, PowerShell and JSON code blocks](docs/captures/code.png) |
 
 ![Two Mermaid diagrams rendered in the note: a flowchart and a sequence diagram](docs/captures/diagrammes.png)
 
@@ -57,14 +57,14 @@ Website: [carnet.tely.info](https://carnet.tely.info/en/)
 - **Daily journal** (Cmd+J), with a calendar to open or create the note of another date, and **quick capture** from the menu bar, to write down an idea without opening the window.
 - Note **templates**, per folder if needed: eleven are built in (meeting, incident, decision, project, procedure...).
 
-![The open actions view: each unchecked box with its person, its due date and its note](docs/captures/actions.png)
+![The open actions view: each unchecked box with its person, its due date and its note](docs/captures/actions-en.png)
 
 ### Sync with confidence
 
 - **Automatic sync** after a few minutes without typing and on closing, or on demand. Authentication goes through your SSH key or through a token kept in the macOS Keychain, never in plain text.
 - **Conflicts resolved in the app**, version by version, without a command line.
 - **Secret detection**: a password, a token or a connection string in a note is highlighted as you type, and the push is blocked until you have decided.
-- **Per-space encryption** with [age](https://age-encryption.org): notes stay readable on your Mac, but leave encrypted for the repository. The key lives in the Keychain.
+- **Per-space encryption** with [age](https://age-encryption.org): notes stay readable on your computer, but leave encrypted for the repository. The key lives in the Keychain.
 - **Note history**: compare two versions side by side and restore one, without losing anything.
 
 ### Share
@@ -103,7 +103,7 @@ At first launch, open the **example space** (link on the welcome screen, or the 
 
 | Choose the vault | Read the report |
 |---|---|
-| ![The import window: the vault, the name of the space and its folder](docs/captures/import-obsidian.png) | ![The import report: notes, images, templates, rewritten links and one image missing from the vault](docs/captures/import-obsidian-bilan.png) |
+| ![The import window: the vault, the name of the space and its folder](docs/captures/import-obsidian.png) | ![The import report: notes, images, templates, rewritten links and one image missing from the vault](docs/captures/import-obsidian-bilan-en.png) |
 
 What is converted and what is not is detailed in the [guide](docs/guide.en.md#importing-an-obsidian-vault).
 

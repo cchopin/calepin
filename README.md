@@ -2,7 +2,7 @@
 
 **Français** | [English](README.en.md)
 
-**Vos notes en Markdown, sur votre Mac, synchronisées par Git. Rien d'autre entre vous et vos fichiers.**
+**Vos notes en Markdown, sur votre ordinateur, synchronisées par Git. Rien d'autre entre vous et vos fichiers.**
 
 Carnet est une application macOS de prise de notes pensée pour les métiers techniques : administration de bases de données, exploitation, sécurité. Tout ce dont on a besoin au quotidien est intégré d'office, sans extension à installer ni compte à créer.
 
@@ -63,7 +63,7 @@ Site : [carnet.tely.info](https://carnet.tely.info/)
 - **Synchronisation automatique** après quelques minutes sans frappe et à la fermeture, ou à la demande. L'authentification passe par votre clé SSH ou par un token rangé dans le Trousseau de macOS, jamais en clair.
 - **Conflits résolus dans l'application**, version par version, sans ligne de commande.
 - **Détection de secrets** : un mot de passe, un token ou une chaîne de connexion dans une note est surligné pendant la frappe, et l'envoi est bloqué tant que vous n'avez pas tranché.
-- **Chiffrement par espace** avec [age](https://age-encryption.org) : les notes restent en clair sur votre Mac, mais partent chiffrées dans le dépôt. La clé vit dans le Trousseau.
+- **Chiffrement par espace** avec [age](https://age-encryption.org) : les notes restent en clair sur votre ordinateur, mais partent chiffrées dans le dépôt. La clé vit dans le Trousseau.
 - **Historique d'une note** : comparer deux versions côte à côte et en restaurer une, sans rien perdre.
 
 ### Partager
