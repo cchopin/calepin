@@ -16,6 +16,9 @@ const racine = join(ici, "..");
 const sortie = join(ici, "dist");
 // Version proposée au téléchargement : la dernière publiée (donnée par le flux GitHub), sinon celle du dépôt.
 const version = process.env.CARNET_VERSION?.replace(/^v/, "") || JSON.parse(readFileSync(join(racine, "package.json"), "utf8")).version;
+/** Date de publication de cette version, lue dans le journal des modifications. */
+const dateVersion = readFileSync(join(racine, "CHANGELOG.md"), "utf8").split("\n").find((l) => l.startsWith(`## ${version} - `))?.slice(-10);
+if (!dateVersion) throw new Error(`version ${version} absente de CHANGELOG.md`);
 const ACCUEILS = { fr: "/", en: "/en/" };
 
 const ech = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -121,6 +124,7 @@ ${corps}
 <a href="${DEPOT}">${t.code}</a>
 <a href="${DEPOT}/blob/main/LICENSE">${p.licence}</a>
 <a href="${pageDe(langue, "legal").url}">${p.legal}</a>
+<a href="${DEPOT}/issues">${p.contact}</a>
 </nav>
 <p>${p.traceur}</p>
 </footer>
@@ -149,6 +153,13 @@ function pagePartagee(t) {
 <figure><svg viewBox="0 0 480 130" role="img" aria-label="${legende}"><path class="grille" d="M0 32.5H480M0 65H480M0 97.5H480"/><path class="aire" d="M0 112L48 106 96 109 144 84 192 38 240 24 288 31 336 27 384 70 432 103 480 108V130H0Z"/><path class="courbe" d="M0 112L48 106 96 109 144 84 192 38 240 24 288 31 336 27 384 70 432 103 480 108"/></svg><figcaption>${legende}</figcaption></figure>
 ${cases.map(([genre, c]) => `<p class="tache"><i class="case${genre === "c" ? " faite" : ""}"></i>${c}</p>`).join("")}</div></div>
 </div>`;
+}
+
+/** « Version 0.5.13 du 16 décembre 2026 », avec un lien vers ce qui a changé. */
+function publiee(langue) {
+  const jour = new Intl.DateTimeFormat(langue, { dateStyle: "long", timeZone: "UTC" }).format(new Date(dateVersion));
+  const texte = TEXTES[langue].publiee.replace("{0}", version).replace("{1}", `<time datetime="${dateVersion}">${jour}</time>`);
+  return `<a href="${pageDe(langue, "nouveautes").url}">${texte}</a>`;
 }
 
 /** L'accueil en Markdown, pour les outils qui préfèrent le texte à la page. */
@@ -182,7 +193,7 @@ function accueil(langue) {
 <h1>${t.h1}</h1>
 <p class="chapeau">${t.chapeau}</p>
 <p class="gestes"><a class="bouton" href="${archiveMac(langue)}">${t.telecharger}</a><a class="second" href="#windows">${t.windows}</a></p>
-<p class="mention">${t.telechargerNote}</p>
+<p class="mention">${t.telechargerNote}<br>${publiee(langue)}</p>
 </div>
 <div class="demo">
 <div class="feuille">${t.demo.map(ligneDemo).join("\n")}</div>
@@ -258,6 +269,7 @@ ${t.faq.map(([q, r]) => `<details><summary><h3>${q}</h3></summary><p>${r}</p></d
     applicationCategory: "ProductivityApplication",
     operatingSystem: "macOS 12+, Windows 10, Windows 11",
     softwareVersion: version,
+    dateModified: dateVersion,
     downloadUrl: archiveMac(langue),
     license: `${DEPOT}/blob/main/LICENSE`,
     sameAs: DEPOT,

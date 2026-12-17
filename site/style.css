@@ -56,6 +56,7 @@ pre { overflow-x: auto; line-height: 1.6; margin: 0; }
 .second { color: #fff; }
 .mention { font-size: .92rem; color: #b9cbdc; margin: .9rem 0 0; }
 
+.mention a { color: inherit; }
 .feuille { background: var(--papier); color: #18222d; border-radius: 6px 14px 14px 6px; border-left: 16px solid var(--couverture); padding: 1.25rem 1.1rem; cursor: text; }
 .ligne { display: grid; align-items: center; padding: .28rem .7rem; border-radius: 5px; min-height: 2.35rem; line-height: 1.4; }
 .ligne > span { grid-area: 1 / 1; }
