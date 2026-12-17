@@ -136,13 +136,22 @@ footer nav { display: flex; flex-wrap: wrap; gap: .6rem 1.75rem; }
 footer p { color: var(--discret); margin: 1.25rem 0 0; }
 
 .doc { max-width: 72.5rem; margin: 0 auto; padding: 3rem 1.25rem 0; display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 4rem; }
-.plan { font-size: .92rem; position: sticky; top: 1.5rem; max-height: calc(100vh - 3rem); overflow-y: auto; align-self: start; }
-.plan summary { font-weight: 650; cursor: pointer; }
-.plan ul { list-style: none; padding: 0; margin: .6rem 0; }
-.plan li { margin: .35rem 0; }
-.plan .n3 { padding-left: .9rem; }
-.plan a { color: var(--discret); text-decoration: none; }
-.plan a:hover { color: var(--lien); text-decoration: underline; }
+.doc.seule { display: block; max-width: 60rem; }
+.seule article { max-width: none; }
+.seule article > :is(p, ul, ol, blockquote) { max-width: 46rem; }
+.plan { font-size: .9rem; line-height: 1.4; }
+.plan summary { cursor: pointer; }
+.plan ul { list-style: none; padding: 0; margin: 0; }
+.plan a { display: block; padding: .32rem 0 .32rem 1rem; color: var(--discret); text-decoration: none; }
+.plan .n2 a { color: var(--texte); font-weight: 600; }
+.plan .n3 a { padding-left: 1.9rem; }
+.plan a:hover { color: var(--texte); box-shadow: inset 2px 0 var(--lien); }
+@media (min-width: 901px) {
+  .plan { position: sticky; top: 1.5rem; max-height: calc(100vh - 3rem); overflow-y: auto; align-self: start; scrollbar-width: thin; }
+  .plan summary { display: none; }
+  .plan details::details-content { content-visibility: visible; block-size: auto; }
+  .plan ul { border-left: 1px solid var(--bord); }
+}
 article { max-width: 46rem; }
 article h1 { font-size: clamp(2rem, 4vw, 2.7rem); margin: 0 0 1.5rem; }
 article h2 { font-size: 1.65rem; margin: 3.2rem 0 1rem; }
@@ -155,7 +164,6 @@ th, td { text-align: left; vertical-align: top; padding: .55rem .9rem .55rem 0; 
 
 .page-doc blockquote { margin: 1.5rem 0; padding: .1rem 1.25rem; border-left: 3px solid currentColor; }
 
-.tableau:has(th:nth-child(6)) { margin-right: -5rem; }
 .tableau:has(th:nth-child(6)) table { min-width: 48rem; font-size: .88rem; }
 
 @media (max-width: 900px) {
@@ -169,7 +177,8 @@ th, td { text-align: left; vertical-align: top; padding: .55rem .9rem .55rem 0; 
   .cote { gap: 1.75rem; }
   .paire .chiffre { border-left: 0; border-top: 1px solid var(--bord); }
   .doc { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-top: 2rem; }
-  .tableau:has(th:nth-child(6)) { margin-right: 0; }
-  .plan { position: static; max-height: 16rem; }
+  .plan { border: 1px solid var(--bord); border-radius: 9px; }
+  .plan summary { padding: .7rem 1rem; font-weight: 600; }
+  .plan ul { padding-bottom: .6rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

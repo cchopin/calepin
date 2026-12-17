@@ -5,7 +5,7 @@ export const TEXTES = {
     titre: "Carnet : notes Markdown pour Mac, synchronisées par Git",
     description:
       "Application de notes Markdown libre et gratuite pour Mac et Windows : des fichiers sur votre disque, synchronisés par Git, avec chiffrement intégré.",
-    menu: { fonctions: "Fonctions", obsidian: "Venir d'Obsidian", guide: "Guide", autre: "English" },
+    menu: { fonctions: "Fonctions", obsidian: "Venir d'Obsidian", comparaison: "Comparaison", guide: "Guide", autre: "English" },
     h1: "Vos notes en Markdown, synchronisées par Git",
     chapeau:
       "Carnet est une application de notes pour les métiers techniques. Vos notes restent de simples fichiers sur votre Mac, et Git les emmène sur les autres. Sans compte à créer ni extension à installer.",
@@ -106,7 +106,7 @@ carnet sync`,
     titre: "Carnet: Markdown notes for Mac, synced with Git",
     description:
       "Free, open source Markdown note-taking app for Mac and Windows: plain files on your disk, synced with Git, with encryption built in.",
-    menu: { fonctions: "Features", obsidian: "Coming from Obsidian", guide: "Guide", autre: "Français" },
+    menu: { fonctions: "Features", obsidian: "Coming from Obsidian", comparaison: "Comparison", guide: "Guide", autre: "Français" },
     h1: "Your notes in Markdown, synced with Git",
     chapeau:
       "Carnet is a note-taking app for technical jobs. Your notes stay plain files on your Mac, and Git carries them to the others. No account to create, no extension to install.",

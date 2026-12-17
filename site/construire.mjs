@@ -107,6 +107,7 @@ ${donnees ? `<script type="application/ld+json">${JSON.stringify(donnees).replac
 <nav aria-label="${t.nav}">
 <a class="large" href="${ACCUEILS[langue]}#${langue === "fr" ? "fonctions" : "features"}">${t.menu.fonctions}</a>
 <a class="large" href="${ACCUEILS[langue]}#obsidian">${ech(t.menu.obsidian)}</a>
+<a class="large" href="${pageDe(langue, "alternatives").url}">${t.menu.comparaison}</a>
 <a href="${pageDe(langue, "guide").url}">${t.menu.guide}</a>
 <a href="${DEPOT}">GitHub</a>
 <a href="${versions[autre] ?? ACCUEILS[autre]}" hreflang="${autre}" lang="${autre}">${t.menu.autre}</a>
@@ -345,7 +346,9 @@ function documentation(page) {
   const contenu = marked.parse(texte).replace(/<table>/g, '<div class="tableau"><table>').replace(/<\/table>/g, "</table></div>");
   const plan = sommaire.map((s) => `<li class="n${s.depth}"><a href="#${s.id}">${s.contenu}</a></li>`).join("");
   const versions = Object.fromEntries(PAGES.filter((p) => p.paire === page.paire).map((p) => [p.langue, p.url]));
-  const corps = `<div class="doc"><nav class="plan" aria-label="${t.sommaire}"><details open><summary>${t.sommaire}</summary><ul>${plan}</ul></details></nav><article>${contenu}</article></div>`;
+  // Une page courte se parcourt sans sommaire. Sur téléphone, il est replié (style.css l'ouvre sur grand écran).
+  const menu = sommaire.length > 6 ? `<nav class="plan" aria-label="${t.sommaire}"><details><summary>${t.sommaire}</summary><ul>${plan}</ul></details></nav>` : "";
+  const corps = `<div class="doc${menu ? "" : " seule"}">${menu}<article>${contenu}</article></div>`;
   const donnees = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
