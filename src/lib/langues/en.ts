@@ -593,6 +593,8 @@ export const EN: Record<string, string> = {
   "Diagramme vide": "Empty diagram",
   "conversion du diagramme en image impossible": "the diagram could not be converted to an image",
   "diagramme sans dimensions exploitables": "diagram without usable dimensions",
+  "Afficher le source": "Show the source",
+  "Masquer le source": "Hide the source",
   "Exporter le diagramme en SVG": "Export the diagram as SVG",
   "Exporter le diagramme en PNG": "Export the diagram as PNG",
 

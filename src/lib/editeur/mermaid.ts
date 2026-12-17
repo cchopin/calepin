@@ -208,7 +208,7 @@ async function exporter(hote: Hote, format: "svg" | "png", enregistrer: Exporter
 }
 
 function libelleBascule(hote: Hote) {
-  hote.querySelector(".cm-mermaid-bascule")!.textContent = hote.sourceVisible ? "Masquer le source" : "Afficher le source";
+  hote.querySelector(".cm-mermaid-bascule")!.textContent = hote.sourceVisible ? tr("Masquer le source") : tr("Afficher le source");
 }
 
 export class DiagrammeWidget extends WidgetType {
