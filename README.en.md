@@ -117,7 +117,7 @@ You need an Apple Silicon Mac running macOS 12 or later.
 
 Carnet then offers to create your first spaces, to open an existing folder of notes, to import an Obsidian vault or to discover the app in the example space. When a new version is released, Carnet announces it and installs it if you ask.
 
-### Windows (trial version)
+### Windows
 
 A first port exists for Windows 10 and 11 (64-bit). It passes the automated tests on Windows, but it is young: expect visual flaws.
 

@@ -65,7 +65,7 @@
 
 ## 0.5.4 - 2026-12-10
 
-- Windows: first port, as a trial version. Portable archive and installer, built and tested by GitHub Actions. PDF export and reading the Calendar are not there yet.
+- Windows: first port. Portable archive and installer, built and tested by GitHub Actions. PDF export and reading the Calendar are not there yet.
 - Tables: code between backticks, bold, italic and strikethrough are formatted in the cells. The Markdown marks come back in the cell being edited.
 - Templates: a built-in template opens in a tab like the others, instead of a preview window. At the first click, it is copied into the space.
 

@@ -116,7 +116,7 @@ Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
 
 Carnet propose ensuite de créer vos premiers espaces, d'ouvrir un dossier de notes existant, d'importer un coffre Obsidian ou de découvrir l'application dans l'espace d'exemple. Quand une nouvelle version paraît, Carnet la signale et l'installe si vous le demandez.
 
-### Windows (version d'essai)
+### Windows
 
 Un premier portage existe pour Windows 10 et 11 (64 bits). Il passe les tests automatiques sur Windows, mais il est jeune : attendez-vous à des défauts d'aspect.
 
