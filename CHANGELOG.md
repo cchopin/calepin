@@ -1,5 +1,7 @@
 # Journal des modifications
 
+**Français** | [English](CHANGELOG.en.md)
+
 ## 0.5.13 - 2026-12-16
 
 - Import d'un coffre Obsidian (menu du nom de l'espace, palette ou écran de bienvenue) : les notes et les fichiers sont copiés dans un nouvel espace, les images, les inclusions, les modèles et les notes quotidiennes sont adaptés à Carnet, et un bilan liste ce qui est à vérifier. Le coffre n'est jamais modifié.

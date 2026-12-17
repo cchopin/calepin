@@ -1,5 +1,7 @@
 # Règles du projet
 
+**Français** | [English](regles.en.md)
+
 Ces règles décrivent comment le code de Carnet est écrit et ce qu'il s'interdit. La plupart sont
 vérifiées automatiquement : une règle vérifiée ne peut pas être enfreinte sans qu'un test, clippy
 ou le compilateur le signale. Changer une règle se fait ici et dans sa vérification, dans le même
@@ -82,3 +84,4 @@ Vérifié par `regles.test.ts` et `langue.test.ts`.
 
 - Messages de commit en français : `type: description`.
 - README, CHANGELOG, `docs/guide.md` et `docs/cli.md` sont tenus à jour avec le code.
+- La documentation existe en français et en anglais : une page et sa version `.en.md` changent dans le même commit. `docs/cli.md` n'existe qu'en anglais.

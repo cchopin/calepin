@@ -1,40 +1,8 @@
 # Guide de Carnet
 
-Mode d'emploi complet et notes pour qui veut compiler ou modifier l'application. La présentation générale est dans le [README](../README.md).
+**Français** | [English](guide.en.md)
 
-## Prérequis
-
-- macOS 12 ou plus récent (Apple Silicon en priorité)
-- Rust stable (`rustup`)
-- Node.js 20 ou plus récent
-- Outils en ligne de commande Xcode (`xcode-select --install`), qui fournissent aussi `git`
-
-## Installation et lancement
-
-```sh
-npm install
-npm run tauri dev
-```
-
-## Compilation
-
-```sh
-npm run tauri build
-```
-
-L'application est produite dans `src-tauri/target/release/bundle/macos/Carnet.app`, avec une signature ad hoc.
-
-## Tests
-
-```sh
-npm test                       # logique de l'interface (Vitest)
-npm run check                  # types TypeScript et Svelte
-(cd src-tauri && cargo test)   # logique métier Rust, et chiffrement de bout en bout avec le vrai filtre Git
-```
-
-`src-tauri/tests/robustesse.rs` rassemble les cas hors des sentiers battus : note qui n'est pas du texte, noms de fichiers inhabituels ou trop longs, réglages et configuration abîmés, verrou Git laissé par un arrêt brutal, dépôt abîmé.
-
-Les tests du chiffrement utilisent un faux Trousseau (un dossier temporaire) : ils ne touchent pas au Trousseau de macOS.
+Mode d'emploi complet, suivi de notes pour qui veut compiler ou modifier l'application. La présentation générale est dans le [README](../README.md).
 
 ## Utilisation
 
@@ -295,7 +263,7 @@ F2 renomme l'élément sélectionné dans l'arborescence. Dans l'éditeur, F2 (o
 - Un clic suit le lien (Cmd+clic sur la ligne en cours d'édition). Si la note n'existe pas, le lien est en pointillés et le clic la crée à côté de la note courante.
 - **Rétroliens** : le bas de la fenêtre indique combien de notes citent la note ouverte. Un clic sur ce compteur (ou Cmd+Maj+B) ouvre la liste, avec la ligne de chaque citation.
 - **Citations sans lien** : sous les rétroliens, les lignes des autres notes de l'espace qui écrivent le titre de la note ouverte sans lien (casse et accents ignorés, hors blocs de code et adresses). « Lier » transforme la citation en lien `[[...]]` dans la note qui cite. Les titres de moins de trois caractères ne sont pas cherchés.
-- Renommer ou déplacer une note met à jour les liens qui la désignent. Ce n'est pas le cas quand on renomme un dossier : seuls les liens écrits avec ce dossier (`[[Dossier/Titre]]`) sont alors à reprendre.
+- Renommer ou déplacer une note met à jour les liens qui la désignent. Renommer ou déplacer un dossier met à jour les liens écrits avec ce dossier (`[[Dossier/Titre]]`).
 
 Ces liens restent du texte ordinaire ailleurs : GitHub les affiche tels quels, entre crochets.
 
@@ -425,6 +393,42 @@ Pour compiler sous Windows : Rust, Node.js 20 ou plus récent, puis `npm install
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Les seuls accès réseau sont celui de Git vers le dépôt distant que vous avez indiqué, la recherche d'une nouvelle version sur GitHub au lancement (désactivable dans les réglages) et, si vous partagez une note par un lien, l'API de GitHub ; les images distantes ne sont pas chargées. La variable `CARNET_GITHUB_API_ESSAI` remplace l'adresse de cette API pour des essais.
+
+## Compiler Carnet
+
+### Prérequis
+
+- macOS 12 ou plus récent (Apple Silicon en priorité)
+- Rust stable (`rustup`)
+- Node.js 20 ou plus récent
+- Outils en ligne de commande Xcode (`xcode-select --install`), qui fournissent aussi `git`
+
+### Installation et lancement
+
+```sh
+npm install
+npm run tauri dev
+```
+
+### Produire l'application
+
+```sh
+npm run tauri build
+```
+
+L'application est produite dans `src-tauri/target/release/bundle/macos/Carnet.app`, avec une signature ad hoc.
+
+### Tests
+
+```sh
+npm test                       # logique de l'interface (Vitest)
+npm run check                  # types TypeScript et Svelte
+(cd src-tauri && cargo test)   # logique métier Rust, et chiffrement de bout en bout avec le vrai filtre Git
+```
+
+`src-tauri/tests/robustesse.rs` rassemble les cas hors des sentiers battus : note qui n'est pas du texte, noms de fichiers inhabituels ou trop longs, réglages et configuration abîmés, verrou Git laissé par un arrêt brutal, dépôt abîmé.
+
+Les tests du chiffrement utilisent un faux Trousseau (un dossier temporaire) : ils ne touchent pas au Trousseau de macOS.
 
 ## Structure du projet
 

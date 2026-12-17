@@ -1,5 +1,7 @@
 # Synchroniser Carnet sur plusieurs Mac
 
+**Français** | [English](synchronisation.en.md)
+
 Chaque espace de Carnet est un dépôt Git. Pour retrouver vos notes sur un autre Mac, il suffit que les deux Mac partagent le même dépôt distant, sur GitHub par exemple. Ce guide part de zéro : un Mac qui a déjà des notes, un second Mac vide.
 
 Comptez un dépôt distant par espace à synchroniser. Un espace sans dépôt distant reste sur son Mac.
