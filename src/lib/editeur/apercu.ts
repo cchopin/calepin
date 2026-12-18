@@ -532,7 +532,8 @@ const styles = EditorView.baseTheme({
     backgroundPosition: "center",
     backgroundRepeat: "no-repeat",
   },
-  ".cm-filet-texte": { color: "transparent" },
+  // La coloration syntaxique pose sa propre couleur sur les tirets : elle est neutralisée aussi.
+  ".cm-filet-texte, .cm-filet-texte span": { color: "transparent" },
   ".cm-puce": { color: "var(--accent)", fontWeight: "700" },
   ".cm-case": {
     width: "15px",
