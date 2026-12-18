@@ -19,7 +19,7 @@ Pour lire ou écrire des notes depuis un script, un raccourci ou un assistant IA
 
 | Outil | Moyen | Réponses en JSON | À savoir |
 |---|---|---|---|
-| **Carnet** | [Ligne de commande](../../docs/cli.md) fournie avec l'application | Oui | Marche sans ouvrir Carnet et sans connexion ; aucun port ouvert, aucun jeton |
+| **Carnet** | [Ligne de commande](../../docs/cli.fr.md) fournie avec l'application | Oui | Marche sans ouvrir Carnet et sans connexion ; aucun port ouvert, aucun jeton |
 | **Obsidian** | Ligne de commande officielle, à activer dans les réglages | En option, selon la commande | Passe par l'application, qui se lance si besoin ; les fichiers restent lisibles par n'importe quel script |
 | **Notion** | API web | Oui | Il faut une connexion et un jeton : les notes sont lues sur les serveurs de Notion |
 | **Capacities** | API web | Oui | Il faut une connexion et un jeton ; l'API ne couvre pas encore tout |

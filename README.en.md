@@ -91,7 +91,7 @@ carnet sync                                        # commit, pull and push, as i
 - **Sync**: `status`, `sync`, with secret detection and the encryption of the space. A conflict stops the command and is settled in Carnet.
 - **Safeguards**: the commands only touch the notes and folders of the spaces, never `.git`, the settings or attachments, and refuse an encrypted space whose key is missing.
 
-The commands, their options, the JSON keys and the error messages are in English in both editions of Carnet. `carnet help` summarizes them; the [reference](docs/cli.md) describes each command and the format of its answer.
+The commands, their options, the JSON keys and the error messages are in English whatever the language of Carnet. `carnet help` summarizes them; the [reference](docs/cli.md) describes each command and the format of its answer.
 
 ## Try it in five minutes
 

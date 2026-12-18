@@ -331,7 +331,7 @@ carnet sync
 - **Écrire** : `create`, `write`, `append`, `journal`, `capture`, `folder`, `rename`, `move`, `delete` (vers la corbeille).
 - **Synchroniser** : `status`, `sync`. Un conflit ou un secret trouvé arrête la commande, et se règle dans Carnet.
 
-Les noms des commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais quelle que soit la langue de Carnet : un script marche partout. `carnet help` résume les commandes. La référence complète, en anglais, avec le format de chaque réponse, les erreurs et des exemples, est dans [cli.md](cli.md).
+Les noms des commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais quelle que soit la langue de Carnet : un script marche partout. `carnet help` résume les commandes. La référence complète, avec le format de chaque réponse, les erreurs et des exemples, est dans [cli.fr.md](cli.fr.md).
 
 ### Raccourcis
 

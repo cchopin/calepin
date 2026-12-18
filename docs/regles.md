@@ -83,5 +83,5 @@ Vérifié par `regles.test.ts` et `langue.test.ts`.
 ## Dépôt
 
 - Messages de commit en français : `type: description`.
-- README, CHANGELOG, `docs/guide.md` et `docs/cli.md` sont tenus à jour avec le code.
-- La documentation existe en français et en anglais : une page et sa version `.en.md` changent dans le même commit. `docs/cli.md` n'existe qu'en anglais.
+- README, CHANGELOG, `docs/guide.md` et `docs/cli.fr.md` sont tenus à jour avec le code.
+- La documentation existe en français et en anglais : une page et sa version `.en.md` changent dans le même commit. La ligne de commande fait exception pour le nom : `docs/cli.fr.md` en français, `docs/cli.md` en anglais.

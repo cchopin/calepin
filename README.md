@@ -90,7 +90,7 @@ carnet sync                                        # commit, récupération et e
 - **Synchroniser** : `status`, `sync`, avec la détection de secrets et le chiffrement de l'espace. Un conflit arrête la commande et se règle dans Carnet.
 - **Garde-fous** : les commandes ne touchent qu'aux notes et aux dossiers des espaces, jamais à `.git`, aux réglages ni aux pièces jointes, et refusent un espace chiffré dont la clé manque.
 
-Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais quelle que soit la langue de Carnet. `carnet help` les résume ; la [référence](docs/cli.md) décrit chaque commande et le format de sa réponse.
+Les commandes, leurs options, les clés du JSON et les messages d'erreur sont en anglais quelle que soit la langue de Carnet. `carnet help` les résume ; la [référence](docs/cli.fr.md) décrit chaque commande et le format de sa réponse.
 
 ## Essayer en cinq minutes
 
@@ -140,7 +140,7 @@ npm run tauri build    # produire Carnet.app
 
 - [Synchroniser sur plusieurs Mac](docs/synchronisation.md) : la mise en place pas à pas, du premier Mac au second.
 - [Guide complet](docs/guide.md) : mode d'emploi de chaque fonction, raccourcis, emplacement des données, tests.
-- [Ligne de commande](docs/cli.md) (en anglais) : la référence de l'API pour les scripts.
+- [Ligne de commande](docs/cli.fr.md) : la référence de l'API pour les scripts.
 - [Journal des modifications](CHANGELOG.md).
 - [Règles du projet](docs/regles.md) : sécurité et qualité du code, et comment elles sont vérifiées.
 

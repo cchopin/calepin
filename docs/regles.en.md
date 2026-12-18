@@ -83,4 +83,4 @@ Checked by `regles.test.ts` and `langue.test.ts`.
 
 - Commit messages in French: `type: description`.
 - README, CHANGELOG, `docs/guide.md` and `docs/cli.md` are kept up to date with the code.
-- The documentation exists in French and in English: a page and its `.en.md` version are changed in the same commit. `docs/cli.md` is in English only.
+- The documentation exists in French and in English: a page and its `.en.md` version are changed in the same commit. The command line is an exception for the name: `docs/cli.fr.md` in French, `docs/cli.md` in English.

@@ -1,5 +1,7 @@
 # Carnet command line
 
+[Français](cli.fr.md) | **English**
+
 The Carnet program answers commands, without opening a window and whether Carnet is running or not. A script, a shortcut or another tool can read, change and sync notes this way. This page is the reference for these commands; `carnet help` prints a summary.
 
 The command names, the options, the JSON keys and the error messages are in English whatever the language of Carnet: a script works everywhere.

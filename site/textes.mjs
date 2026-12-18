@@ -70,7 +70,7 @@ export const TEXTES = {
 df -h | carnet journal --stdin
 carnet search hébergement --space pro
 carnet sync`,
-    scriptLien: "Toutes les commandes (en anglais)",
+    scriptLien: "Toutes les commandes",
     obsidianTitre: "Vous venez d'Obsidian ?",
     obsidian: [
       "Carnet copie votre coffre dans un nouvel espace, sans jamais modifier l'original. Les liens, les tags et l'en-tête des notes sont gardés ; les images, les modèles et les notes quotidiennes sont adaptés.",
@@ -212,6 +212,7 @@ export const PAGES = [
   { langue: "en", paire: "guide", source: "docs/guide.en.md", url: "/en/guide/", titre: "Carnet guide: the complete user manual", description: "How to use Carnet: Markdown editor, tables, diagrams, importing an Obsidian vault, Git sync, encryption, templates and keyboard shortcuts." },
   { langue: "fr", paire: "sync", source: "docs/synchronisation.md", url: "/synchronisation/", titre: "Synchroniser ses notes Markdown sur plusieurs Mac avec Git", description: "Pas à pas : créer un dépôt privé, relier Carnet sur le premier Mac, retrouver ses notes sur le second, avec ou sans chiffrement." },
   { langue: "en", paire: "sync", source: "docs/synchronisation.en.md", url: "/en/sync/", titre: "Sync Markdown notes across several Macs with Git", description: "Step by step: create a private repository, connect Carnet on the first Mac and find your notes on the second, with or without encryption." },
+  { langue: "fr", paire: "cli", source: "docs/cli.fr.md", url: "/ligne-de-commande/", titre: "Carnet en ligne de commande : vos notes depuis vos scripts", description: "Référence de la ligne de commande de Carnet : lire, écrire, chercher et synchroniser des notes Markdown depuis un script, avec des réponses en JSON." },
   { langue: "en", paire: "cli", source: "docs/cli.md", url: "/en/command-line/", titre: "Carnet command line: notes from your scripts", description: "Reference of the Carnet command line: read, write, search and sync Markdown notes from a script, with answers in JSON." },
   { langue: "fr", paire: "nouveautes", source: "CHANGELOG.md", url: "/nouveautes/", titre: "Nouveautés de Carnet, version par version", description: "Le journal des modifications de Carnet : nouvelles fonctions, corrections et sécurité, version par version." },
   { langue: "en", paire: "nouveautes", source: "CHANGELOG.en.md", url: "/en/changelog/", titre: "Carnet changelog, version by version", description: "The Carnet changelog: new features, fixes and security, version by version." },
