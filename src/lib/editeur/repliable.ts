@@ -289,13 +289,17 @@ export function repliableA(etat: EditorState, position: number): (Repliable & { 
   );
 }
 
+/** Où va le curseur qui était dans le bloc : sur la ligne qui le suit, hors de ses balises. */
+const apres = (etat: EditorState, bloc: Repliable) => Math.min(bloc.fin + 1, etat.doc.length);
+
 function basculer(vue: EditorView, bloc: Repliable & { ouvert: boolean }) {
-  // Le curseur ne reste pas dans ce qui disparaît : il rouvrirait aussitôt le bloc.
+  // Le curseur ne reste ni dans ce qui disparaît, il rouvrirait aussitôt le bloc, ni sur la
+  // ligne de `</details>`, qui montrerait sa balise à la prochaine ouverture.
   const { head } = vue.state.selection.main;
-  const dedans = bloc.ouvert && head > bloc.finEntete && head < bloc.fin;
+  const dedans = head > bloc.finEntete && head <= bloc.fin;
   vue.dispatch({
     effects: basculerRepliable.of({ debut: bloc.debut, ouvert: !bloc.ouvert }),
-    selection: dedans ? { anchor: bloc.fin } : undefined,
+    selection: dedans ? { anchor: apres(vue.state, bloc) } : undefined,
   });
 }
 
@@ -305,8 +309,8 @@ export function basculerRepliables(vue: EditorView, ouvert: boolean) {
   const effets = tous.filter((bloc) => bloc.ouvert !== ouvert).map((bloc) => basculerRepliable.of({ debut: bloc.debut, ouvert }));
   if (effets.length === 0) return;
   const { head } = vue.state.selection.main;
-  const autour = ouvert ? undefined : tous.find((bloc) => head > bloc.finEntete && head < bloc.fin);
-  vue.dispatch({ effects: effets, selection: autour ? { anchor: autour.fin } : undefined });
+  const autour = tous.find((bloc) => head > bloc.finEntete && head <= bloc.fin);
+  vue.dispatch({ effects: effets, selection: autour ? { anchor: apres(vue.state, autour) } : undefined });
 }
 
 /** Bloc repliable vide, prêt à être inséré dans une note. */

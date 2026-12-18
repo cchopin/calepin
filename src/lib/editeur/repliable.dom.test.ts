@@ -97,7 +97,11 @@ describe("blocs repliables", () => {
     const v = monter(DOC, DOC.indexOf("Texte deux"));
     clic(boutons(v)[1]);
     expect(etats(v)).toEqual([false, false]);
-    expect(v.state.selection.main.head).toBe(DOC.indexOf("</details>", DOC.indexOf("Texte deux")) + "</details>".length);
+    expect(v.state.selection.main.head).toBe(DOC.indexOf("</details>", DOC.indexOf("Texte deux")) + "</details>".length + 1);
+    // Rouvert, le bloc ne montre pas sa balise de fin : le curseur n'est plus sur sa ligne.
+    clic(boutons(v)[1]);
+    expect(v.dom.textContent).toContain("Texte deux");
+    expect(v.dom.textContent).not.toContain("</details>");
   });
 
   it("garde l'état d'un bloc quand le texte change au-dessus", () => {
