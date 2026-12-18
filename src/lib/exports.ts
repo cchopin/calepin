@@ -32,8 +32,10 @@ async function enPdf(nom: string, corps: string): Promise<string | null> {
   zone.className = "carnet-export";
   const styles = document.createElement("style");
   styles.textContent = STYLES;
-  // Le corps vient de `corpsHtml`, qui n'y laisse passer aucun HTML écrit dans la note.
+  // Le corps vient de `corpsHtml`, qui ne laisse passer du HTML écrit dans la note que les blocs repliables, réécrits.
   zone.innerHTML = corps;
+  // Sur le papier, rien ne se déplie : les blocs repliables sont imprimés ouverts.
+  for (const bloc of zone.querySelectorAll("details")) bloc.open = true;
   zone.prepend(styles);
   document.body.append(zone);
   try {

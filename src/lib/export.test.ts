@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markdownAutonome, markdownPartage } from "./export";
-import { adresseSure, corpsHtml, enBase64, pageHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
+import { adresseSure, corpsHtml, enBase64, pageHtml, repliableHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
 
 const ressources: Ressources = {
   image: async (src) => (src.startsWith("http") ? null : `data:image/png;base64,AAAA#${src}`),
@@ -69,6 +69,27 @@ describe("corpsHtml", () => {
     expect(html).toContain('<span class="lien-interne">le plan</span>');
     expect(html).toContain('<span class="lien-interne">Coffre</span>');
     expect(html).toContain("<code>[[brut]]</code>");
+  });
+});
+
+describe("blocs repliables", () => {
+  it("garde les blocs repliables, sans leurs attributs, et rend leur contenu", async () => {
+    const html = await corpsHtml(
+      '<details onclick="alert(1)" open>\n<summary>Réponse <b onclick="x">1</b></summary>\n\n**B.** Texte\n\n</details>\n',
+      ressources,
+    );
+    expect(html).toContain("<details open>\n<summary>Réponse 1</summary>");
+    expect(html).toContain("<strong>B.</strong>");
+    expect(html).toContain("</details>");
+    expect(html).not.toContain("onclick");
+  });
+
+  it("échappe tout autre HTML, même mêlé à un bloc repliable", async () => {
+    const html = await corpsHtml("<details>\n<script>alert(1)</script>\n\ntexte\n\n</details>\n", ressources);
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(repliableHtml("<details>\n<img src=x onerror=alert(1)>")).toBeNull();
+    expect(repliableHtml("<summary>seul</summary>")).toBe("<summary>seul</summary>\n");
   });
 });
 

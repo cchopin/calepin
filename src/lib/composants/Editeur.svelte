@@ -21,6 +21,7 @@
   import { suivreTheme } from "../editeur/mermaid";
   import { basculerCase, basculerMarque, type Marque } from "../editeur/mise-en-forme";
   import { basculerSectionCourante, pliage, toutDeplier, toutReplier } from "../editeur/pliage";
+  import { basculerRepliables, repliable } from "../editeur/repliable";
   import { secrets } from "../editeur/secrets";
   import { cheminImage, classerLien, encoderCible, lienColle } from "../editeur/liens";
   import { insertionBloc, reformaterTableaux } from "../editeur/tableau";
@@ -215,6 +216,7 @@
       return onglet ? await api.analyserSecrets(onglet.espace, onglet.chemin, texte) : [];
     }),
     pliage({ replier: tr("Replier la section"), deplier: tr("Déplier la section") }),
+    repliable(),
     search({ top: true }),
     EditorState.phrases.of(PHRASES),
     Prec.high(
@@ -376,8 +378,13 @@
     };
     pont.plier = (genre) => {
       if (!vue || courant === null) return;
-      if (genre === "tout") toutReplier(vue);
-      else if (genre === "rien") toutDeplier(vue);
+      if (genre === "tout") {
+        toutReplier(vue);
+        basculerRepliables(vue, false);
+      } else if (genre === "rien") {
+        toutDeplier(vue);
+        basculerRepliables(vue, true);
+      }
       else basculerSectionCourante(vue);
     };
     pont.oublier = (id) => {

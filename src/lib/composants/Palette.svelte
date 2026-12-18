@@ -142,6 +142,7 @@
             simple(tr("Exporter la note en Markdown"), "exporter-md"),
             simple(tr("Partager la note par un lien"), "partager"),
             simple(tr("Insérer un tableau"), "inserer-tableau", "Cmd Option T"),
+            simple(tr("Insérer un bloc repliable"), "inserer-repliable"),
             simple(tr("Fermer l'onglet"), "fermer-onglet", "Cmd W"),
           ]
         : []),

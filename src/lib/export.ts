@@ -4,6 +4,7 @@
 import { sansFermeture } from "./titres";
 import { Marked, type Tokens } from "marked";
 import { tr } from "./langue";
+import { texteDuResume } from "./editeur/repliable";
 
 export interface Ressources {
   /** Image locale sous forme d'adresse `data:`, ou `null` pour la laisser telle quelle. */
@@ -44,8 +45,33 @@ interface Diagramme extends Tokens.Code {
 }
 
 /**
+ * Balises d'un bloc repliable (`<details>`, `<summary>`, `</details>`, chacune sur sa ligne ou les
+ * deux premières ensemble), réécrites sans attribut autre que `open` et le résumé en texte.
+ * `null` si le bloc de HTML contient autre chose.
+ */
+export function repliableHtml(source: string): string | null {
+  const sorties: string[] = [];
+  for (const ligne of source.trim().split("\n")) {
+    const texte = ligne.trim();
+    const ouverture = /^<details(\s[^>]*)?>(.*)$/i.exec(texte);
+    const reste = ouverture ? ouverture[2].trim() : texte;
+    if (ouverture) sorties.push(/(^|\s)open(\s|=|$)/i.test(ouverture[1] ?? "") ? "<details open>" : "<details>");
+    if (reste === "") {
+      if (!ouverture) return null;
+      continue;
+    }
+    const resume = /^<summary>(.*)<\/summary>$/i.exec(reste);
+    if (resume) sorties.push(`<summary>${echapper(texteDuResume(resume[1]))}</summary>`);
+    else if (!ouverture && /^<\/details>$/i.test(reste)) sorties.push("</details>");
+    else return null;
+  }
+  return sorties.length > 0 ? `${sorties.join("\n")}\n` : null;
+}
+
+/**
  * Corps HTML d'une note. Le HTML écrit dans la note est affiché comme du texte, jamais interprété,
- * et les liens ne mènent qu'au web, au mail ou à une adresse relative.
+ * sauf les balises des blocs repliables, réécrites par `repliableHtml`. Les liens ne mènent qu'au
+ * web, au mail ou à une adresse relative.
  */
 export async function corpsHtml(markdown: string, ressources: Ressources): Promise<string> {
   const moteur = new Marked({ gfm: true, async: true });
@@ -77,7 +103,7 @@ export async function corpsHtml(markdown: string, ressources: Ressources): Promi
       },
     ],
     renderer: {
-      html: (jeton: Tokens.HTML | Tokens.Tag) => echapper(jeton.text),
+      html: (jeton: Tokens.HTML | Tokens.Tag) => (jeton.type === "html" && jeton.block ? repliableHtml(jeton.text) : null) ?? echapper(jeton.text),
       code(jeton: Tokens.Code) {
         const rendu = (jeton as Diagramme).rendu;
         if (!rendu) return false;
@@ -113,6 +139,9 @@ export const STYLES = `
 .carnet-export figure.diagramme { text-align: center; break-inside: avoid; }
 .carnet-export hr { border: 0; border-top: 1px solid #d8dee4; margin: 2em 0; }
 .carnet-export .lien-interne { color: #0b5cad; }
+.carnet-export details { margin: 0 0 1em; padding: 0 14px; border: 1px solid #d8dee4; border-radius: 8px; break-inside: avoid; }
+.carnet-export summary { margin: 0 -14px; padding: 6px 14px; font-weight: 600; cursor: pointer; }
+.carnet-export details[open] > summary { margin-bottom: 0.8em; background: #f6f8fa; border-bottom: 1px solid #d8dee4; border-radius: 8px 8px 0 0; }
 .carnet-export .diagramme-erreur { color: #9a2c1f; }
 `;
 

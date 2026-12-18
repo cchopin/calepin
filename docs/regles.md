@@ -25,7 +25,7 @@ Le flux GitHub « Contrôle » (`.github/workflows/controle.yml`) relance tout c
 | Règle | Pourquoi | Vérification |
 |---|---|---|
 | L'interface n'interprète jamais de texte comme du code : pas de `{@html}`, `eval`, `new Function`. | Une note peut contenir n'importe quoi, y compris du texte collé ou reçu d'un dépôt partagé. | `regles.test.ts` |
-| `innerHTML` ne sert qu'à deux endroits : l'export (HTML produit par `corpsHtml`, qui échappe le HTML des notes) et les diagrammes (SVG de Mermaid en mode « strict », sans libellés HTML). | Tout autre usage ouvrirait une injection. | `regles.test.ts` |
+| `innerHTML` ne sert qu'à deux endroits : l'export (HTML produit par `corpsHtml`, qui échappe le HTML des notes et ne garde que les balises des blocs repliables, réécrites sans attribut) et les diagrammes (SVG de Mermaid en mode « strict », sans libellés HTML). | Tout autre usage ouvrirait une injection. | `regles.test.ts` |
 | Un document exporté ne garde que les liens vers le web, le mail ou une adresse relative. | Un lien `javascript:` écrit dans une note s'exécuterait chez la personne qui ouvre le fichier. | `export.test.ts` |
 | Un lien de note ne s'ouvre que s'il commence par `http`, `https` ou `mailto`. | Les autres schémas lancent des applications du système. | `liens.test.ts`, `regles.test.ts` |
 | Une pièce jointe exécutable n'est jamais ouverte : Carnet la montre dans le Finder. Un lien symbolique est jugé sur le fichier qu'il vise. | Un clic dans une note ne doit rien lancer. | `fichiers.rs` (tests) |

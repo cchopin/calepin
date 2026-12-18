@@ -2,6 +2,10 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
+## 0.6.1 - 2026-12-18
+
+- Blocs repliables : un bloc `<details>` avec son `<summary>` s'affiche comme une carte fermée, qui s'ouvre d'un clic sur son titre. Le contenu reste du Markdown et rien n'est écrit dans la note. La palette propose « Insérer un bloc repliable », l'export HTML garde ces blocs et l'export PDF les imprime ouverts.
+
 ## 0.6.0 - 2026-12-18
 
 - Une seule application pour le français et l'anglais. Au premier lancement, Carnet prend la langue du système ; le menu Carnet > Langue et les réglages permettent d'en changer, sans relancer. Qui avait la version anglaise garde l'anglais.

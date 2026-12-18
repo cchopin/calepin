@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.md) | **English**
 
+## 0.6.1 - 2026-12-18
+
+- Collapsible blocks: a `<details>` block with its `<summary>` is shown as a closed card, which opens with a click on its title. The content stays Markdown and nothing is written to the note. The palette offers "Insert a collapsible block", the HTML export keeps these blocks and the PDF export prints them open.
+
 ## 0.6.0 - 2026-12-18
 
 - A single app for French and English. At first launch, Carnet takes the language of the system; the Carnet > Language menu and the settings let you change it, without restarting. Whoever had the English version keeps English.

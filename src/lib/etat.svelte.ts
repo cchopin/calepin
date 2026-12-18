@@ -6,6 +6,7 @@ import { arreterPartages } from "./partage-auto";
 import { dossierParent, estDansDossier, partagesOrphelins, remplacerPrefixe, titre } from "./chemins";
 import { Annuaire, separerEspace } from "./editeur/liens-internes";
 import { blocMermaid, type NomModele } from "./editeur/mermaid-modeles";
+import { blocRepliable } from "./editeur/repliable";
 import type { EntreeMenu } from "./editeur/tableau";
 import { aplatir, compterDues, jour } from "./actions";
 import { borneLargeur, LARGEUR_BARRE, ongletsAFermer, type Portee } from "./onglets";
@@ -1169,6 +1170,9 @@ const COMMANDES: Record<string, () => void> = {
   enregistrer: () => void enregistrerTout(),
   "inserer-tableau": () => {
     if (etat.actif !== null) etat.dialogueTableau = true;
+  },
+  "inserer-repliable": () => {
+    if (etat.actif !== null) pont.insererBloc(blocRepliable(tr("Titre du bloc"), tr("Texte du bloc")));
   },
   "fermer-onglet": () => {
     if (etat.actif !== null) void fermerOnglet(etat.actif);

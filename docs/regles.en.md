@@ -24,7 +24,7 @@ to `main`, along with the dependency audit (`npm audit`, `cargo audit`).
 | Rule | Why | Check |
 |---|---|---|
 | The interface never interprets text as code: no `{@html}`, `eval` or `new Function`. | A note can contain anything, including text that was pasted or received from a shared repository. | `regles.test.ts` |
-| `innerHTML` is used in two places only: the export (HTML produced by `corpsHtml`, which escapes the HTML of notes) and diagrams (Mermaid SVG in "strict" mode, without HTML labels). | Any other use would open the door to an injection. | `regles.test.ts` |
+| `innerHTML` is used in two places only: the export (HTML produced by `corpsHtml`, which escapes the HTML of notes and keeps only the tags of collapsible blocks, rewritten without attributes) and diagrams (Mermaid SVG in "strict" mode, without HTML labels). | Any other use would open the door to an injection. | `regles.test.ts` |
 | An exported document only keeps links to the web, to email or to a relative address. | A `javascript:` link written in a note would run on the computer of whoever opens the file. | `export.test.ts` |
 | A link in a note only opens if it starts with `http`, `https` or `mailto`. | The other schemes launch system applications. | `liens.test.ts`, `regles.test.ts` |
 | An executable attachment is never opened: Carnet shows it in the Finder. A symbolic link is judged by the file it points to. | A click in a note must not launch anything. | `fichiers.rs` (tests) |
