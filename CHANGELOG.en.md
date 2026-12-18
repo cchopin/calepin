@@ -2,7 +2,7 @@
 
 [Français](CHANGELOG.md) | **English**
 
-## Unreleased
+## 0.6.0 - 2026-12-18
 
 - A single app for French and English. At first launch, Carnet takes the language of the system; the Carnet > Language menu and the settings let you change it, without restarting. Whoever had the English version keeps English.
 - Interface in English: the open actions counter and the button that shows the source of a diagram are translated.

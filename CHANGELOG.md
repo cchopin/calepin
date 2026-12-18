@@ -2,7 +2,7 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
-## À venir
+## 0.6.0 - 2026-12-18
 
 - Une seule application pour le français et l'anglais. Au premier lancement, Carnet prend la langue du système ; le menu Carnet > Langue et les réglages permettent d'en changer, sans relancer. Qui avait la version anglaise garde l'anglais.
 - Interface en anglais : le compteur des actions ouvertes et le bouton qui montre la source d'un diagramme sont traduits.
