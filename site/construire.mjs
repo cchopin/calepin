@@ -111,6 +111,7 @@ ${donnees ? `<script type="application/ld+json">${JSON.stringify(donnees).replac
 <a class="large" href="${ACCUEILS[langue]}#obsidian">${ech(t.menu.obsidian)}</a>
 <a class="large" href="${pageDe(langue, "alternatives").url}">${t.menu.comparaison}</a>
 <a href="${pageDe(langue, "guide").url}">${t.menu.guide}</a>
+<a class="large" href="${pageDe(langue, "cli").url}">${t.menu.cli}</a>
 <a href="${DEPOT}">GitHub</a>
 <a href="${versions[autre] ?? ACCUEILS[autre]}" hreflang="${autre}" lang="${autre}">${t.menu.autre}</a>
 </nav>
