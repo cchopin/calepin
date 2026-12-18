@@ -23,7 +23,7 @@ To read or write notes from a script, a shortcut or an AI assistant:
 | **Obsidian** | Official command line, to be turned on in the settings | Optional, depending on the command | Goes through the app, which starts if needed; the files remain readable by any script |
 | **Notion** | Web API | Yes | Needs a connection and a token: notes are read on Notion's servers |
 | **Capacities** | Web API | Yes | Needs a connection and a token; the API does not cover everything yet |
-| **Logseq** | Command line and local API, for version 2 | Yes | The local API needs the app open and a token |
+| **Logseq** | Command line installed separately and local API, for version 2 | Through the local API; the command line answers in EDN | The command line is mostly for reading and exporting; writing needs the app open and a token |
 | **Joplin** | Local API and terminal app | Yes | The API needs the app open and a token |
 
 ## Which one to choose

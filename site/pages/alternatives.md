@@ -23,7 +23,7 @@ Pour lire ou écrire des notes depuis un script, un raccourci ou un assistant IA
 | **Obsidian** | Ligne de commande officielle, à activer dans les réglages | En option, selon la commande | Passe par l'application, qui se lance si besoin ; les fichiers restent lisibles par n'importe quel script |
 | **Notion** | API web | Oui | Il faut une connexion et un jeton : les notes sont lues sur les serveurs de Notion |
 | **Capacities** | API web | Oui | Il faut une connexion et un jeton ; l'API ne couvre pas encore tout |
-| **Logseq** | Ligne de commande et API locale, pour la version 2 | Oui | L'API locale demande l'application ouverte et un jeton |
+| **Logseq** | Ligne de commande à installer à part et API locale, pour la version 2 | Par l'API locale ; la ligne de commande répond en EDN | La ligne de commande sert surtout à lire et à exporter ; pour écrire, il faut l'application ouverte et un jeton |
 | **Joplin** | API locale et application pour le terminal | Oui | L'API demande l'application ouverte et un jeton |
 
 ## Lequel choisir
