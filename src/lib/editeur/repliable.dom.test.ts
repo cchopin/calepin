@@ -80,6 +80,24 @@ describe("blocs repliables", () => {
     expect(v.state.doc.toString()).toBe(DOC);
   });
 
+  it("ouvre et referme au clic sur la barre, à côté du titre, sans montrer les balises", () => {
+    const v = monter();
+    const barre = () => boutons(v)[0].closest<HTMLElement>(".cm-line")!;
+    clic(barre());
+    expect(etats(v)).toEqual([true, true]);
+    clic(barre());
+    expect(etats(v)).toEqual([false, true]);
+    expect(v.dom.textContent).not.toContain("<summary>");
+  });
+
+  it("ne montre pas la balise de fin au clic sur le bas de la carte", () => {
+    const v = monter();
+    const bas = [...v.dom.querySelectorAll<HTMLElement>(".cm-repliable-bas")].pop()!;
+    clic(bas);
+    expect(v.dom.textContent).not.toContain("</details>");
+    expect(v.state.selection.main.head).toBe(DOC.indexOf("Texte deux") + "Texte deux".length + 1);
+  });
+
   it("montre la source de l'en-tête quand le curseur y est", () => {
     const v = monter(DOC, DOC.indexOf("<summary>Réponse 1") + 3);
     expect(boutons(v).map((b) => b.textContent)).toEqual(["Réponse 2"]);

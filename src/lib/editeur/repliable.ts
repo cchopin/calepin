@@ -325,6 +325,7 @@ const styles = EditorView.baseTheme({
     paddingLeft: "14px",
     paddingRight: "14px",
   },
+  ".cm-repliable-entete:not(.cm-repliable-source)": { cursor: "pointer" },
   ".cm-repliable-entete": {
     borderTop: "1px solid var(--bord)",
     borderTopLeftRadius: "8px",
@@ -363,7 +364,34 @@ const styles = EditorView.baseTheme({
   ".cm-repliable-bouton:hover": { color: "var(--accent)" },
 });
 
-/** Blocs repliables `<details>` : carte fermée par défaut, qui s'ouvre d'un clic sur son titre. */
+// Un clic n'importe où sur la barre du titre ouvre ou ferme le bloc, et un clic sur le bord bas
+// de la carte pose le curseur à la fin du contenu : les balises ne se montrent qu'au clavier.
+const clics = EditorView.domEventHandlers({
+  mousedown(e, vue) {
+    if (e.button !== 0 || e.shiftKey || !(e.target instanceof Element)) return false;
+    const ligne = e.target.closest(".cm-line");
+    if (!ligne?.classList.contains("cm-repliable") || ligne.classList.contains("cm-repliable-source")) return false;
+    const position = vue.posAtDOM(ligne);
+    if (ligne.classList.contains("cm-repliable-entete")) {
+      const bloc = repliables(vue.state).find((b) => b.debut === position);
+      if (!bloc) return false;
+      e.preventDefault();
+      basculer(vue, bloc);
+      return true;
+    }
+    if (ligne.classList.contains("cm-repliable-bas")) {
+      const bloc = repliables(vue.state).find((b) => b.debutFin === position);
+      if (!bloc) return false;
+      e.preventDefault();
+      vue.dispatch({ selection: { anchor: Math.max(bloc.finEntete + 1, bloc.debutFin - 1) } });
+      vue.focus();
+      return true;
+    }
+    return false;
+  },
+});
+
+/** Blocs repliables `<details>` : carte fermée par défaut, qui s'ouvre d'un clic sur sa barre de titre. */
 export function repliable(): Extension {
-  return [champ, styles];
+  return [champ, clics, styles];
 }
