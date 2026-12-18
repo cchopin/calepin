@@ -20,7 +20,7 @@ To read or write notes from a script, a shortcut or an AI assistant:
 | Tool | How | Answers in JSON | Good to know |
 |---|---|---|---|
 | **Carnet** | [Command line](../../docs/cli.md) shipped with the app | Yes | Works without opening Carnet and offline; no open port, no token |
-| **Obsidian** | Official command line, to be turned on in the settings | On some commands | Goes through the app, which starts if needed; the files remain readable by any script |
+| **Obsidian** | Official command line, to be turned on in the settings | Optional, depending on the command | Goes through the app, which starts if needed; the files remain readable by any script |
 | **Notion** | Web API | Yes | Needs a connection and a token: notes are read on Notion's servers |
 | **Capacities** | Web API | Yes | Needs a connection and a token; the API does not cover everything yet |
 | **Logseq** | Command line and local API, for version 2 | Yes | The local API needs the app open and a token |
