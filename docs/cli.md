@@ -2,16 +2,52 @@
 
 The Carnet program answers commands, without opening a window and whether Carnet is running or not. A script, a shortcut or another tool can read, change and sync notes this way. This page is the reference for these commands; `carnet help` prints a summary.
 
-The command names, the options, the JSON keys and the error messages are in English in both editions of Carnet, French and English.
+The command names, the options, the JSON keys and the error messages are in English whatever the language of Carnet: a script works everywhere.
 
+- [Getting started](#getting-started)
 - [Calling Carnet](#calling-carnet)
 - [Common rules](#common-rules)
+- [Options](#options)
 - [Read](#read)
 - [Write](#write)
 - [Sync](#sync)
 - [Errors](#errors)
 - [What the commands never do](#what-the-commands-never-do)
 - [Examples](#examples)
+- [Recipes](#recipes)
+- [Troubleshooting](#troubleshooting)
+
+## Getting started
+
+There is nothing to install or to turn on: the commands come with the app. On a Mac, give the program a short name once (add the line to `~/.zshrc` to keep it):
+
+```sh
+alias carnet=/Applications/Carnet.app/Contents/MacOS/carnet
+```
+
+Then try a few everyday commands. They work whether Carnet is open or not, and without a connection:
+
+```sh
+# Note an idea in the Inbox
+carnet capture "call Paul back about the quote"
+
+# Add a line to today's journal
+carnet journal --text "- shipped version 2"
+
+# Find notes
+carnet search hosting
+
+# Read a note
+carnet read "Projects/Atlas"
+
+# List what is left to do
+carnet actions
+
+# Send everything to the remote repository
+carnet sync
+```
+
+Every command answers in JSON, so the result can go straight to `jq`, Python or PowerShell. `carnet help` prints the list of commands.
 
 ## Calling Carnet
 
@@ -27,6 +63,14 @@ alias carnet=/Applications/Carnet.app/Contents/MacOS/carnet
 carnet help
 carnet version
 ```
+
+An alias only exists in your terminal. For a program that is found everywhere, by scripts and other apps too, create a link instead (macOS asks for your password):
+
+```sh
+sudo ln -sf /Applications/Carnet.app/Contents/MacOS/carnet /usr/local/bin/carnet
+```
+
+The link keeps working after an update of Carnet.
 
 On Windows, `Carnet.exe` does not write to a terminal window: read its answers by redirecting them, which is what a script does (`Carnet.exe notes | ConvertFrom-Json` in PowerShell).
 
@@ -51,7 +95,22 @@ No port is opened. Only `carnet sync` talks to the network, to the remote reposi
 { "space": "pro", "path": "Projects/Atlas.md" }
 ```
 
-More keys may be added to the answers later: a script should ignore the ones it does not know.
+More keys may be added to the answers later: a script should ignore the ones it does not know, and should not rely on the order of the keys.
+
+## Options
+
+| Option | Commands | Effect |
+|---|---|---|
+| `--space <name>` | all except `spaces`, `help` and `version` | Targets a space, by name or identifier |
+| `--text <text>` | `create`, `write`, `append`, `journal`, `capture` | Text to write |
+| `--stdin` | `create`, `write`, `append`, `journal`, `capture` | Reads the text to write from standard input |
+| `--json` | `read` | Answers in JSON, with the space and the path |
+| `--limit <n>` | `search` | Number of notes returned, 50 by default |
+| `--date YYYY-MM-DD` | `journal` | Journal note of another day |
+| `--template <name>` | `create` | Template to start the note from |
+| `--` | all | End of options: what follows is taken as is |
+
+An unknown option is an error: nothing is written.
 
 ## Read
 
@@ -155,9 +214,70 @@ Lines of the other notes that link to this note with `[[...]]`, including from a
 | `carnet move <path> <folder>` | Moves into an existing folder of the space; `/` is the root. Answers with the new path. |
 | `carnet delete <path>` | Moves the note or the folder to the system trash. |
 
-- **Text of a created note**: the given text makes the note. Without a text, the default template of the folder is used, if it has one. With `--template`, the template comes first and the text after it.
 - **Rename and move** do what Carnet does: the `[[...]]` links of the other notes are fixed, and favorites, the sidebar order, the template of a folder and sharing by link follow.
 - **If Carnet is open**, it sees the changes: the tree and the search are updated, and an open note is read again, unless it has changes that are not saved yet.
+
+### `carnet create <note> [--template <name>]`
+
+```sh
+carnet create "Projects/Atlas" --text "# Atlas"
+carnet create "People/Camille" --template profile
+carnet create "Reports/2026-12-18" --stdin < report.md
+```
+
+The given text makes the note. Without a text, the default template of the folder is used, if it has one. With `--template`, the template comes first and the text after it. If the note exists, the command fails and the note is left as it is:
+
+```
+carnet: this note already exists: Projects/Atlas.md
+```
+
+### `carnet write <note>` and `carnet append <note>`
+
+```sh
+# Replace the whole note
+carnet write "Shopping" --text "- bread"
+
+# Add to the end of it
+carnet append "Shopping" --text "- coffee"
+git log --oneline -5 | carnet append "Projects/Atlas" --stdin
+```
+
+Both create the note if it is missing. `write` replaces everything.
+
+### `carnet journal [--date YYYY-MM-DD]`
+
+```sh
+carnet journal                                  # creates today's note if needed, answers with its path
+carnet journal --text "- call with the bank"    # appends a line to it
+carnet journal --date 2026-12-24 --text "- day off"
+```
+
+```json
+{ "space": "pro", "path": "Journal/2026/2026-12-18.md" }
+```
+
+### `carnet capture [text]`
+
+```sh
+carnet capture call Paul back about the quote
+pbpaste | carnet capture --stdin
+```
+
+The line is dated and added to `Inbox.md`, created if needed:
+
+```
+- 2026-12-18 08:41 : call Paul back about the quote
+```
+
+### `carnet folder`, `rename`, `move` and `delete`
+
+```sh
+carnet folder "Archive/2026"
+carnet rename "Notes" "Memo"            # Notes.md becomes Memo.md
+carnet move "Memo" "Archive/2026"       # answers with Archive/2026/Memo.md
+carnet move "Archive/2026/Memo" /       # back to the root of the space
+carnet delete "Memo"                    # to the system trash
+```
 
 ## Sync
 
@@ -251,3 +371,60 @@ for found in json.loads(carnet("search", "hosting")):
 
 carnet("append", "Projects/Atlas", "--stdin", stdin="- [ ] review the quote (2027-01-15)\n")
 ```
+
+## Recipes
+
+### From a script, in any language
+
+Call the program, check the exit code, parse standard output as JSON. The Python function in [Examples](#examples) is all it takes; the same works from Node.js, Ruby or a shell script.
+
+### PowerShell on Windows
+
+```powershell
+$carnet = "C:\path\to\Carnet.exe"
+
+# Notes of the space, as objects
+& $carnet notes | ConvertFrom-Json | Select-Object title, path
+
+# Overdue actions
+$today = Get-Date -Format "yyyy-MM-dd"
+& $carnet actions | ConvertFrom-Json | Where-Object { $_.due -and $_.due -lt $today }
+```
+
+### A keyboard shortcut or the Shortcuts app
+
+In the Shortcuts app of macOS, the "Run Shell Script" action can call Carnet with the text it receives. With "Pass Input" set to "to stdin":
+
+```sh
+/Applications/Carnet.app/Contents/MacOS/carnet capture --stdin
+```
+
+The same line works in Raycast, Alfred, Automator or any tool that runs a shell command. Use the full path: these tools do not know your aliases.
+
+### On a schedule
+
+A line in `crontab -e` syncs a space every hour:
+
+```
+0 * * * * /Applications/Carnet.app/Contents/MacOS/carnet sync --space pro
+```
+
+A task started by `cron` often has no access to the SSH agent: see [Troubleshooting](#troubleshooting).
+
+### With an AI assistant
+
+An assistant that can run commands in a terminal can use Carnet as it is: give it the output of `carnet help`, or the address of this page. It can then search your notes, read them and write its results into a note, with nothing more to install and no token to hand over. The limits in [What the commands never do](#what-the-commands-never-do) apply to it too: it cannot leave the spaces, change the settings or erase a note for good.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `command not found: carnet` | The alias is missing in this terminal, or the tool does not read your aliases. Use the full path, or create the link described in [Calling Carnet](#calling-carnet). |
+| Nothing is printed on Windows | `Carnet.exe` does not write to a terminal window. Redirect its answer: `Carnet.exe notes \| ConvertFrom-Json`, or `Carnet.exe notes > notes.json`. |
+| `unknown space: ...` | `carnet spaces` lists the names and identifiers that `--space` accepts. |
+| `note not found: ...` | The path starts at the root of the space, folders included: `carnet notes` gives the exact paths. |
+| `this note already exists: ...` | `create` never replaces a note. Use `write` to replace its text, or `append` to add to it. |
+| `no text: give --text <text>, or --stdin ...` | `write` and `append` need a text. |
+| `locked space: the key of ... is missing` | The space is encrypted and this computer does not have its key: open Carnet to provide it. |
+| `carnet sync` fails from `cron` but works in the terminal | The scheduled task runs outside your session and cannot reach your SSH agent. Start the sync from a tool that runs in your session instead, such as the Shortcuts app or a launch agent. |
+| `carnet sync` stops on a conflict or a secret | Nothing was sent. Open Carnet: it shows the conflict, or the line where the secret was found. |
