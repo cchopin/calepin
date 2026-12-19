@@ -37,9 +37,9 @@ Pour lire ou écrire des notes depuis un script, un raccourci ou un assistant IA
 
 ## Ce que Carnet ne fait pas
 
-- pas d'application pour téléphone, ni de version web ou Linux ;
+- pas d'application pour téléphone, ni de version web ;
 - pas d'extensions, ni d'écriture à plusieurs en temps réel ;
-- un projet jeune, avec une version Windows plus récente que celle du Mac ;
+- un projet jeune, avec des versions Windows et Linux plus récentes que celle du Mac ;
 - sur Mac, un premier lancement à autoriser à la main.
 
 ## Sources

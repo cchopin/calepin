@@ -77,6 +77,13 @@ pub const ICI: Systeme = if cfg!(target_os = "macos") {
     Systeme::Linux
 };
 
+/// Fichier AppImage d'où tourne Carnet sous Linux, donné par `APPIMAGE`. Une AppImage tourne
+/// depuis un dossier monté le temps de la session : c'est ce fichier qu'il faut relancer ou remplacer.
+pub fn appimage() -> Option<PathBuf> {
+    let fichier = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|_| cfg!(target_os = "linux"))?;
+    (fichier.is_absolute() && fichier.is_file()).then(|| fichier.canonicalize().ok()).flatten()
+}
+
 /// L'ordinateur de l'utilisateur, dans les messages.
 pub const CET_ORDINATEUR: &str = if cfg!(target_os = "macos") { "ce Mac" } else { "ce PC" };
 

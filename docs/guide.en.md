@@ -240,7 +240,8 @@ Carnet includes both French and English: interface, menus, error messages, built
 At launch, Carnet asks GitHub which version is the latest published. If there is a newer one, "Version X available" appears at the bottom of the sidebar. The Help menu > "Check for a new version..." does the same check on demand.
 
 - **On an Apple Silicon Mac**: "Install" downloads the archive from the releases page of the repository, compares its SHA-256 fingerprint with the one GitHub announces, checks the signature and the version number of the app received, then puts it in place of the one that is running. "Restart Carnet" saves the notes, sends what is pending, quits and opens the new version. "Later" changes nothing.
-- **Elsewhere** (Windows, Intel Macs): the dialog opens the download page.
+- **On Linux with the AppImage, on Windows with the portable version**: "Install" downloads the new file the same way, compares its fingerprint, then puts it in place of the one that is running. These files carry no signature or version number to read: the fingerprint announced by GitHub is what counts. "Restart Carnet" opens the new version once the old one has stopped. On Windows, the old program is kept next to it as `Carnet.ancienne` until the next launch.
+- **Elsewhere** (`.deb` package, installed Windows version, Intel Macs): the dialog opens the download page.
 - Nothing is installed without a click. The request to GitHub carries no token and no data from your notes. The "Check for new versions at launch" box in the settings removes it.
 - Limit: the app is signed ad hoc, without a signing key of its own. The authenticity of a version therefore rests on GitHub (https connection, account that publishes). macOS may ask again for some permissions after an update.
 - If Carnet is not allowed to write in the folder of the app, the installation is refused with a message and nothing is changed.
@@ -387,6 +388,7 @@ The Windows port is recent. It is built and tested by GitHub Actions (`.github/w
 - **File names**: Windows refuses `\ / : * ? " < > |`, names that end with a dot and a few reserved names (`CON`, `NUL`...). A note created on a Mac with such a name cannot be fetched on Windows.
 - **Launch at login**: it goes through the `Run` key of the user's registry.
 - **Command line**: `Carnet.exe` does not write in a terminal window. Its answers are read by redirecting them, which is what a script does: `Carnet.exe notes | ConvertFrom-Json` in PowerShell.
+- **New versions**: the portable version updates itself from Carnet; the installed version announces the version and opens its page.
 - **What is missing**: PDF export and reading the Calendar (prefilled meeting notes).
 
 To build on Windows: Rust, Node.js 20 or later, then `npm install` and `npm run tauri build -- --bundles nsis`.
@@ -404,7 +406,8 @@ The Linux port is recent. It is built and tested by GitHub Actions (`.github/wor
 - **Notification area icon**: depending on the desktop, a click opens its menu rather than the quick capture. On GNOME, an extension that shows these icons is needed.
 - **Global shortcut** of the meeting note: it depends on the desktop and may have no effect on Wayland.
 - **Launch at login**: it goes through a `~/.config/autostart/app.carnet.bureau.desktop` file.
-- **What is missing**: PDF export, reading the Calendar (pre-filled meeting notes) and installing a new version from Carnet, which only announces it.
+- **New versions**: the AppImage updates itself from Carnet; the `.deb` package announces the version and opens its page.
+- **What is missing**: PDF export and reading the Calendar (pre-filled meeting notes).
 
 To build on Linux: Rust, Node.js 20 or later, the `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev` and `libdbus-1-dev` libraries, then `npm install` and `npm run tauri build -- --bundles deb,appimage`.
 

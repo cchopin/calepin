@@ -176,7 +176,7 @@ function accueilMarkdown(langue) {
   return [
     `# Carnet${fr ? " :" : ":"} ${t.h1}`,
     t.chapeau,
-    `${t.telechargerNote} [${t.telecharger}](${archiveMac(langue)}), [${t.windows}](${DEPOT}/releases/latest), [${t.code}](${DEPOT}).`,
+    `${t.telechargerNote} [${t.telecharger}](${archiveMac(langue)}), [${t.windows}](${DEPOT}/releases/latest), [${t.linux}](${DEPOT}/releases/latest), [${t.code}](${DEPOT}).`,
     `## ${t.fichiersTitre}`, liste(t.fichiers),
     `## ${t.partageTitre}`, liste(t.partage),
     `## ${t.secretTitre}`, t.secret,
@@ -197,7 +197,7 @@ function accueil(langue) {
 <div class="pitch">
 <h1>${t.h1}</h1>
 <p class="chapeau">${t.chapeau}</p>
-<p class="gestes"><a class="bouton" href="${archiveMac(langue)}">${t.telecharger}</a><a class="second" href="#windows">${t.windows}</a></p>
+<p class="gestes"><a class="bouton" href="${archiveMac(langue)}">${t.telecharger}</a><a class="second" href="#windows">${t.windows}</a><a class="second" href="#linux">${t.linux}</a></p>
 <p class="mention">${t.telechargerNote}<br>${publiee(langue)}</p>
 </div>
 <div class="demo">
@@ -256,6 +256,9 @@ ${t.obsidianVue ? image(t.obsidianVue, "(min-width: 900px) 550px, 92vw") : ""}
 <p id="windows">${t.windows}</p>
 <a href="${fichier(`Carnet-${version}-windows-x64-installation${suffixe(langue)}.exe`)}">${langue === "fr" ? "Installateur" : "Installer"} (.exe)</a>
 <a href="${fichier(`Carnet-${version}-windows-x64-portable${suffixe(langue)}.zip`)}">${langue === "fr" ? "Version portable" : "Portable version"} (.zip)</a>
+<p id="linux">${t.linux}</p>
+<a href="${fichier(`Carnet-${version}-linux-x64.deb`)}">${langue === "fr" ? "Paquet Debian et Ubuntu" : "Debian and Ubuntu package"} (.deb)</a>
+<a href="${fichier(`Carnet-${version}-linux-x64.AppImage`)}">AppImage (.AppImage)</a>
 <a href="${DEPOT}/releases">${t.autresFichiers}</a>
 </div>
 </section>
@@ -272,7 +275,7 @@ ${t.faq.map(([q, r]) => `<details><summary><h3>${q}</h3></summary><p>${r}</p></d
     url: SITE + url,
     image: `${SITE}/images/partage-${langue}.png`,
     applicationCategory: "ProductivityApplication",
-    operatingSystem: "macOS 12+, Windows 10, Windows 11",
+    operatingSystem: "macOS 12+, Windows 10, Windows 11, Linux",
     softwareVersion: version,
     dateModified: dateVersion,
     downloadUrl: archiveMac(langue),
@@ -394,7 +397,7 @@ ecrire("/llms.txt", `# Carnet
 
 > ${TEXTES.en.description}
 
-Carnet (French for "notebook") is a desktop app for macOS (Apple Silicon) and Windows 10/11, under the MIT license. It is available in English and in French. It has no plugins, no mobile app and no server of its own: notes are Markdown files synced through a Git repository chosen by the user.
+Carnet (French for "notebook") is a desktop app for macOS (Apple Silicon), Windows 10/11 and Linux (x86-64), under the MIT license. It is available in English and in French. It has no plugins, no mobile app and no server of its own: notes are Markdown files synced through a Git repository chosen by the user.
 
 ## English
 
@@ -407,7 +410,7 @@ ${resume("fr")}
 ## Optional
 
 - [Source code](${DEPOT}): Rust and TypeScript, with Tauri 2, Svelte 5 and CodeMirror 6.
-- [Releases](${DEPOT}/releases): downloads for macOS and Windows.
+- [Releases](${DEPOT}/releases): downloads for macOS, Windows and Linux.
 `);
 ecrire("/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 process.stdout.write(`${adresses.length} pages dans ${sortie}\n`);

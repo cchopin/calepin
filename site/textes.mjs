@@ -2,9 +2,9 @@
 
 export const TEXTES = {
   fr: {
-    titre: "Carnet : notes Markdown pour Mac et Windows, synchronisées par Git",
+    titre: "Carnet : notes Markdown pour Mac, Windows et Linux, synchronisées par Git",
     description:
-      "Application de notes Markdown libre et gratuite pour Mac et Windows : des fichiers sur votre disque, synchronisés par Git, avec chiffrement intégré.",
+      "Application de notes Markdown libre et gratuite pour Mac, Windows et Linux : des fichiers sur votre disque, synchronisés par Git, avec chiffrement intégré.",
     menu: { fonctions: "Fonctions", obsidian: "Venir d'Obsidian", comparaison: "Comparaison", guide: "Guide", cli: "Scripts", autre: "English" },
     h1: "Vos notes en Markdown, synchronisées par Git",
     chapeau:
@@ -12,6 +12,7 @@ export const TEXTES = {
     telecharger: "Télécharger pour Mac",
     telechargerNote: "Gratuit et libre. Mac Apple Silicon, macOS 12 ou plus récent.",
     windows: "Télécharger pour Windows",
+    linux: "Télécharger pour Linux",
     publiee: "Version {0} du {1}",
     demoAide: "Survolez ou touchez une ligne : le Markdown réapparaît, comme dans Carnet.",
     demo: [
@@ -95,6 +96,7 @@ carnet sync`,
       ["Mes notes passent-elles par un serveur de Carnet ?", "Non, il n'y en a pas, et l'application n'a aucune télémétrie. Elle contacte votre dépôt, et GitHub pour chercher une nouvelle version (désactivable) ou partager une note à votre demande."],
       ["Quelle différence avec Obsidian ?", "Les deux travaillent sur des fichiers Markdown locaux. Dans Carnet, la synchronisation Git, le chiffrement du dépôt et la détection de secrets sont intégrés. En contrepartie, il n'a ni extensions ni application mobile."],
       ["Carnet marche-t-il sous Windows ?", "Oui, sous Windows 10 et 11, gratuitement aussi. Il faut installer Git pour Windows. Cette version est plus récente que celle du Mac : l'export PDF et la lecture du Calendrier n'y sont pas encore."],
+      ["Carnet marche-t-il sous Linux ?", "Oui, en 64 bits, avec un paquet `.deb` ou une AppImage, gratuitement aussi. Il faut Git, curl et un trousseau ouvert dans la session (GNOME Keyring ou KWallet), où Carnet range les tokens et les clés. Cette version est la plus récente : l'export PDF et la lecture du Calendrier n'y sont pas encore."],
     ],
     pied: { sync: "Synchroniser plusieurs ordinateurs", cli: "Ligne de commande", nouveautes: "Nouveautés", licence: "Licence MIT", legal: "Mentions légales", contact: "Poser une question ou signaler un problème", traceur: "Ce site n'utilise ni cookie ni outil de mesure." },
     sommaire: "Sur cette page",
@@ -103,9 +105,9 @@ carnet sync`,
   },
 
   en: {
-    titre: "Carnet: Markdown notes for Mac and Windows, synced with Git",
+    titre: "Carnet: Markdown notes for Mac, Windows and Linux, synced with Git",
     description:
-      "Free, open source Markdown note-taking app for Mac and Windows: plain files on your disk, synced with Git, with encryption built in.",
+      "Free, open source Markdown note-taking app for Mac, Windows and Linux: plain files on your disk, synced with Git, with encryption built in.",
     menu: { fonctions: "Features", obsidian: "Coming from Obsidian", comparaison: "Comparison", guide: "Guide", cli: "Scripts", autre: "Français" },
     h1: "Your notes in Markdown, synced with Git",
     chapeau:
@@ -113,6 +115,7 @@ carnet sync`,
     telecharger: "Download for Mac",
     telechargerNote: "Free and open source. Apple Silicon Mac, macOS 12 or later.",
     windows: "Download for Windows",
+    linux: "Download for Linux",
     publiee: "Version {0}, {1}",
     demoAide: "Hover over or tap a line: the Markdown comes back, as it does in Carnet.",
     demo: [
@@ -196,6 +199,7 @@ carnet sync`,
       ["Do my notes go through a Carnet server?", "No, there is none, and the app has no telemetry. It contacts your repository, and GitHub to check for a new version (can be turned off) or to share a note when you ask."],
       ["How is it different from Obsidian?", "Both work on local Markdown files. In Carnet, Git sync, encryption of the repository and secret detection are built in. On the other hand, it has no plugins and no mobile app."],
       ["Does Carnet work on Windows?", "Yes, on Windows 10 and 11, free as well. You need to install Git for Windows. This version is newer than the Mac one: PDF export and reading the Calendar are not there yet."],
+      ["Does Carnet work on Linux?", "Yes, in 64-bit, as a `.deb` package or an AppImage, free as well. You need Git, curl and a keyring open in the session (GNOME Keyring or KWallet), where Carnet keeps tokens and keys. This version is the newest: PDF export and reading the Calendar are not there yet."],
     ],
     pied: { sync: "Sync several computers", cli: "Command line", nouveautes: "Changelog", licence: "MIT license", legal: "Legal notice", contact: "Ask a question or report a problem", traceur: "This site uses no cookies and no analytics." },
     sommaire: "On this page",

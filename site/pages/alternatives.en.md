@@ -37,9 +37,9 @@ To read or write notes from a script, a shortcut or an AI assistant:
 
 ## What Carnet does not do
 
-- no phone app, and no web or Linux version;
+- no phone app, and no web version;
 - no plugins, and no real-time writing with others;
-- a young project, with a Windows version newer than the Mac one;
+- a young project, with Windows and Linux versions newer than the Mac one;
 - on a Mac, a first launch you have to allow by hand.
 
 ## Sources

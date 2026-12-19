@@ -18,5 +18,8 @@ fn main() {
     if let Some(code) = carnet_lib::cli::lancer_si_demande() {
         std::process::exit(code);
     }
+    // Relancé après une mise à jour : l'ancien Carnet finit d'enregistrer et de synchroniser d'abord.
+    carnet_lib::maj::attendre_l_arret_precedent();
+    carnet_lib::maj::nettoyer();
     carnet_lib::run()
 }

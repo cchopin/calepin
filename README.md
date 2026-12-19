@@ -124,7 +124,7 @@ Un premier portage existe pour Windows 10 et 11 (64 bits). Il passe les tests au
 2. Téléchargez l'archive portable (`Carnet.exe`, rien à installer) ou l'installateur.
 3. Au premier lancement, Windows prévient que l'éditeur est inconnu : « Informations complémentaires », puis « Exécuter quand même ».
 
-Ce qui manque encore sous Windows : l'export PDF et la lecture du Calendrier. Le détail est dans le [guide](docs/guide.md#carnet-sous-windows).
+La version portable se met à jour depuis Carnet. Ce qui manque encore sous Windows : l'export PDF et la lecture du Calendrier. Le détail est dans le [guide](docs/guide.md#carnet-sous-windows).
 
 ### Linux
 
@@ -134,7 +134,7 @@ Un premier portage existe pour Linux (64 bits, x86). Il passe les tests automati
 2. Téléchargez le paquet `.deb` (Debian, Ubuntu et dérivés) ou le fichier `.AppImage`, qui se lance tel quel une fois rendu exécutable.
 3. Il faut un trousseau ouvert dans la session (GNOME Keyring ou KWallet) : Carnet y range les tokens et les clés de chiffrement, jamais dans un fichier.
 
-Ce qui manque encore sous Linux : l'export PDF, la lecture du Calendrier et l'installation d'une nouvelle version depuis Carnet. Le détail est dans le [guide](docs/guide.md#carnet-sous-linux).
+L'AppImage se met à jour depuis Carnet ; le paquet `.deb` annonce les nouvelles versions. Ce qui manque encore sous Linux : l'export PDF et la lecture du Calendrier. Le détail est dans le [guide](docs/guide.md#carnet-sous-linux).
 
 ## Compiler soi-même
 

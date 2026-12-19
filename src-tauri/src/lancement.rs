@@ -120,11 +120,9 @@ pub fn appliquer(actif: bool) -> Resultat<()> {
     appliquer_dans(&dossier()?, &programme, actif, crate::systeme::ICI)
 }
 
-/// Programme à relancer. Une AppImage tourne depuis un dossier monté le temps de la session :
-/// c'est le fichier AppImage lui-même, donné par `APPIMAGE`, qu'il faut relancer.
+/// Programme à relancer : le fichier AppImage lui-même quand Carnet en est une.
 fn programme() -> Resultat<PathBuf> {
-    let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|f| cfg!(target_os = "linux") && f.is_absolute() && f.is_file());
-    match appimage {
+    match crate::systeme::appimage() {
         Some(fichier) => Ok(fichier),
         None => std::env::current_exe().map_err(|e| Erreur::message(format!("programme introuvable : {e}"))),
     }

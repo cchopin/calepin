@@ -236,7 +236,8 @@ Carnet contient le français et l'anglais : interface, menus, messages d'erreur,
 Au lancement, Carnet demande à GitHub quelle est la dernière version publiée. S'il y en a une plus récente, « Version X disponible » apparaît en bas de la barre latérale. Le menu Aide > « Chercher une nouvelle version... » fait la même recherche à la demande.
 
 - **Sur un Mac Apple Silicon** : « Installer » télécharge l'archive depuis la page des versions du dépôt, compare son empreinte SHA-256 à celle que GitHub annonce, vérifie la signature et le numéro de version de l'application reçue, puis la met à la place de celle qui tourne. « Relancer Carnet » enregistre les notes, envoie ce qui attend, quitte et rouvre la nouvelle version. « Plus tard » ne change rien.
-- **Ailleurs** (Windows, Mac Intel) : le dialogue ouvre la page de téléchargement.
+- **Sous Linux avec l'AppImage, sous Windows avec la version portable** : « Installer » télécharge le nouveau fichier de la même façon, compare son empreinte, puis le met à la place de celui qui tourne. Il n'y a ni signature ni numéro de version à lire dans ces fichiers : l'empreinte annoncée par GitHub fait foi. « Relancer Carnet » ouvre la nouvelle version une fois l'ancienne arrêtée. Sous Windows, l'ancien programme est gardé à côté sous le nom `Carnet.ancienne` jusqu'au lancement suivant.
+- **Ailleurs** (paquet `.deb`, installation Windows, Mac Intel) : le dialogue ouvre la page de téléchargement.
 - Rien ne s'installe sans un clic. La demande à GitHub ne porte ni token ni donnée de vos notes. La case « Chercher les nouvelles versions au lancement » des réglages la supprime.
 - Limite : l'application est signée ad hoc, sans clé de signature propre à Carnet. L'authenticité d'une version repose donc sur GitHub (connexion https, compte qui publie). macOS peut redemander certaines autorisations après une mise à jour.
 - Si Carnet n'a pas le droit d'écrire dans le dossier de l'application, l'installation est refusée avec un message et rien n'est modifié.
@@ -383,6 +384,7 @@ Le portage pour Windows est récent. Il est compilé et testé par GitHub Action
 - **Noms de fichiers** : Windows refuse `\ / : * ? " < > |`, les noms qui finissent par un point et quelques noms réservés (`CON`, `NUL`...). Une note créée sur un Mac avec un tel nom ne peut pas être récupérée sous Windows.
 - **Lancement à l'ouverture de session** : il passe par la clé `Run` du registre de l'utilisateur.
 - **Ligne de commande** : `Carnet.exe` n'écrit pas dans la fenêtre d'un terminal. Ses réponses se lisent en les redirigeant, ce que fait un script : `Carnet.exe notes | ConvertFrom-Json` sous PowerShell.
+- **Nouvelles versions** : la version portable se met à jour depuis Carnet ; la version installée annonce la version et ouvre sa page.
 - **Ce qui manque** : l'export PDF et la lecture du Calendrier (notes de réunion préremplies).
 
 Pour compiler sous Windows : Rust, Node.js 20 ou plus récent, puis `npm install` et `npm run tauri build -- --bundles nsis`.
@@ -400,7 +402,8 @@ Le portage pour Linux est récent. Il est compilé et testé par GitHub Actions 
 - **Icône de la zone de notification** : selon le bureau, un clic ouvre son menu plutôt que la capture rapide. Sous GNOME, il faut une extension qui affiche ces icônes.
 - **Raccourci global** de la note de réunion : il dépend du bureau et peut rester sans effet sous Wayland.
 - **Lancement à l'ouverture de session** : il passe par un fichier `~/.config/autostart/app.carnet.bureau.desktop`.
-- **Ce qui manque** : l'export PDF, la lecture du Calendrier (notes de réunion préremplies) et l'installation d'une nouvelle version depuis Carnet, qui l'annonce seulement.
+- **Nouvelles versions** : l'AppImage se met à jour depuis Carnet ; le paquet `.deb` annonce la version et ouvre sa page.
+- **Ce qui manque** : l'export PDF et la lecture du Calendrier (notes de réunion préremplies).
 
 Pour compiler sous Linux : Rust, Node.js 20 ou plus récent, les bibliothèques `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev` et `libdbus-1-dev`, puis `npm install` et `npm run tauri build -- --bundles deb,appimage`.
 
