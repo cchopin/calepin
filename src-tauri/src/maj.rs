@@ -20,6 +20,9 @@ use sha2::{Digest, Sha256};
 use crate::erreur::{Erreur, Resultat};
 
 const DEPOT: &str = "cchopin/calepin";
+/// Les noms sous lesquels le dépôt publie ses versions : celui d'aujourd'hui et celui qu'il prendra.
+/// Sans le second, une version installée refuserait toute archive après le changement de nom.
+const DEPOTS: [&str; 2] = [DEPOT, "cchopin/carnet"];
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 const IDENTIFIANT: &str = "app.carnet.bureau";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -91,15 +94,17 @@ pub fn lire(reponse: &Value, actuelle: &str, cible: Option<&str>) -> Option<Disp
     if !plus_recente(&version, actuelle) {
         return None;
     }
-    let pages = format!("https://github.com/{DEPOT}/releases/");
-    let page = texte("html_url").filter(|u| u.starts_with(&pages)).map(str::to_string).unwrap_or(pages.clone());
+    let page = texte("html_url")
+        .filter(|u| du_depot(u, "releases/"))
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("https://github.com/{DEPOT}/releases/"));
     let archive = cible.and_then(|cible| {
         let nom = format!("Carnet-{version}-{cible}");
         let piece = reponse.get("assets")?.as_array()?.iter().find(|a| a.get("name").and_then(Value::as_str) == Some(&nom))?;
         let url = piece.get("browser_download_url")?.as_str()?;
         let empreinte = piece.get("digest")?.as_str()?.strip_prefix("sha256:")?;
         let valide = empreinte.len() == 64 && empreinte.chars().all(|c| c.is_ascii_hexdigit());
-        (url.starts_with(&format!("{pages}download/")) && valide)
+        (du_depot(url, "releases/download/") && valide)
             .then(|| Archive { url: url.to_string(), empreinte: empreinte.to_lowercase() })
     });
     Some(Disponible { version, actuelle: actuelle.to_string(), page, archive })
@@ -169,13 +174,18 @@ fn outil(programme: &str, arguments: &[&std::ffi::OsStr]) -> Resultat<String> {
     Ok(String::from_utf8_lossy(&sortie.stdout).trim().to_string())
 }
 
+/// Vrai si l'adresse est celle du dépôt de Carnet, sous l'un de ses noms, et continue par `suite`.
+fn du_depot(adresse: &str, suite: &str) -> bool {
+    DEPOTS.iter().any(|depot| adresse.starts_with(&format!("https://github.com/{depot}/{suite}")))
+}
+
 /// L'archive de cette version, si elle est bien plus récente et hébergée sur la page des versions.
 fn archive_sure(disponible: &Disponible) -> Resultat<&Archive> {
     let archive = disponible
         .archive
         .as_ref()
         .ok_or_else(|| Erreur::message("cette version ne s'installe pas depuis Carnet : téléchargez-la depuis sa page"))?;
-    if !plus_recente(&disponible.version, VERSION) || !archive.url.starts_with(&format!("https://github.com/{DEPOT}/releases/download/")) {
+    if !plus_recente(&disponible.version, VERSION) || !du_depot(&archive.url, "releases/download/") {
         return Err(Erreur::message("cette version n'est pas installable"));
     }
     Ok(archive)
@@ -454,6 +464,26 @@ mod tests {
         let mut sans = reponse("0.6.0");
         sans["assets"][0]["digest"] = json!("sha256:xyz");
         assert_eq!(lire(&sans, "0.5.4", Some("macos-arm64.zip")).unwrap().archive, None);
+    }
+
+    #[test]
+    fn accepte_le_depot_sous_son_futur_nom_et_aucun_autre() {
+        let sous = |depot: &str| {
+            let mut fiche = reponse("0.6.0");
+            fiche["html_url"] = json!(format!("https://github.com/{depot}/releases/tag/v0.6.0"));
+            fiche["assets"][0]["browser_download_url"] =
+                json!(format!("https://github.com/{depot}/releases/download/v0.6.0/Carnet-0.6.0-macos-arm64.zip"));
+            lire(&fiche, "0.5.4", Some("macos-arm64.zip")).unwrap()
+        };
+        let renomme = sous("cchopin/carnet");
+        assert!(renomme.archive.is_some());
+        assert_eq!(renomme.page, "https://github.com/cchopin/carnet/releases/tag/v0.6.0");
+        // Un nom qui commence pareil, ou un autre compte, ne passe pas.
+        for depot in ["cchopin/carnet-aws", "cchopin/carnetx", "autre/carnet", "cchopin/calepin.evil"] {
+            let ailleurs = sous(depot);
+            assert_eq!(ailleurs.archive, None, "{depot}");
+            assert_eq!(ailleurs.page, "https://github.com/cchopin/calepin/releases/", "{depot}");
+        }
     }
 
     #[test]

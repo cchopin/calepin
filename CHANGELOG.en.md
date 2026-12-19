@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.md) | **English**
 
+## 0.7.1 - 2026-12-19
+
+- New versions: Carnet accepts in advance the future name of its repository, `cchopin/carnet`, so that it keeps updating itself after the rename.
+
 ## 0.7.0 - 2026-12-19
 
 - Linux: a first port, as a `.deb` package and an AppImage (64-bit, x86). Tokens and encryption keys are kept in the desktop keyring (GNOME Keyring, KWallet), the configuration in `~/.config/carnet`, and Ctrl plays the role of Cmd. PDF export and reading the Calendar are not there yet.

@@ -2,6 +2,10 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
+## 0.7.1 - 2026-12-19
+
+- Nouvelles versions : Carnet accepte d'avance le futur nom de son dépôt, `cchopin/carnet`, pour continuer à se mettre à jour après le changement de nom.
+
 ## 0.7.0 - 2026-12-19
 
 - Linux : un premier portage, en paquet `.deb` et en AppImage (64 bits, x86). Les tokens et les clés de chiffrement sont rangés dans le trousseau du bureau (GNOME Keyring, KWallet), la configuration dans `~/.config/carnet`, et Ctrl tient le rôle de Cmd. L'export PDF et la lecture du Calendrier n'y sont pas encore.
