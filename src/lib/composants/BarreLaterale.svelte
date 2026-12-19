@@ -343,7 +343,7 @@
     height: var(--hauteur-titre);
     flex-shrink: 0;
   }
-  :global(.windows) .titre {
+  :global(.titre-systeme) .titre {
     height: 8px;
   }
   .espace {

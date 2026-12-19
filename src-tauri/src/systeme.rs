@@ -1,5 +1,6 @@
 //! Ce qui change d'un système à l'autre : lancement des programmes, fichiers réservés à
-//! l'utilisateur, coffre des secrets (Trousseau de macOS, Gestionnaire d'identification de Windows).
+//! l'utilisateur, coffre des secrets (Trousseau de macOS, Gestionnaire d'identification de Windows,
+//! trousseau du bureau sous Linux).
 
 use std::ffi::OsStr;
 use std::fs;
@@ -60,12 +61,40 @@ pub fn pour_git(chemin: &Path) -> String {
     }
 }
 
+/// Système pour lequel Carnet est compilé : il décide du vocabulaire et du nom des touches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Systeme {
+    Mac,
+    Windows,
+    Linux,
+}
+
+pub const ICI: Systeme = if cfg!(target_os = "macos") {
+    Systeme::Mac
+} else if cfg!(windows) {
+    Systeme::Windows
+} else {
+    Systeme::Linux
+};
+
 /// L'ordinateur de l'utilisateur, dans les messages.
-pub const CET_ORDINATEUR: &str = if cfg!(windows) { "ce PC" } else { "ce Mac" };
+pub const CET_ORDINATEUR: &str = if cfg!(target_os = "macos") { "ce Mac" } else { "ce PC" };
 
 /// Assistant d'identification de Git : il range les identifiants https dans le coffre du système.
-pub const ASSISTANT_GIT: &str =
-    if cfg!(windows) { "credential.helper=manager" } else { "credential.helper=osxkeychain" };
+/// macOS et Git pour Windows fournissent le leur. Sous Linux aucun n'est installé partout :
+/// Carnet tient ce rôle lui-même (`carnet identifiants`, voir `identifiants.rs`).
+pub fn assistant_git(programme: Option<&Path>) -> String {
+    match (ICI, programme) {
+        (Systeme::Mac, _) => "credential.helper=osxkeychain".to_string(),
+        (Systeme::Windows, _) => "credential.helper=manager".to_string(),
+        (Systeme::Linux, Some(programme)) => {
+            // « ! » : Git lit la suite comme une commande, ce qui permet les guillemets autour du chemin.
+            format!("credential.helper=!'{}' identifiants", pour_git(programme).replace('\'', "'\\''"))
+        }
+        // Sans programme connu, aucun assistant : Git échoue au lieu de poser une question.
+        (Systeme::Linux, None) => "credential.helper=".to_string(),
+    }
+}
 
 /// Crée un dossier que l'utilisateur est seul à pouvoir lire. Sous Windows, le dossier temporaire
 /// est déjà propre à la session.
@@ -202,7 +231,44 @@ pub mod coffre {
         }
     }
 
-    #[cfg(not(any(target_os = "macos", windows)))]
+    // Sous Linux, le trousseau est un service du bureau (GNOME Keyring, KWallet), joint par le
+    // Secret Service de D-Bus : il peut manquer ou être fermé, et le message le dit.
+    #[cfg(target_os = "linux")]
+    mod natif {
+        use super::*;
+
+        fn entree(service: &str, compte: &str) -> Resultat<keyring::Entry> {
+            keyring::Entry::new(service, compte).map_err(|e| {
+                Erreur::message(format!("trousseau du bureau inaccessible (GNOME Keyring ou KWallet doit être ouvert) : {e}"))
+            })
+        }
+
+        pub fn lire(service: &str, compte: &str) -> Resultat<Option<String>> {
+            match entree(service, compte)?.get_password() {
+                Ok(secret) => Ok(Some(secret.trim().to_string())),
+                Err(keyring::Error::NoEntry) => Ok(None),
+                Err(e) => Err(Erreur::message(format!(
+                    "lecture du trousseau du bureau refusée (GNOME Keyring ou KWallet doit être ouvert) : {e}"
+                ))),
+            }
+        }
+
+        pub fn ecrire(service: &str, compte: &str, secret: &str) -> Resultat<()> {
+            entree(service, compte)?.set_password(secret).map_err(|e| {
+                Erreur::message(format!(
+                    "écriture dans le trousseau du bureau refusée (GNOME Keyring ou KWallet doit être ouvert) : {e}"
+                ))
+            })
+        }
+
+        pub fn supprimer(service: &str, compte: &str) {
+            if let Ok(entree) = entree(service, compte) {
+                let _ = entree.delete_credential();
+            }
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     mod natif {
         use super::*;
 

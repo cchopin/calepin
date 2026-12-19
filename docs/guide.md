@@ -387,9 +387,26 @@ Le portage pour Windows est récent. Il est compilé et testé par GitHub Action
 
 Pour compiler sous Windows : Rust, Node.js 20 ou plus récent, puis `npm install` et `npm run tauri build -- --bundles nsis`.
 
+## Carnet sous Linux
+
+Le portage pour Linux est récent. Il est compilé et testé par GitHub Actions (`.github/workflows/linux.yml`) : les tests Rust, dont la synchronisation Git et le chiffrement de bout en bout, y tournent sur Ubuntu.
+
+- **Prérequis** : un Linux 64 bits (x86) avec un bureau, Git et curl. Le paquet `.deb` demande aussi WebKitGTK 4.1 et la bibliothèque des icônes de notification, que le gestionnaire de paquets installe avec lui ; l'AppImage les contient.
+- **Deux formes** : un paquet `.deb` et une AppImage. Les deux rangent la configuration dans `~/.config/carnet` (ou `$XDG_CONFIG_HOME/carnet`).
+- **Raccourcis** : Ctrl tient le rôle de Cmd, Alt celui d'Option. Le menu Aide > « Raccourcis clavier » les affiche tels qu'ils sont sous Linux.
+- **Secrets** : la clé de chiffrement d'un espace, le token de partage et le token d'un dépôt https sont rangés dans le trousseau du bureau (GNOME Keyring, KWallet), par le Secret Service. Sans trousseau ouvert, Carnet le dit et ne garde rien : il n'écrit jamais un secret dans un fichier.
+- **Token d'un dépôt https** : aucun assistant d'identification de Git n'est installé sur tous les Linux, Carnet tient donc ce rôle lui-même. Quand il lance Git, il lui indique la commande `carnet identifiants`, qui lit et range le token dans le trousseau. Git lancé à la main dans un terminal ne s'en sert pas.
+- **Clé SSH** : Carnet emploie le `ssh` du système et l'agent SSH de la session.
+- **Icône de la zone de notification** : selon le bureau, un clic ouvre son menu plutôt que la capture rapide. Sous GNOME, il faut une extension qui affiche ces icônes.
+- **Raccourci global** de la note de réunion : il dépend du bureau et peut rester sans effet sous Wayland.
+- **Lancement à l'ouverture de session** : il passe par un fichier `~/.config/autostart/app.carnet.bureau.desktop`.
+- **Ce qui manque** : l'export PDF, la lecture du Calendrier (notes de réunion préremplies) et l'installation d'une nouvelle version depuis Carnet, qui l'annonce seulement.
+
+Pour compiler sous Linux : Rust, Node.js 20 ou plus récent, les bibliothèques `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev` et `libdbus-1-dev`, puis `npm install` et `npm run tauri build -- --bundles deb,appimage`.
+
 ## Données
 
-- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces), `%APPDATA%\Carnet\config.json` sous Windows. La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXEMPLE_ESSAI` de déplacer le dossier de l'espace d'exemple, `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
+- Configuration : `~/Library/Application Support/Carnet/config.json` (liste des espaces), `%APPDATA%\Carnet\config.json` sous Windows, `~/.config/carnet/config.json` sous Linux. La variable `CARNET_CONFIG_DIR` permet d'utiliser un autre dossier pour des essais, `CARNET_EVENEMENTS_ESSAI` de remplacer le Calendrier par un fichier JSON d'événements, `CARNET_TROUSSEAU_ESSAI` de remplacer le Trousseau par un dossier (les clés y sont en clair : pour les essais seulement), `CARNET_EXEMPLE_ESSAI` de déplacer le dossier de l'espace d'exemple, `CARNET_EXPORTS_ESSAI` d'écrire les fichiers exportés dans un dossier sans passer par la boîte de dialogue, et `CARNET_LANCEMENT_ESSAI` de remplacer `~/Library/LaunchAgents` par un dossier, et `CARNET_RAPPEL_ESSAI` d'écrire le rappel des actions dans un fichier au lieu d'une notification.
 - Dans chaque espace : un dossier `.carnet/` pour les réglages et modèles, un `.gitignore` qui exclut les fichiers système macOS, et le dépôt Git (`.git/`).
 
 Aucune télémétrie. Les seuls accès réseau sont celui de Git vers le dépôt distant que vous avez indiqué, la recherche d'une nouvelle version sur GitHub au lancement (désactivable dans les réglages) et, si vous partagez une note par un lien, l'API de GitHub ; les images distantes ne sont pas chargées. La variable `CARNET_GITHUB_API_ESSAI` remplace l'adresse de cette API pour des essais.

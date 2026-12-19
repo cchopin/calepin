@@ -3,10 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { mount } from "svelte";
 import "./app.css";
 import { definirLangue } from "./lib/langue";
-import { estWindows } from "./lib/plateforme";
+import { horsMac } from "./lib/plateforme";
 
-// Windows dessine sa propre barre de titre : pas de bandeau à réserver aux boutons de la fenêtre.
-if (estWindows) document.documentElement.classList.add("windows");
+// Windows et Linux dessinent leur propre barre de titre : pas de bandeau à réserver aux boutons de la fenêtre.
+if (horsMac) document.documentElement.classList.add("titre-systeme");
 
 // La même page sert la fenêtre principale et la petite fenêtre de capture rapide.
 // La langue est fixée avant de charger l'interface : ses textes sont calculés dès le chargement.

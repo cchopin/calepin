@@ -86,7 +86,8 @@
       ["le délai d'inactivité va de 1 à 240 minutes","the inactivity delay goes from 1 to 240 minutes"],
       ["raccourci refusé ({0}) : {1}","shortcut refused ({0}): {1}"],
       ["registre inaccessible : {0}","the registry cannot be reached: {0}"],
-      ["inscription au registre refusée : {0}","the registry entry was refused: {0}"]
+      ["inscription au registre refusée : {0}","the registry entry was refused: {0}"],
+      ["le chemin de Carnet contient un caractère inattendu","the path of Carnet contains an unexpected character"]
     ]
   },
   {
@@ -181,6 +182,10 @@
       ["Gestionnaire d'identification inaccessible : {0}","Credential Manager cannot be reached: {0}"],
       ["lecture du Gestionnaire d'identification refusée : {0}","reading Credential Manager was refused: {0}"],
       ["écriture dans le Gestionnaire d'identification refusée : {0}","writing to Credential Manager was refused: {0}"],
+      ["trousseau du bureau inaccessible (GNOME Keyring ou KWallet doit être ouvert) : {0}","the desktop keyring cannot be reached (GNOME Keyring or KWallet must be open): {0}"],
+      ["lecture du trousseau du bureau refusée (GNOME Keyring ou KWallet doit être ouvert) : {0}","reading the desktop keyring was refused (GNOME Keyring or KWallet must be open): {0}"],
+      ["écriture dans le trousseau du bureau refusée (GNOME Keyring ou KWallet doit être ouvert) : {0}","writing to the desktop keyring was refused (GNOME Keyring or KWallet must be open): {0}"],
+      ["identifiants refusés : ils contiennent un caractère inattendu","credentials refused: they contain an unexpected character"],
       ["aucun coffre de secrets n'est pris en charge sur ce système","no secret store is supported on this system"]
     ]
   },

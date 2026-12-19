@@ -9,6 +9,7 @@ use chrono::{Days, NaiveDate};
 use crate::config::Config;
 use crate::erreur::Resultat;
 use crate::langue::Langue;
+use crate::systeme::Systeme;
 
 /// Nom de l'espace d'exemple.
 pub fn nom(langue: Langue) -> &'static str {
@@ -146,18 +147,39 @@ const VOCABULARY: [(&str, &str); 9] = [
     ("Option+", "Alt+"),
 ];
 
+/// Sous Linux, le coffre des secrets s'appelle aussi un trousseau ; le reste se dit comme sous Windows.
+const SOUS_LINUX: [(&str, &str); 14] = [
+    ("Trousseau de macOS", "Trousseau du système"),
+    ("barre de menus de macOS", "zone de notification"),
+    ("barre de menus", "zone de notification"),
+    ("ce Mac", "ce PC"),
+    ("le Finder", "le gestionnaire de fichiers"),
+    ("macOS Keychain", "system keyring"),
+    ("Keychain", "keyring"),
+    ("macOS menu bar", "notification area"),
+    ("menu bar", "notification area"),
+    ("this Mac", "this PC"),
+    ("the Finder", "the file manager"),
+    ("macOS", "Linux"),
+    ("Cmd+", "Ctrl+"),
+    ("Option+", "Alt+"),
+];
+
 /// Texte d'une note tel qu'il sera écrit : dates calculées, vocabulaire du système.
-pub fn preparer(texte: &str, aujourdhui: NaiveDate, windows: bool) -> String {
+pub fn preparer(texte: &str, aujourdhui: NaiveDate, systeme: Systeme) -> String {
     let jour = |date: Option<NaiveDate>| date.unwrap_or(aujourdhui).format("%Y-%m-%d").to_string();
     let mut texte = texte
         .replace("{{aujourdhui}}", &jour(Some(aujourdhui)))
         .replace("{{hier}}", &jour(aujourdhui.checked_sub_days(Days::new(1))))
         .replace("{{demain}}", &jour(aujourdhui.checked_add_days(Days::new(1))))
         .replace("{{semaine}}", &jour(aujourdhui.checked_add_days(Days::new(7))));
-    if windows {
-        for (mac, pc) in VOCABULAIRE.iter().chain(VOCABULARY.iter()) {
-            texte = texte.replace(mac, pc);
-        }
+    let vocabulaire: Vec<&(&str, &str)> = match systeme {
+        Systeme::Mac => Vec::new(),
+        Systeme::Windows => VOCABULAIRE.iter().chain(VOCABULARY.iter()).collect(),
+        Systeme::Linux => SOUS_LINUX.iter().collect(),
+    };
+    for (mac, ici) in vocabulaire {
+        texte = texte.replace(mac, ici);
     }
     texte
 }
@@ -169,7 +191,7 @@ fn occupe(dossier: &Path) -> bool {
 
 /// Écrit l'espace d'exemple dans `dossier`, sauf s'il contient déjà quelque chose : un exemple
 /// déjà modifié n'est jamais écrasé. Vrai si les notes ont été écrites.
-pub fn ecrire(dossier: &Path, aujourdhui: NaiveDate, windows: bool, langue: Langue) -> Resultat<bool> {
+pub fn ecrire(dossier: &Path, aujourdhui: NaiveDate, systeme: Systeme, langue: Langue) -> Resultat<bool> {
     if occupe(dossier) {
         return Ok(false);
     }
@@ -178,7 +200,7 @@ pub fn ecrire(dossier: &Path, aujourdhui: NaiveDate, windows: bool, langue: Lang
         if let Some(parent) = fichier.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(fichier, preparer(texte, aujourdhui, windows))?;
+        fs::write(fichier, preparer(texte, aujourdhui, systeme))?;
     }
     fs::create_dir_all(dossier.join(".carnet"))?;
     let reglages = format!("{{\n  \"favoris\": [\n    \"{}\"\n  ]\n}}\n", accueil(langue));
@@ -197,17 +219,31 @@ mod tests {
 
     #[test]
     fn calcule_les_dates_et_garde_les_variables_des_modeles() {
-        let texte = preparer("({{hier}}) ({{aujourdhui}}) ({{demain}}) ({{semaine}}) {{date}}", jour(), false);
+        let texte = preparer("({{hier}}) ({{aujourdhui}}) ({{demain}}) ({{semaine}}) {{date}}", jour(), Systeme::Mac);
         assert_eq!(texte, "(2026-12-30) (2026-12-31) (2027-01-01) (2027-01-07) {{date}}");
     }
 
     #[test]
     fn parle_comme_windows_sous_windows() {
         let texte = "Cmd+Option+S, le Trousseau de macOS, ce Mac, le Finder";
-        assert_eq!(preparer(texte, jour(), false), texte);
+        assert_eq!(preparer(texte, jour(), Systeme::Mac), texte);
         assert_eq!(
-            preparer(texte, jour(), true),
+            preparer(texte, jour(), Systeme::Windows),
             "Ctrl+Alt+S, le Gestionnaire d'identification de Windows, ce PC, l'Explorateur"
+        );
+    }
+
+    #[test]
+    fn parle_comme_linux_sous_linux() {
+        let texte = "Cmd+Option+S, le Trousseau de macOS, le Trousseau, ce Mac, le Finder, la barre de menus de macOS";
+        assert_eq!(
+            preparer(texte, jour(), Systeme::Linux),
+            "Ctrl+Alt+S, le Trousseau du système, le Trousseau, ce PC, le gestionnaire de fichiers, la zone de notification"
+        );
+        let text = "Cmd+Option+S, the macOS Keychain, this Mac, the Finder, the macOS menu bar";
+        assert_eq!(
+            preparer(text, jour(), Systeme::Linux),
+            "Ctrl+Alt+S, the system keyring, this PC, the file manager, the notification area"
         );
     }
 
@@ -215,7 +251,7 @@ mod tests {
     fn ecrit_les_notes_une_seule_fois() {
         let d = tempfile::tempdir().unwrap();
         let racine = d.path().join("exemple");
-        assert!(ecrire(&racine, jour(), false, Langue::Fr).unwrap());
+        assert!(ecrire(&racine, jour(), Systeme::Mac, Langue::Fr).unwrap());
         assert!(racine.join("Accueil.md").is_file());
         assert!(racine.join("Exemple de projet").join("Projet Atlas.md").is_file());
         assert_eq!(crate::favoris::lister(&racine), ["Accueil.md"]);
@@ -223,7 +259,7 @@ mod tests {
         assert!(actions.contains("(2026-12-30)") && !actions.contains("{{hier}}"));
         // Un exemple déjà là, même modifié, est gardé.
         fs::write(racine.join("Accueil.md"), "à moi").unwrap();
-        assert!(!ecrire(&racine, jour(), false, Langue::Fr).unwrap());
+        assert!(!ecrire(&racine, jour(), Systeme::Mac, Langue::Fr).unwrap());
         assert_eq!(fs::read_to_string(racine.join("Accueil.md")).unwrap(), "à moi");
     }
 
@@ -262,7 +298,7 @@ mod tests {
             assert!(!en.chars().any(|c| "éèêàùçôî«»".contains(c)), "{chemin_en} : reste du français");
         }
         let d = tempfile::tempdir().unwrap();
-        assert!(ecrire(d.path(), jour(), false, Langue::En).unwrap());
+        assert!(ecrire(d.path(), jour(), Systeme::Mac, Langue::En).unwrap());
         assert_eq!(crate::favoris::lister(d.path()), ["Home.md"]);
         assert!(d.path().join("Example project").join("Project Atlas.md").is_file());
     }
@@ -271,7 +307,7 @@ mod tests {
     fn l_anglais_parle_aussi_comme_windows() {
         let texte = "Cmd+Option+S, the macOS Keychain, this Mac, the Finder, the macOS menu bar";
         assert_eq!(
-            preparer(texte, jour(), true),
+            preparer(texte, jour(), Systeme::Windows),
             "Ctrl+Alt+S, the Windows Credential Manager, this PC, File Explorer, the Windows notification area"
         );
     }
@@ -279,8 +315,8 @@ mod tests {
     #[test]
     fn aucune_note_ne_declenche_la_detection_de_secrets() {
         for (chemin, texte) in LANGUES.iter().flat_map(|langue| notes(*langue)) {
-            for windows in [false, true] {
-                let trouves = crate::secrets::analyser(chemin, &preparer(texte, jour(), windows), &BTreeSet::new());
+            for systeme in [Systeme::Mac, Systeme::Windows, Systeme::Linux] {
+                let trouves = crate::secrets::analyser(chemin, &preparer(texte, jour(), systeme), &BTreeSet::new());
                 assert!(trouves.is_empty(), "{chemin}, ligne {} : {}", trouves[0].ligne, trouves[0].regle);
             }
         }

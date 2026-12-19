@@ -251,7 +251,7 @@ pub fn creer_espace_exemple(app: AppHandle, etat: State<'_, Etat>) -> Resultat<C
             Ok(())
         });
     }
-    exemple::ecrire(&dossier, chrono::Local::now().date_naive(), cfg!(windows), langue)?;
+    exemple::ecrire(&dossier, chrono::Local::now().date_naive(), crate::systeme::ICI, langue)?;
     let config = etat.modifier(|c| {
         let nom = exemple::nom_libre(c, langue);
         let espace = espaces::ajouter(c, &nom, &dossier.to_string_lossy(), &domicile)?;

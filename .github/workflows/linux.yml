@@ -1,0 +1,70 @@
+# Compile Carnet pour Linux, lance les tests sur Linux et garde l'application en pièce jointe.
+# Sur une étiquette de version, l'application est ajoutée à la version publiée.
+name: Linux
+
+# Pour un essai sans publier : onglet Actions, « Run workflow », sur la branche voulue.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    # Une version ancienne d'Ubuntu : l'application tourne aussi sur les distributions plus récentes.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Bibliothèques du système
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev patchelf
+      - name: Dépendances de l'interface
+        run: npm ci
+      - name: Tests de l'interface
+        run: npm test
+      - name: Interface compilée, attendue par la compilation Rust
+        run: npm run build
+      - name: Règles Rust (clippy)
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests Rust
+        working-directory: src-tauri
+        run: cargo test --locked --no-fail-fast
+      - name: Compilation et paquets
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          mkdir -p sortie
+          npm run tauri build -- --bundles deb,appimage
+          cp src-tauri/target/release/bundle/deb/*.deb "sortie/Carnet-$version-linux-x64.deb"
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "sortie/Carnet-$version-linux-x64.AppImage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: carnet-linux
+          path: sortie/*
+          if-no-files-found: error
+
+  publication:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: linux
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: carnet-linux
+          path: sortie
+      - name: Ajout à la version publiée
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" sortie/* --repo "${GITHUB_REPOSITORY}" --clobber

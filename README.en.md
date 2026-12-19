@@ -127,6 +127,16 @@ A first port exists for Windows 10 and 11 (64-bit). It passes the automated test
 
 Still missing on Windows: PDF export and reading the Calendar. Details are in the [guide](docs/guide.en.md#carnet-on-windows).
 
+### Linux
+
+A first port exists for Linux (64-bit, x86). It passes the automated tests on Ubuntu and has been tried in a virtual desktop, not yet on a real machine: expect visual flaws.
+
+1. Install Git and curl, which Carnet uses to sync and share.
+2. Download the `.deb` package (Debian, Ubuntu and derivatives) or the `.AppImage` file, which runs as is once made executable.
+3. A keyring must be open in the session (GNOME Keyring or KWallet): Carnet keeps tokens and encryption keys there, never in a file.
+
+Still missing on Linux: PDF export, reading the Calendar and installing a new version from Carnet. Details are in the [guide](docs/guide.en.md#carnet-on-linux).
+
 ## Build it yourself
 
 You need Rust, Node.js 20 or later and the Xcode command line tools.

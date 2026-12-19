@@ -46,6 +46,12 @@
     "windows": {
       "webviewInstallMode": { "type": "skip" },
       "nsis": { "installMode": "currentUser", "languages": ["English", "French"] }
+    },
+    "category": "Productivity",
+    "shortDescription": "Prise de notes Markdown synchronisée par Git",
+    "linux": {
+      "deb": { "depends": ["git", "curl"] },
+      "rpm": { "depends": ["git", "curl"] }
     }
   }
 }

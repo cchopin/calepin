@@ -13,6 +13,8 @@ pub mod systeme;
 pub mod ordre;
 pub mod fichiers;
 pub mod git;
+#[cfg(target_os = "linux")]
+pub mod identifiants;
 pub mod journal;
 pub mod langue;
 pub mod lancement;

@@ -391,9 +391,26 @@ The Windows port is recent. It is built and tested by GitHub Actions (`.github/w
 
 To build on Windows: Rust, Node.js 20 or later, then `npm install` and `npm run tauri build -- --bundles nsis`.
 
+## Carnet on Linux
+
+The Linux port is recent. It is built and tested by GitHub Actions (`.github/workflows/linux.yml`): the Rust tests, including Git sync and end-to-end encryption, run there on Ubuntu.
+
+- **Requirements**: a 64-bit (x86) Linux with a desktop, Git and curl. The `.deb` package also needs WebKitGTK 4.1 and the notification icon library, which the package manager installs with it; the AppImage contains them.
+- **Two forms**: a `.deb` package and an AppImage. Both keep the configuration in `~/.config/carnet` (or `$XDG_CONFIG_HOME/carnet`).
+- **Shortcuts**: Ctrl plays the role of Cmd, Alt that of Option. The Help > "Keyboard shortcuts" menu shows them as they are on Linux.
+- **Secrets**: the encryption key of a space, the sharing token and the token of an https repository are kept in the desktop keyring (GNOME Keyring, KWallet), through the Secret Service. Without an open keyring, Carnet says so and keeps nothing: it never writes a secret to a file.
+- **Token of an https repository**: no Git credential helper is installed on every Linux, so Carnet plays this role itself. When it runs Git, it gives it the `carnet identifiants` command, which reads and stores the token in the keyring. Git run by hand in a terminal does not use it.
+- **SSH key**: Carnet uses the system `ssh` and the SSH agent of the session.
+- **Notification area icon**: depending on the desktop, a click opens its menu rather than the quick capture. On GNOME, an extension that shows these icons is needed.
+- **Global shortcut** of the meeting note: it depends on the desktop and may have no effect on Wayland.
+- **Launch at login**: it goes through a `~/.config/autostart/app.carnet.bureau.desktop` file.
+- **What is missing**: PDF export, reading the Calendar (pre-filled meeting notes) and installing a new version from Carnet, which only announces it.
+
+To build on Linux: Rust, Node.js 20 or later, the `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev` and `libdbus-1-dev` libraries, then `npm install` and `npm run tauri build -- --bundles deb,appimage`.
+
 ## Data
 
-- Configuration: `~/Library/Application Support/Carnet/config.json` (list of spaces), `%APPDATA%\Carnet\config.json` on Windows. For trials, these variables replace the real locations:
+- Configuration: `~/Library/Application Support/Carnet/config.json` (list of spaces), `%APPDATA%\Carnet\config.json` on Windows, `~/.config/carnet/config.json` on Linux. For trials, these variables replace the real locations:
   - `CARNET_CONFIG_DIR`: use another configuration folder;
   - `CARNET_EVENEMENTS_ESSAI`: replace the Calendar with a JSON file of events;
   - `CARNET_TROUSSEAU_ESSAI`: replace the Keychain with a folder (the keys are unencrypted there: for trials only);

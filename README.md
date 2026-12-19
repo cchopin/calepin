@@ -126,6 +126,16 @@ Un premier portage existe pour Windows 10 et 11 (64 bits). Il passe les tests au
 
 Ce qui manque encore sous Windows : l'export PDF et la lecture du Calendrier. Le détail est dans le [guide](docs/guide.md#carnet-sous-windows).
 
+### Linux
+
+Un premier portage existe pour Linux (64 bits, x86). Il passe les tests automatiques sur Ubuntu et a été essayé dans un bureau virtuel, pas encore sur une vraie machine : attendez-vous à des défauts d'aspect.
+
+1. Installez Git et curl, dont Carnet se sert pour synchroniser et partager.
+2. Téléchargez le paquet `.deb` (Debian, Ubuntu et dérivés) ou le fichier `.AppImage`, qui se lance tel quel une fois rendu exécutable.
+3. Il faut un trousseau ouvert dans la session (GNOME Keyring ou KWallet) : Carnet y range les tokens et les clés de chiffrement, jamais dans un fichier.
+
+Ce qui manque encore sous Linux : l'export PDF, la lecture du Calendrier et l'installation d'une nouvelle version depuis Carnet. Le détail est dans le [guide](docs/guide.md#carnet-sous-linux).
+
 ## Compiler soi-même
 
 Il faut Rust, Node.js 20 ou plus récent et les outils en ligne de commande Xcode.

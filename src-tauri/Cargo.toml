@@ -41,6 +41,10 @@ objc2-event-kit = { version = "0.3", features = ["EKEventStore", "EKEvent", "EKC
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
 
+# Le trousseau du bureau (GNOME Keyring, KWallet), par le Secret Service de D-Bus.
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
+
 [dev-dependencies]
 
 # Règles de code vérifiées par `cargo clippy` (voir docs/regles.md).

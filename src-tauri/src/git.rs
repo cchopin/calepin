@@ -371,7 +371,7 @@ pub fn etat(racine: &Path) -> Resultat<EtatSynchro> {
 // --- Dépôt et dépôt distant ---
 
 /// Les identifiants https sont lus et rangés dans le coffre du système.
-const ASSISTANT: &str = crate::systeme::ASSISTANT_GIT;
+static ASSISTANT: LazyLock<String> = LazyLock::new(|| crate::systeme::assistant_git(chiffrement::binaire().as_deref()));
 
 /// Vrai si le dossier, sans être lui-même un dépôt, se trouve dans le dépôt d'un autre projet.
 fn dans_un_autre_depot(racine: &Path) -> bool {
@@ -466,7 +466,7 @@ pub fn cloner(url: &str, destination: &Path) -> Resultat<()> {
     let parent = destination.parent().ok_or_else(|| Erreur::message("dossier de destination invalide"))?;
     std::fs::create_dir_all(parent)?;
     let cible = destination.to_string_lossy();
-    git_ok(parent, &["-c", ASSISTANT, "clone", "-q", "--", url, &cible])?;
+    git_ok(parent, &["-c", &ASSISTANT, "clone", "-q", "--", url, &cible])?;
     // Dépôt chiffré dont la clé est déjà dans le Trousseau : les notes sont remises en clair.
     if let Some(reglage) = chiffrement::reglage(destination) {
         if let Ok(Some(secret)) = chiffrement::trousseau::lire(&reglage.destinataire) {
@@ -517,10 +517,10 @@ fn identifiants(racine: &Path, assistant: &str, action: &str, entree: &str) -> R
     })
 }
 
-/// Confie un token au Trousseau macOS par l'assistant d'identification de git.
+/// Confie un token au coffre du système par l'assistant d'identification de git.
 /// Le token passe par l'entrée standard, jamais par la ligne de commande ni par un fichier.
 pub fn enregistrer_token(racine: &Path, url: &str, token: &str) -> Resultat<()> {
-    enregistrer_token_avec(racine, url, token, ASSISTANT)
+    enregistrer_token_avec(racine, url, token, &ASSISTANT)
 }
 
 fn enregistrer_token_avec(racine: &Path, url: &str, token: &str, assistant: &str) -> Resultat<()> {
@@ -682,7 +682,7 @@ fn pousser(racine: &Path) -> Resultat<()> {
     if chiffrement::destinataire(racine).is_some() {
         garantir_chiffrement(racine, &branche)?;
     }
-    git_ok(racine, &["-c", ASSISTANT, "push", "-q", "-u", "origin", &branche])?;
+    git_ok(racine, &["-c", &ASSISTANT, "push", "-q", "-u", "origin", &branche])?;
     Ok(())
 }
 
@@ -755,7 +755,7 @@ pub fn synchroniser(racine: &Path, message: &str) -> Resultat<Bilan> {
         return bilan(racine, Issue::Local, vec![]);
     }
 
-    git_ok(racine, &["-c", ASSISTANT, "fetch", "-q", "origin"])?;
+    git_ok(racine, &["-c", &ASSISTANT, "fetch", "-q", "origin"])?;
     let branche = branche(racine)?;
     if ref_distante(racine, &branche)? {
         let cible = format!("origin/{branche}");

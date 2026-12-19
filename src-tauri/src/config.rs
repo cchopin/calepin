@@ -127,7 +127,20 @@ pub fn dossier_config() -> Resultat<PathBuf> {
             None => domicile()?.join("AppData").join("Roaming").join("Carnet"),
         });
     }
-    Ok(domicile()?.join("Library/Application Support/Carnet"))
+    if cfg!(target_os = "macos") {
+        return Ok(domicile()?.join("Library/Application Support/Carnet"));
+    }
+    // Linux : `$XDG_CONFIG_HOME/carnet`, à défaut `~/.config/carnet`.
+    Ok(dossier_xdg("XDG_CONFIG_HOME", ".config")?.join("carnet"))
+}
+
+/// Dossier de base d'un bureau Linux : la variable si elle donne un chemin absolu, sinon `defaut`
+/// sous le dossier personnel.
+pub fn dossier_xdg(variable: &str, defaut: &str) -> Resultat<PathBuf> {
+    match std::env::var_os(variable).map(PathBuf::from).filter(|d| d.is_absolute()) {
+        Some(dossier) => Ok(dossier),
+        None => Ok(domicile()?.join(defaut)),
+    }
 }
 
 pub fn charger(dossier: &Path) -> Resultat<Config> {

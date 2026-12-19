@@ -224,7 +224,8 @@ pub fn definir_binaire(chemin: PathBuf) {
     let _ = BINAIRE.set(chemin);
 }
 
-fn binaire() -> Option<PathBuf> {
+/// Programme que Git doit lancer : celui de Carnet.
+pub fn binaire() -> Option<PathBuf> {
     BINAIRE.get().cloned().or_else(|| std::env::current_exe().ok())
 }
 

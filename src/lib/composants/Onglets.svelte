@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tr } from "../langue";
-  import { estWindows, touchePrincipale } from "../plateforme";
+  import { horsMac, touchePrincipale } from "../plateforme";
   import { nomDeBase, titre } from "../chemins";
   import { etat, fermerOnglet, garderOnglet, menuOnglet, ongletNumero, ongletVoisin } from "../etat.svelte";
   import Icone from "./Icone.svelte";
@@ -18,7 +18,7 @@
       return;
     }
     const chiffre = /^Digit([1-9])$/.exec(e.code)?.[1];
-    if (chiffre && touchePrincipale(e) && (estWindows || !e.ctrlKey) && !e.altKey) {
+    if (chiffre && touchePrincipale(e) && (horsMac || !e.ctrlKey) && !e.altKey) {
       e.preventDefault();
       ongletNumero(Number(chiffre));
     }
@@ -78,7 +78,7 @@
   .barre.sans-barre {
     padding-left: 92px;
   }
-  :global(.windows) .barre.sans-barre {
+  :global(.titre-systeme) .barre.sans-barre {
     padding-left: 8px;
   }
   .barre {
