@@ -2,7 +2,7 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
-## 0.6.1 - 2026-12-18
+## 0.6.1 - 2026-12-19
 
 - Blocs repliables : un bloc `<details>` avec son `<summary>` s'affiche comme une carte fermée, qui s'ouvre d'un clic sur son titre. Le contenu reste du Markdown et rien n'est écrit dans la note. La palette propose « Insérer un bloc repliable », l'export HTML garde ces blocs et l'export PDF les imprime ouverts.
 - Filet : les tirets d'un `---` ne se voient plus sous le trait.
