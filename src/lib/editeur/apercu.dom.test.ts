@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { forceParsing } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { yamlFrontmatter } from "@codemirror/lang-yaml";
 import { EditorState } from "@codemirror/state";
@@ -43,6 +44,9 @@ function monter(curseur = DOC.length) {
       ],
     }),
   });
+  // L'analyse du Markdown a un temps compté : sur une machine lente, le premier essai lisait un
+  // document pas encore analysé. Elle est menée au bout avant de regarder le rendu.
+  forceParsing(vue, DOC.length, 5000);
   return vue;
 }
 
