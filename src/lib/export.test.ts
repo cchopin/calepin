@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markdownAutonome, markdownPartage } from "./export";
-import { adresseSure, corpsHtml, enBase64, pageHtml, repliableHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
+import { adresseSure, corpsHtml, enBase64, pageHtml, preparerRepliables, repliableHtml, sansEntete, titreDocument, typeImage, type Ressources } from "./export";
 
 const ressources: Ressources = {
   image: async (src) => (src.startsWith("http") ? null : `data:image/png;base64,AAAA#${src}`),
@@ -90,6 +90,29 @@ describe("blocs repliables", () => {
     expect(html).toContain("&lt;script&gt;");
     expect(repliableHtml("<details>\n<img src=x onerror=alert(1)>")).toBeNull();
     expect(repliableHtml("<summary>seul</summary>")).toBe("<summary>seul</summary>\n");
+  });
+});
+
+describe("blocs repliables mal formés", () => {
+  it("rend le contenu d'un bloc écrit sans lignes vides", async () => {
+    const html = await corpsHtml("<details>\n<summary>T</summary>\n**gras**\n</details>\nsuite\n", ressources);
+    expect(html).toContain("<details>\n<summary>T</summary>");
+    expect(html).toContain("<strong>gras</strong>");
+    expect(html).toContain("</details>\n<p>suite</p>");
+  });
+
+  it("n'ouvre pas un bloc jamais fermé et ne garde pas une fermeture seule", async () => {
+    const html = await corpsHtml("</details>\n\n<details>\n<summary>T</summary>\n\ncontenu\n\n# Suite\n", ressources);
+    expect(html).not.toContain("<details>");
+    expect(html).not.toContain("</details>");
+    expect(html).toContain("&lt;details&gt;");
+    expect(html).toContain("<h1>Suite</h1>");
+  });
+
+  it("ne touche ni au code ni à une note sans bloc", () => {
+    const code = "```\n<details>\n```\n";
+    expect(preparerRepliables(code)).toBe(code);
+    expect(preparerRepliables("simple\ntexte")).toBe("simple\ntexte");
   });
 });
 

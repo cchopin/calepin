@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { deleteCharBackward, deleteCharForward } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
@@ -143,5 +144,31 @@ describe("blocs repliables", () => {
     expect(boutons(v).map((b) => b.textContent)).toEqual(["dehors"]);
     clic(boutons(v)[0]);
     expect(boutons(v).map((b) => b.textContent)).toEqual(["dehors", "dedans"]);
+  });
+
+  it("ouvre une carte fermée au lieu d'effacer son contenu caché", () => {
+    const fin = DOC.indexOf("</details>") + "</details>".length;
+    const v = monter(DOC, fin);
+    deleteCharBackward(v);
+    expect(v.state.doc.toString()).toBe(DOC);
+    expect(repliables(v.state)[0].ouvert).toBe(true);
+    expect(v.state.selection.main.head).toBe(DOC.indexOf("Parce que.") + "Parce que.".length + 1);
+    // Une fois la carte ouverte, la touche efface ce qu'on voit.
+    deleteCharBackward(v);
+    expect(v.state.doc.length).toBe(DOC.length - 1);
+  });
+
+  it("ouvre aussi la carte quand on efface vers l'avant depuis la fin du titre", () => {
+    const v = monter(DOC, DOC.indexOf("</summary>") + "</summary>".length);
+    deleteCharForward(v);
+    expect(v.state.doc.toString()).toBe(DOC);
+    expect(repliables(v.state)[0].ouvert).toBe(true);
+  });
+
+  it("efface une carte fermée prise dans une sélection", () => {
+    const v = monter(DOC);
+    v.dispatch({ selection: { anchor: DOC.indexOf("<details>"), head: DOC.indexOf("<details open>") } });
+    deleteCharBackward(v);
+    expect(v.state.doc.toString()).not.toContain("Réponse 1");
   });
 });

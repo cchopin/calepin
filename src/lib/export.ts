@@ -4,7 +4,7 @@
 import { sansFermeture } from "./titres";
 import { Marked, type Tokens } from "marked";
 import { tr } from "./langue";
-import { texteDuResume } from "./editeur/repliable";
+import { analyser, texteDuResume } from "./editeur/repliable";
 
 export interface Ressources {
   /** Image locale sous forme d'adresse `data:`, ou `null` pour la laisser telle quelle. */
@@ -69,6 +69,27 @@ export function repliableHtml(source: string): string | null {
 }
 
 /**
+ * Note prête pour l'export de ses blocs repliables, pour qu'il montre ce que montre l'éditeur :
+ * des lignes vides séparent les balises d'un bloc de son contenu, qui reste ainsi du Markdown, et
+ * une balise sans bloc (ouverture jamais fermée, fermeture seule) devient du texte.
+ */
+export function preparerRepliables(markdown: string): string {
+  if (!/details/i.test(markdown)) return markdown;
+  const lignes = markdown.split("\n");
+  const { blocs, orphelines } = analyser(lignes);
+  const seules = new Set(orphelines);
+  const videAvant = new Set(blocs.map((bloc) => bloc.fin));
+  const videApres = new Set(blocs.flatMap((bloc) => [bloc.entete, bloc.fin]));
+  const sortie: string[] = [];
+  lignes.forEach((ligne, i) => {
+    if (videAvant.has(i) && sortie.length > 0 && sortie[sortie.length - 1].trim() !== "") sortie.push("");
+    sortie.push(seules.has(i) ? ligne.replace("<", "\\<") : ligne);
+    if (videApres.has(i) && i + 1 < lignes.length && lignes[i + 1].trim() !== "") sortie.push("");
+  });
+  return sortie.join("\n");
+}
+
+/**
  * Corps HTML d'une note. Le HTML écrit dans la note est affiché comme du texte, jamais interprété,
  * sauf les balises des blocs repliables, réécrites par `repliableHtml`. Les liens ne mènent qu'au
  * web, au mail ou à une adresse relative.
@@ -112,7 +133,7 @@ export async function corpsHtml(markdown: string, ressources: Ressources): Promi
       },
     },
   });
-  return await moteur.parse(sansEntete(markdown));
+  return await moteur.parse(preparerRepliables(sansEntete(markdown)));
 }
 
 /** Styles du document exporté. Tout est sous `.carnet-export`, pour servir aussi à l'impression. */

@@ -1,7 +1,7 @@
 // Blocs repliables : `<details>` et son `<summary>` deviennent une carte qui s'ouvre d'un clic,
 // fermée à l'ouverture de la note (sauf `<details open>`). Rien n'est écrit dans la note.
 
-import { type EditorState, type Extension, type Range, StateEffect, StateField, type Transaction } from "@codemirror/state";
+import { EditorState, type Extension, type Range, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { tr } from "../langue";
 
@@ -24,10 +24,22 @@ const RESUME = /^\s*<summary>(.*)<\/summary>\s*$/i;
 const FERMETURE = /^ {0,3}<\/details>\s*$/i;
 const CLOTURE = /^ {0,3}(`{3,}|~{3,})/;
 
+/** `source` sans ses balises. Lu en une passe : une suite de `<` jamais fermés ne coûte rien de plus. */
+function sansBalises(source: string): string {
+  let sortie = "";
+  let lu = 0;
+  for (;;) {
+    const debut = source.indexOf("<", lu);
+    const fin = debut < 0 ? -1 : source.indexOf(">", debut);
+    if (fin < 0) return sortie + source.slice(lu);
+    sortie += source.slice(lu, debut);
+    lu = fin + 1;
+  }
+}
+
 /** Texte affichable d'un résumé : sans balises, entités courantes décodées. */
 export function texteDuResume(source: string): string {
-  return source
-    .replace(/<[^>]*>/g, "")
+  return sansBalises(source)
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
@@ -35,15 +47,40 @@ export function texteDuResume(source: string): string {
     .trim();
 }
 
+type Ouverture = Omit<BlocDeLignes, "fin">;
+
 /**
- * Blocs `<details>` d'une note, dans l'ordre. Sont reconnus : `<details>` seul sur sa ligne, suivi
- * ou non d'une ligne `<summary>...</summary>`, ou les deux sur la même ligne, jusqu'à `</details>`
- * seul sur sa ligne. Ce qui est dans un bloc de code ne compte pas, un bloc jamais fermé non plus.
+ * Ouverture lue à la ligne `i` : son en-tête, `null` pour une forme non reconnue qui attend quand
+ * même sa fermeture, ou rien si la ligne n'ouvre pas de bloc.
  */
-export function reperer(lignes: readonly string[]): BlocDeLignes[] {
+function lireOuverture(lignes: readonly string[], i: number): { bloc: Ouverture | null } | undefined {
+  const ouverture = OUVERTURE.exec(lignes[i]);
+  if (!ouverture) return undefined;
+  const ouvert = /(^|\s)open(\s|=|$)/i.test(ouverture[1] ?? "");
+  const reste = ouverture[2];
+  if (reste === "") {
+    const suivante = i + 1 < lignes.length ? RESUME.exec(lignes[i + 1]) : null;
+    return {
+      bloc: suivante
+        ? { debut: i, entete: i + 1, resume: texteDuResume(suivante[1]), ouvert }
+        : { debut: i, entete: i, resume: null, ouvert },
+    };
+  }
+  const resume = RESUME.exec(reste);
+  if (resume) return { bloc: { debut: i, entete: i, resume: texteDuResume(resume[1]), ouvert } };
+  return /<\/details>/i.test(reste) ? undefined : { bloc: null };
+}
+
+/**
+ * Blocs `<details>` d'une note, dans l'ordre, et lignes de balises sans bloc (ouverture jamais
+ * fermée, fermeture seule). Sont reconnus : `<details>` seul sur sa ligne, suivi ou non d'une ligne
+ * `<summary>...</summary>`, ou les deux sur la même ligne, jusqu'à `</details>` seul sur sa ligne.
+ * Ce qui est dans un bloc de code ne compte pas.
+ */
+export function analyser(lignes: readonly string[]): { blocs: BlocDeLignes[]; orphelines: number[] } {
   const blocs: BlocDeLignes[] = [];
-  // `null` : une ouverture d'une forme non reconnue, qui attend quand même sa fermeture.
-  const pile: (Omit<BlocDeLignes, "fin"> | null)[] = [];
+  const orphelines: number[] = [];
+  const pile: { bloc: Ouverture | null }[] = [];
   let cloture: string | null = null;
   for (let i = 0; i < lignes.length; i++) {
     const texte = lignes[i];
@@ -56,32 +93,26 @@ export function reperer(lignes: readonly string[]): BlocDeLignes[] {
       cloture = marque;
       continue;
     }
-    if (!texte.includes("etails")) continue;
+    if (!/details/i.test(texte)) continue;
     if (FERMETURE.test(texte)) {
-      const ouvert = pile.pop();
-      if (ouvert) blocs.push({ ...ouvert, fin: i });
+      const ouverte = pile.pop()?.bloc;
+      if (ouverte) blocs.push({ ...ouverte, fin: i });
+      else orphelines.push(i);
       continue;
     }
-    const ouverture = OUVERTURE.exec(texte);
+    const ouverture = lireOuverture(lignes, i);
     if (!ouverture) continue;
-    const ouvert = /(^|\s)open(\s|=|$)/i.test(ouverture[1] ?? "");
-    const reste = ouverture[2];
-    if (reste === "") {
-      const suivante = i + 1 < lignes.length ? RESUME.exec(lignes[i + 1]) : null;
-      pile.push(
-        suivante
-          ? { debut: i, entete: i + 1, resume: texteDuResume(suivante[1]), ouvert }
-          : { debut: i, entete: i, resume: null, ouvert },
-      );
-      if (suivante) i++;
-      continue;
-    }
-    const resume = RESUME.exec(reste);
-    if (resume) pile.push({ debut: i, entete: i, resume: texteDuResume(resume[1]), ouvert });
-    else if (!/<\/details>/i.test(reste)) pile.push(null);
+    pile.push(ouverture);
+    i = ouverture.bloc?.entete ?? i;
   }
-  return blocs.sort((a, b) => a.debut - b.debut);
+  for (const { bloc } of pile) {
+    if (bloc) orphelines.push(...(bloc.entete > bloc.debut ? [bloc.debut, bloc.entete] : [bloc.debut]));
+  }
+  return { blocs: blocs.sort((x, y) => x.debut - y.debut), orphelines };
 }
+
+/** Blocs `<details>` d'une note, dans l'ordre. Un bloc jamais fermé n'en est pas un. */
+export const reperer = (lignes: readonly string[]): BlocDeLignes[] => analyser(lignes).blocs;
 
 /** Bloc repliable d'une note ouverte, par positions dans le texte. */
 export interface Repliable {
@@ -126,7 +157,7 @@ interface Valeur {
 
 const estOuvert = (bloc: Repliable, choix: ReadonlyMap<number, boolean>) => choix.get(bloc.debut) ?? bloc.ouvertParDefaut;
 
-const CHEVRON = "http://www.w3.org/2000/svg";
+const SVG = "http://www.w3.org/2000/svg";
 
 class Entete extends WidgetType {
   constructor(
@@ -144,12 +175,12 @@ class Entete extends WidgetType {
     bouton.setAttribute("role", "button");
     bouton.setAttribute("aria-expanded", String(this.ouvert));
     bouton.title = this.ouvert ? tr("Replier le bloc") : tr("Déplier le bloc");
-    const dessin = bouton.appendChild(document.createElementNS(CHEVRON, "svg"));
+    const dessin = bouton.appendChild(document.createElementNS(SVG, "svg"));
     dessin.setAttribute("viewBox", "0 0 24 24");
     dessin.setAttribute("width", "13");
     dessin.setAttribute("height", "13");
     dessin.setAttribute("aria-hidden", "true");
-    dessin.appendChild(document.createElementNS(CHEVRON, "path")).setAttribute("d", this.ouvert ? "M6 9l6 6 6-6" : "M9 6l6 6-6 6");
+    dessin.appendChild(document.createElementNS(SVG, "path")).setAttribute("d", this.ouvert ? "M6 9l6 6 6-6" : "M9 6l6 6-6 6");
     const titre = bouton.appendChild(document.createElement("span"));
     titre.textContent = this.titre;
     bouton.addEventListener("mousedown", (e) => {
@@ -232,46 +263,46 @@ const calculer = (etat: EditorState, blocs: Repliable[], choix: ReadonlyMap<numb
 });
 
 const champ = StateField.define<Valeur>({
-    create: (etat) => calculer(etat, lire(etat), new Map()),
-    update(valeur, tr: Transaction) {
-      let { blocs } = valeur;
-      let choix = valeur.choix;
-      let change = false;
-      if (tr.docChanged) {
-        blocs = lire(tr.state);
-        // Les choix suivent leur bloc ; ceux d'un bloc disparu sont oubliés.
-        const debuts = new Set(blocs.map((b) => b.debut));
-        const suivis = new Map<number, boolean>();
-        for (const [debut, ouvert] of choix) {
-          const ici = tr.changes.mapPos(debut, 1);
-          if (debuts.has(ici)) suivis.set(ici, ouvert);
+  create: (etat) => calculer(etat, lire(etat), new Map()),
+  update(valeur, tr: Transaction) {
+    let { blocs } = valeur;
+    let choix = valeur.choix;
+    let change = false;
+    if (tr.docChanged) {
+      blocs = lire(tr.state);
+      // Les choix suivent leur bloc ; ceux d'un bloc disparu sont oubliés.
+      const debuts = new Set(blocs.map((b) => b.debut));
+      const suivis = new Map<number, boolean>();
+      for (const [debut, ouvert] of choix) {
+        const ici = tr.changes.mapPos(debut, 1);
+        if (debuts.has(ici)) suivis.set(ici, ouvert);
+      }
+      choix = suivis;
+      change = true;
+    }
+    for (const effet of tr.effects) {
+      if (!effet.is(basculerRepliable)) continue;
+      choix = new Map(choix).set(effet.value.debut, effet.value.ouvert);
+      change = true;
+    }
+    if (tr.docChanged || tr.selection) {
+      // Le curseur arrive dans un contenu caché (recherche, plan, saisie) : le bloc s'ouvre.
+      for (const bloc of blocs) {
+        if (estOuvert(bloc, choix)) continue;
+        if (tr.state.selection.ranges.some((r) => r.head > bloc.finEntete && r.head < bloc.fin)) {
+          choix = new Map(choix).set(bloc.debut, true);
+          change = true;
         }
-        choix = suivis;
-        change = true;
       }
-      for (const effet of tr.effects) {
-        if (!effet.is(basculerRepliable)) continue;
-        choix = new Map(choix).set(effet.value.debut, effet.value.ouvert);
-        change = true;
-      }
-      if (tr.docChanged || tr.selection) {
-        // Le curseur arrive dans un contenu caché (recherche, plan, saisie) : le bloc s'ouvre.
-        for (const bloc of blocs) {
-          if (estOuvert(bloc, choix)) continue;
-          if (tr.state.selection.ranges.some((r) => r.head > bloc.finEntete && r.head < bloc.fin)) {
-            choix = new Map(choix).set(bloc.debut, true);
-            change = true;
-          }
-        }
-      }
-      if (!change && !tr.selection) return valeur;
-      const suivante = calculer(tr.state, blocs, choix);
-      return !change && suivante.signature === valeur.signature ? valeur : suivante;
-    },
-    provide: (c) => [
-      EditorView.decorations.from(c, (v) => v.decos),
-      EditorView.atomicRanges.from(c, (v) => () => v.caches),
-    ],
+    }
+    if (!change && !tr.selection) return valeur;
+    const suivante = calculer(tr.state, blocs, choix);
+    return !change && suivante.signature === valeur.signature ? valeur : suivante;
+  },
+  provide: (c) => [
+    EditorView.decorations.from(c, (v) => v.decos),
+    EditorView.atomicRanges.from(c, (v) => () => v.caches),
+  ],
 });
 
 /** Blocs repliables de la note et leur état, dans l'ordre. */
@@ -291,6 +322,9 @@ export function repliableA(etat: EditorState, position: number): (Repliable & { 
 
 /** Où va le curseur qui était dans le bloc : sur la ligne qui le suit, hors de ses balises. */
 const apres = (etat: EditorState, bloc: Repliable) => Math.min(bloc.fin + 1, etat.doc.length);
+/** Début et fin du contenu, hors des balises. */
+const debutContenu = (bloc: Repliable) => Math.min(bloc.finEntete + 1, bloc.debutFin);
+const finContenu = (bloc: Repliable) => Math.max(bloc.finEntete + 1, bloc.debutFin - 1);
 
 function basculer(vue: EditorView, bloc: Repliable & { ouvert: boolean }) {
   // Le curseur ne reste ni dans ce qui disparaît, il rouvrirait aussitôt le bloc, ni sur la
@@ -383,7 +417,7 @@ const clics = EditorView.domEventHandlers({
       const bloc = repliables(vue.state).find((b) => b.debutFin === position);
       if (!bloc) return false;
       e.preventDefault();
-      vue.dispatch({ selection: { anchor: Math.max(bloc.finEntete + 1, bloc.debutFin - 1) } });
+      vue.dispatch({ selection: { anchor: finContenu(bloc) } });
       vue.focus();
       return true;
     }
@@ -391,7 +425,24 @@ const clics = EditorView.domEventHandlers({
   },
 });
 
+// Effacer à côté d'une carte fermée emporterait d'un coup tout son contenu caché, sans rien en
+// montrer : la carte s'ouvre à la place, et la touche suivante efface ce qu'on voit.
+const garde = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || !tr.isUserEvent("delete") || tr.isUserEvent("delete.selection") || tr.isUserEvent("delete.cut")) return tr;
+  const valeur = tr.startState.field(champ, false);
+  if (!valeur) return tr;
+  let touche: Repliable | undefined;
+  tr.changes.iterChangedRanges((de, a) => {
+    touche ??= valeur.blocs.find((bloc) => !estOuvert(bloc, valeur.choix) && de < bloc.fin && a > bloc.finEntete);
+  });
+  if (!touche) return tr;
+  return {
+    effects: basculerRepliable.of({ debut: touche.debut, ouvert: true }),
+    selection: { anchor: tr.isUserEvent("delete.forward") ? debutContenu(touche) : finContenu(touche) },
+  };
+});
+
 /** Blocs repliables `<details>` : carte fermée par défaut, qui s'ouvre d'un clic sur sa barre de titre. */
 export function repliable(): Extension {
-  return [champ, clics, styles];
+  return [champ, clics, garde, styles];
 }

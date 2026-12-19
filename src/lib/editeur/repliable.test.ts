@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocRepliable, reperer, texteDuResume } from "./repliable";
+import { analyser, blocRepliable, reperer, texteDuResume } from "./repliable";
 
 const lignes = (texte: string) => texte.split("\n");
 
@@ -54,5 +54,27 @@ describe("texteDuResume", () => {
 describe("blocRepliable", () => {
   it("écrit un bloc que reperer reconnaît", () => {
     expect(reperer(lignes(blocRepliable("Titre", "Texte")))).toEqual([{ debut: 0, entete: 1, fin: 5, resume: "Titre", ouvert: false }]);
+  });
+
+  it("lit en une passe un résumé fait de chevrons jamais fermés", () => {
+    const chevrons = "<".repeat(200_000);
+    const debut = performance.now();
+    expect(texteDuResume(`a<b>c${chevrons}`)).toBe(`ac${chevrons}`);
+    expect(reperer([`<details><summary>${chevrons}</summary>`, "x", "</details>"])).toHaveLength(1);
+    expect(performance.now() - debut).toBeLessThan(500);
+  });
+
+  it("reconnaît les balises en majuscules", () => {
+    expect(reperer(lignes("<DETAILS>\n<SUMMARY>T</SUMMARY>\n\nx\n\n</DETAILS>"))).toEqual([
+      { debut: 0, entete: 1, fin: 5, resume: "T", ouvert: false },
+    ]);
+  });
+
+  it("signale les balises sans bloc : ouverture jamais fermée, fermeture seule", () => {
+    expect(analyser(lignes("</details>\n<details>\n<summary>A</summary>\nx\n</details>\n<details>\n<summary>B</summary>\nfin"))).toEqual({
+      blocs: [{ debut: 1, entete: 2, fin: 4, resume: "A", ouvert: false }],
+      orphelines: [0, 5, 6],
+    });
+    expect(analyser(lignes("```\n<details>\n```")).orphelines).toEqual([]);
   });
 });
