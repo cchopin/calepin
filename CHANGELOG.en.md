@@ -2,6 +2,12 @@
 
 [Français](CHANGELOG.md) | **English**
 
+## 0.6.2 - 2026-12-19
+
+- Collapsible blocks: deleting next to a closed card opens the card, instead of removing all its hidden content at once.
+- Collapsible blocks: a title filled with `<` that are never closed no longer slows Carnet down.
+- Export: a collapsible block written without blank lines keeps its formatted content, and a `<details>` that is never closed stays text, as in the editor. Uppercase tags are recognised.
+
 ## 0.6.1 - 2026-12-19
 
 - Collapsible blocks: a `<details>` block with its `<summary>` is shown as a closed card, which opens with a click on its title. The content stays Markdown and nothing is written to the note. The palette offers "Insert a collapsible block", the HTML export keeps these blocks and the PDF export prints them open.

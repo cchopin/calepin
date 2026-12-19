@@ -2,6 +2,12 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
+## 0.6.2 - 2026-12-19
+
+- Blocs repliables : effacer à côté d'une carte fermée ouvre la carte, au lieu de supprimer d'un coup tout son contenu caché.
+- Blocs repliables : un titre rempli de `<` jamais fermés ne ralentit plus Carnet.
+- Export : un bloc repliable écrit sans lignes vides garde son contenu mis en forme, et un `<details>` jamais fermé reste du texte, comme dans l'éditeur. Les balises en majuscules sont reconnues.
+
 ## 0.6.1 - 2026-12-19
 
 - Blocs repliables : un bloc `<details>` avec son `<summary>` s'affiche comme une carte fermée, qui s'ouvre d'un clic sur son titre. Le contenu reste du Markdown et rien n'est écrit dans la note. La palette propose « Insérer un bloc repliable », l'export HTML garde ces blocs et l'export PDF les imprime ouverts.
