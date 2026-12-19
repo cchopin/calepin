@@ -54,6 +54,7 @@ pre { overflow-x: auto; line-height: 1.6; margin: 0; }
 .bouton { display: inline-block; background: var(--papier); color: #1d3d5c; font-weight: 650; text-decoration: none; padding: .8rem 1.35rem; border-radius: 9px; }
 .bouton:hover { background: #fff; text-decoration: underline; }
 .second { color: #fff; }
+.second a { color: inherit; }
 .mention { font-size: .92rem; color: #b9cbdc; margin: .9rem 0 0; }
 
 .mention a { color: inherit; }

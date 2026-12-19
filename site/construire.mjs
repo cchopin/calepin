@@ -197,7 +197,7 @@ function accueil(langue) {
 <div class="pitch">
 <h1>${t.h1}</h1>
 <p class="chapeau">${t.chapeau}</p>
-<p class="gestes"><a class="bouton" href="${archiveMac(langue)}">${t.telecharger}</a><a class="second" href="#windows">${t.windows}</a><a class="second" href="#linux">${t.linux}</a></p>
+<p class="gestes"><a class="bouton" href="${archiveMac(langue)}">${t.telecharger}</a><span class="second">${t.aussi[0]}<a href="#windows">Windows</a>${t.aussi[1]}<a href="#linux">Linux</a></span></p>
 <p class="mention">${t.telechargerNote}<br>${publiee(langue)}</p>
 </div>
 <div class="demo">
