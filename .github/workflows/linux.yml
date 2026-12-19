@@ -6,6 +6,8 @@ name: Linux
 on:
   push:
     tags: ["v*"]
+    # Le temps du portage : le flux n'existe pas encore sur main, il se lance à chaque envoi de sa branche.
+    branches: ["linux"]
   workflow_dispatch:
 
 permissions:
