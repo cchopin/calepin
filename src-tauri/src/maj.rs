@@ -19,10 +19,9 @@ use sha2::{Digest, Sha256};
 
 use crate::erreur::{Erreur, Resultat};
 
-const DEPOT: &str = "cchopin/calepin";
-/// Les noms sous lesquels le dépôt publie ses versions : celui d'aujourd'hui et celui qu'il prendra.
-/// Sans le second, une version installée refuserait toute archive après le changement de nom.
-const DEPOTS: [&str; 2] = [DEPOT, "cchopin/carnet"];
+const DEPOT: &str = "cchopin/carnet";
+/// Les noms sous lesquels le dépôt a publié ses versions : l'actuel, et `calepin` qu'il portait jusqu'à la 0.7.1.
+const DEPOTS: [&str; 2] = [DEPOT, "cchopin/calepin"];
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 const IDENTIFIANT: &str = "app.carnet.bureau";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -404,11 +403,11 @@ mod tests {
             "tag_name": format!("v{version}"),
             "draft": false,
             "prerelease": false,
-            "html_url": format!("https://github.com/cchopin/calepin/releases/tag/v{version}"),
+            "html_url": format!("https://github.com/cchopin/carnet/releases/tag/v{version}"),
             "assets": [
                 {
                     "name": format!("Carnet-{version}-macos-arm64.zip"),
-                    "browser_download_url": format!("https://github.com/cchopin/calepin/releases/download/v{version}/Carnet-{version}-macos-arm64.zip"),
+                    "browser_download_url": format!("https://github.com/cchopin/carnet/releases/download/v{version}/Carnet-{version}-macos-arm64.zip"),
                     "digest": format!("sha256:{}", "AB".repeat(32)),
                 },
                 { "name": format!("Carnet-{version}-windows-x64-portable.zip"), "browser_download_url": "https://exemple.invalid/x.zip" },
@@ -432,7 +431,7 @@ mod tests {
         let d = lire(&reponse("0.6.0"), "0.5.4", Some("macos-arm64.zip")).unwrap();
         assert_eq!(d.version, "0.6.0");
         assert_eq!(d.actuelle, "0.5.4");
-        assert_eq!(d.page, "https://github.com/cchopin/calepin/releases/tag/v0.6.0");
+        assert_eq!(d.page, "https://github.com/cchopin/carnet/releases/tag/v0.6.0");
         let archive = d.archive.unwrap();
         assert!(archive.url.ends_with("/v0.6.0/Carnet-0.6.0-macos-arm64.zip"));
         assert_eq!(archive.empreinte, "ab".repeat(32));
@@ -459,7 +458,7 @@ mod tests {
         ailleurs["html_url"] = json!("https://exemple.invalid/");
         let d = lire(&ailleurs, "0.5.4", Some("macos-arm64.zip")).unwrap();
         assert_eq!(d.archive, None);
-        assert_eq!(d.page, "https://github.com/cchopin/calepin/releases/");
+        assert_eq!(d.page, "https://github.com/cchopin/carnet/releases/");
         // Empreinte absente ou mal formée.
         let mut sans = reponse("0.6.0");
         sans["assets"][0]["digest"] = json!("sha256:xyz");
@@ -467,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn accepte_le_depot_sous_son_futur_nom_et_aucun_autre() {
+    fn accepte_le_depot_sous_son_ancien_nom_et_aucun_autre() {
         let sous = |depot: &str| {
             let mut fiche = reponse("0.6.0");
             fiche["html_url"] = json!(format!("https://github.com/{depot}/releases/tag/v0.6.0"));
@@ -475,14 +474,14 @@ mod tests {
                 json!(format!("https://github.com/{depot}/releases/download/v0.6.0/Carnet-0.6.0-macos-arm64.zip"));
             lire(&fiche, "0.5.4", Some("macos-arm64.zip")).unwrap()
         };
-        let renomme = sous("cchopin/carnet");
+        let renomme = sous("cchopin/calepin");
         assert!(renomme.archive.is_some());
-        assert_eq!(renomme.page, "https://github.com/cchopin/carnet/releases/tag/v0.6.0");
+        assert_eq!(renomme.page, "https://github.com/cchopin/calepin/releases/tag/v0.6.0");
         // Un nom qui commence pareil, ou un autre compte, ne passe pas.
-        for depot in ["cchopin/carnet-aws", "cchopin/carnetx", "autre/carnet", "cchopin/calepin.evil"] {
+        for depot in ["cchopin/carnet-aws", "cchopin/carnetx", "autre/carnet", "cchopin/carnet.evil", "cchopin/my-carnet"] {
             let ailleurs = sous(depot);
             assert_eq!(ailleurs.archive, None, "{depot}");
-            assert_eq!(ailleurs.page, "https://github.com/cchopin/calepin/releases/", "{depot}");
+            assert_eq!(ailleurs.page, "https://github.com/cchopin/carnet/releases/", "{depot}");
         }
     }
 
@@ -502,7 +501,7 @@ mod tests {
         for nom in ["Carnet-0.7.0-linux-x64.AppImage", "Carnet-0.7.0-windows-x64-portable.zip"] {
             reponse["assets"].as_array_mut().unwrap().push(json!({
                 "name": nom,
-                "browser_download_url": format!("https://github.com/cchopin/calepin/releases/download/v0.7.0/{nom}"),
+                "browser_download_url": format!("https://github.com/cchopin/carnet/releases/download/v0.7.0/{nom}"),
                 "digest": format!("sha256:{}", "ef".repeat(32)),
             }));
         }
@@ -548,7 +547,7 @@ mod tests {
         let mut reponse = reponse("0.6.0");
         let ancienne = json!({
             "name": "Carnet-0.6.0-macos-arm64-en.zip",
-            "browser_download_url": "https://github.com/cchopin/calepin/releases/download/v0.6.0/Carnet-0.6.0-macos-arm64-en.zip",
+            "browser_download_url": "https://github.com/cchopin/carnet/releases/download/v0.6.0/Carnet-0.6.0-macos-arm64-en.zip",
             "digest": format!("sha256:{}", "cd".repeat(32)),
         });
         reponse["assets"].as_array_mut().unwrap().insert(0, ancienne);

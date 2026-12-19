@@ -110,7 +110,7 @@ Ce qui est converti et ce qui ne l'est pas est détaillé dans le [guide](docs/g
 
 Il faut un Mac Apple Silicon sous macOS 12 ou plus récent.
 
-1. Téléchargez l'archive de la [dernière version](https://github.com/cchopin/calepin/releases/latest) : `Carnet-<version>-macos-arm64.zip`.
+1. Téléchargez l'archive de la [dernière version](https://github.com/cchopin/carnet/releases/latest) : `Carnet-<version>-macos-arm64.zip`.
 2. Décompressez-la et glissez `Carnet.app` dans Applications.
 3. Au premier lancement, macOS refuse d'ouvrir l'application, car elle n'est pas signée par un développeur identifié. Autorisez-la dans Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
 

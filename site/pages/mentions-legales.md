@@ -4,7 +4,7 @@
 
 Ce site présente Carnet, un logiciel libre et gratuit. Il est édité à titre personnel et non professionnel. Comme la loi le permet dans ce cas, l'éditeur a choisi de ne pas publier son identité.
 
-Pour le contacter : [ouvrir un ticket sur GitHub](https://github.com/cchopin/calepin/issues). Pour une faille de sécurité, suivez plutôt la [procédure privée](../../SECURITY.md).
+Pour le contacter : [ouvrir un ticket sur GitHub](https://github.com/cchopin/carnet/issues). Pour une faille de sécurité, suivez plutôt la [procédure privée](../../SECURITY.md).
 
 ## Hébergeur
 

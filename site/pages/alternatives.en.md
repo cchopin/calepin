@@ -44,7 +44,7 @@ To read or write notes from a script, a shortcut or an AI assistant:
 
 ## Sources
 
-A mistake, or something that has changed? [Report it](https://github.com/cchopin/calepin/issues) and it will be fixed.
+A mistake, or something that has changed? [Report it](https://github.com/cchopin/carnet/issues) and it will be fixed.
 
 - Obsidian: [pricing](https://obsidian.md/pricing), [command line](https://obsidian.md/help/cli), [Sync](https://obsidian.md/sync), [license](https://obsidian.md/license), [storage](https://obsidian.md/help/data-storage)
 - Notion: [pricing](https://www.notion.com/pricing), [data residency](https://www.notion.com/help/data-residency), [security](https://www.notion.com/security), [API](https://developers.notion.com/)

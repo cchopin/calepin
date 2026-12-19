@@ -10,7 +10,7 @@ import { Marked } from "marked";
 import { PAGES, TEXTES } from "./textes.mjs";
 
 const SITE = "https://carnet.tely.info";
-const DEPOT = "https://github.com/cchopin/calepin";
+const DEPOT = "https://github.com/cchopin/carnet";
 const ici = dirname(fileURLToPath(import.meta.url));
 const racine = join(ici, "..");
 const sortie = join(ici, "dist");

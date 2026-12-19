@@ -44,7 +44,7 @@ Pour lire ou écrire des notes depuis un script, un raccourci ou un assistant IA
 
 ## Sources
 
-Une erreur, ou une information qui a changé ? [Signalez-la](https://github.com/cchopin/calepin/issues), elle sera corrigée.
+Une erreur, ou une information qui a changé ? [Signalez-la](https://github.com/cchopin/carnet/issues), elle sera corrigée.
 
 - Obsidian : [tarifs](https://obsidian.md/pricing), [ligne de commande](https://obsidian.md/help/cli), [Sync](https://obsidian.md/sync), [licence](https://obsidian.md/license), [stockage](https://obsidian.md/help/data-storage)
 - Notion : [tarifs](https://www.notion.com/pricing), [lieu de stockage](https://www.notion.com/help/data-residency), [sécurité](https://www.notion.com/security), [API](https://developers.notion.com/)
