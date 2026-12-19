@@ -2,6 +2,11 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
+## 0.7.0 - 2026-12-19
+
+- Linux : un premier portage, en paquet `.deb` et en AppImage (64 bits, x86). Les tokens et les clés de chiffrement sont rangés dans le trousseau du bureau (GNOME Keyring, KWallet), la configuration dans `~/.config/carnet`, et Ctrl tient le rôle de Cmd. L'export PDF et la lecture du Calendrier n'y sont pas encore.
+- Nouvelles versions : sous Linux avec l'AppImage et sous Windows avec la version portable, Carnet télécharge la nouvelle version, vérifie son empreinte et se remplace lui-même, comme sur un Mac.
+
 ## 0.6.2 - 2026-12-19
 
 - Blocs repliables : effacer à côté d'une carte fermée ouvre la carte, au lieu de supprimer d'un coup tout son contenu caché.

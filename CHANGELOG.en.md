@@ -2,6 +2,11 @@
 
 [Français](CHANGELOG.md) | **English**
 
+## 0.7.0 - 2026-12-19
+
+- Linux: a first port, as a `.deb` package and an AppImage (64-bit, x86). Tokens and encryption keys are kept in the desktop keyring (GNOME Keyring, KWallet), the configuration in `~/.config/carnet`, and Ctrl plays the role of Cmd. PDF export and reading the Calendar are not there yet.
+- New versions: on Linux with the AppImage and on Windows with the portable version, Carnet downloads the new version, checks its fingerprint and replaces itself, as on a Mac.
+
 ## 0.6.2 - 2026-12-19
 
 - Collapsible blocks: deleting next to a closed card opens the card, instead of removing all its hidden content at once.
