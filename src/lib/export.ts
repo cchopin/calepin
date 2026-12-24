@@ -69,6 +69,12 @@ export function repliableHtml(source: string): string | null {
 }
 
 /**
+ * Ligne de balises qui n'ouvre plus de bloc de HTML : seule la balise du début de ligne en ouvre
+ * un, et les autres sont de toute façon écrites comme du texte par `corpsHtml`.
+ */
+const sansBlocHtml = (ligne: string) => ligne.replace(/^\s*/, (marge) => `${marge}\\`);
+
+/**
  * Note prête pour l'export de ses blocs repliables, pour qu'il montre ce que montre l'éditeur :
  * des lignes vides séparent les balises d'un bloc de son contenu, qui reste ainsi du Markdown, et
  * une balise sans bloc (ouverture jamais fermée, fermeture seule) devient du texte.
@@ -83,7 +89,7 @@ export function preparerRepliables(markdown: string): string {
   const sortie: string[] = [];
   lignes.forEach((ligne, i) => {
     if (videAvant.has(i) && sortie.length > 0 && sortie[sortie.length - 1].trim() !== "") sortie.push("");
-    sortie.push(seules.has(i) ? ligne.replace("<", "\\<") : ligne);
+    sortie.push(seules.has(i) ? sansBlocHtml(ligne) : ligne);
     if (videApres.has(i) && i + 1 < lignes.length && lignes[i + 1].trim() !== "") sortie.push("");
   });
   return sortie.join("\n");

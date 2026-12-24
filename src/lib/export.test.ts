@@ -109,6 +109,13 @@ describe("blocs repliables mal formés", () => {
     expect(html).toContain("<h1>Suite</h1>");
   });
 
+  it("écrit comme du texte toutes les balises d'une ouverture jamais fermée", async () => {
+    const html = await corpsHtml("<details><summary><b>T</b></summary>\n\n# Suite\n", ressources);
+    expect(html).not.toMatch(/<(details|summary|b)>/);
+    expect(html).toContain("&lt;details&gt;&lt;summary&gt;&lt;b&gt;T&lt;/b&gt;&lt;/summary&gt;");
+    expect(html).toContain("<h1>Suite</h1>");
+  });
+
   it("ne touche ni au code ni à une note sans bloc", () => {
     const code = "```\n<details>\n```\n";
     expect(preparerRepliables(code)).toBe(code);
