@@ -17,7 +17,8 @@ cargo test                                      # Rust tests
 ```
 
 The GitHub workflow "Contrôle" (`.github/workflows/controle.yml`) runs all of this again at each push
-to `main`, along with the dependency audit (`npm audit`, `cargo audit`).
+to `main`, along with the dependency audit (`npm audit`, `cargo audit`). If GitHub finds no machine
+to run it, the "Relance" workflow (`.github/workflows/relance.yml`) runs it again, twice at most.
 
 ## Security
 
@@ -49,7 +50,7 @@ to `main`, along with the dependency audit (`npm audit`, `cargo audit`).
 | Tokens and keys live in the Keychain (or the Credential Manager, or the desktop keyring on Linux, where Carnet is itself the Git credential helper). They are passed to programs through the environment or standard input, never through arguments, and are masked in error messages. | The arguments of a program are visible to others. | `partage.rs`, `git.rs`, `identifiants.rs` (tests) |
 | A new version is only installed from the releases page of the repository (under its name, `cchopin/carnet`, or its former one, `cchopin/calepin`), after checking the fingerprint; on macOS, the signature and the version number too; on Linux and Windows, the start of the file, which must be that of an AppImage or of a Windows program. The version is requested again from GitHub, never taken from the interface. | The installation replaces the app. | `maj.rs` (tests) |
 | `unsafe` code is reserved for the two bridges to macOS (`calendrier.rs`, `pdf.rs`), and each block carries a `SAFETY` comment. | The rest of the code keeps the guarantees of Rust. | clippy (`undocumented_unsafe_blocks`), `regles.test.ts` |
-| The actions of the GitHub workflows are pinned by their hash, and a workflow can only read the repository, except for the publishing job. | The tag of an action can be moved. | `regles.test.ts` |
+| The actions of the GitHub workflows are pinned by their hash, and a workflow can only read the repository, except for the publishing job and the "Relance" workflow, which can only run a workflow again. | The tag of an action can be moved. | `regles.test.ts` |
 | Dependencies are audited at each push. | A known flaw must be seen the same day. | "Contrôle" workflow |
 | Between two pushes, GitHub watches the repository: Dependabot alerts, secret detection with refusal at push, code analysis. | A published flaw or a token sent by mistake must be reported without waiting for the next push. | repository settings, `.github/dependabot.yml` |
 

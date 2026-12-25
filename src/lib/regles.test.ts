@@ -8,6 +8,7 @@ import controle from "../../.github/workflows/controle.yml?raw";
 import site from "../../.github/workflows/site.yml?raw";
 import linux from "../../.github/workflows/linux.yml?raw";
 import windows from "../../.github/workflows/windows.yml?raw";
+import relance from "../../.github/workflows/relance.yml?raw";
 
 const INTERFACE = Object.entries(import.meta.glob<string>(["../**/*.ts", "../**/*.svelte"], { query: "?raw", import: "default", eager: true }))
   .filter(([chemin]) => !chemin.includes(".test."))
@@ -101,6 +102,13 @@ describe("sécurité de la configuration", () => {
       // Par défaut, un flux ne peut que lire le dépôt.
       expect(flux).toMatch(/^permissions:\n  contents: read$/m);
     }
+  });
+
+  it("ne donne au flux de relance que le droit de relancer une exécution", () => {
+    // Il n'emploie aucune action et ne récupère pas le code : seul `gh` y tourne.
+    expect(relance).not.toMatch(/uses:/);
+    expect(relance).toMatch(/^permissions:\n  contents: read$/m);
+    expect([...relance.matchAll(/^\s+(\w[\w-]*): write$/gm)].map((t) => t[1])).toEqual(["actions"]);
   });
 });
 

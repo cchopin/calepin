@@ -18,7 +18,8 @@ cargo test                                      # tests Rust
 ```
 
 Le flux GitHub « Contrôle » (`.github/workflows/controle.yml`) relance tout cela à chaque envoi sur
-`main`, avec l'audit des dépendances (`npm audit`, `cargo audit`).
+`main`, avec l'audit des dépendances (`npm audit`, `cargo audit`). Si GitHub ne trouve aucune machine
+pour l'exécuter, le flux « Relance » (`.github/workflows/relance.yml`) le relance, deux fois au plus.
 
 ## Sécurité
 
@@ -50,7 +51,7 @@ Le flux GitHub « Contrôle » (`.github/workflows/controle.yml`) relance tout c
 | Les tokens et les clés vivent dans le Trousseau (ou le Gestionnaire d'identification, ou le trousseau du bureau sous Linux, où Carnet est lui-même l'assistant d'identification de Git). Ils passent aux programmes par l'environnement ou l'entrée standard, jamais par les arguments, et sont masqués dans les messages d'erreur. | Les arguments d'un programme sont visibles des autres. | `partage.rs`, `git.rs`, `identifiants.rs` (tests) |
 | Une nouvelle version n'est installée que depuis la page des versions du dépôt (sous son nom, `cchopin/carnet`, ou sous l'ancien, `cchopin/calepin`), après vérification de l'empreinte ; sous macOS, aussi de la signature et du numéro de version ; sous Linux et Windows, du début du fichier, qui doit être celui d'une AppImage ou d'un programme Windows. La version est redemandée à GitHub, jamais reprise de l'interface. | L'installation remplace l'application. | `maj.rs` (tests) |
 | Le code `unsafe` est réservé aux deux ponts vers macOS (`calendrier.rs`, `pdf.rs`), et chaque bloc porte un commentaire `SAFETY`. | Le reste du code garde les garanties de Rust. | clippy (`undocumented_unsafe_blocks`), `regles.test.ts` |
-| Les actions des flux GitHub sont épinglées par leur empreinte, et un flux ne peut que lire le dépôt sauf la tâche de publication. | Une étiquette d'action peut être déplacée. | `regles.test.ts` |
+| Les actions des flux GitHub sont épinglées par leur empreinte, et un flux ne peut que lire le dépôt, sauf la tâche de publication et le flux « Relance », qui ne peut que relancer une exécution. | Une étiquette d'action peut être déplacée. | `regles.test.ts` |
 | Les dépendances sont auditées à chaque envoi. | Une faille connue doit être vue le jour même. | flux « Contrôle » |
 | Entre deux envois, GitHub surveille le dépôt : alertes Dependabot, détection de secrets avec refus à l'envoi, analyse du code. | Une faille publiée ou un token envoyé par erreur doivent être signalés sans attendre le prochain envoi. | réglages du dépôt, `.github/dependabot.yml` |
 
