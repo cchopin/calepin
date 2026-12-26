@@ -146,6 +146,7 @@ What remains visible on the remote repository: the names of files and folders, t
 - age never produces the same ciphertext twice. So that an unchanged note does not look modified, Carnet remembers in `.git/carnet/chiffres` which Git object matches which content (fingerprints only, no content).
 - When two Macs change different passages of the same note, they are merged line by line: a merge driver decrypts, merges and encrypts again. Real conflicts go through the usual dialog.
 - Before each push, Carnet checks that everything leaving is encrypted. A commit made by hand without the filter is redone encrypted; failing that, the push is refused.
+- An empty note stays empty in the repository: there is nothing to encrypt, and its size already showed it was empty. Git treats an empty file as modified when its version in the repository is not empty, and would then refuse to pull what another Mac wrote in it. Empty notes encrypted by a version before 0.7.2 are replaced at the next sync.
 
 Limits:
 

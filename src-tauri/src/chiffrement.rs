@@ -445,8 +445,12 @@ pub mod filtre {
         /// Vers le dépôt : chiffre. Si ce contenu est déjà connu à ce chemin, son chiffré est
         /// repris tel quel, sans quoi Git verrait une modification à chaque passage. Le chiffré
         /// repris est toujours déchiffré et comparé avant de servir.
+        ///
+        /// Un fichier vide reste vide : Git tient pour modifié tout fichier vide du disque dont
+        /// la version du dépôt ne l'est pas, et refuserait de le remplacer par une version reçue.
+        /// Il n'y a rien à cacher, la taille d'un chiffré disant déjà que le fichier est vide.
         fn nettoyer(&mut self, chemin: &str, clair: Vec<u8>) -> Resultat<Vec<u8>> {
-            if est_chiffre(&clair) {
+            if clair.is_empty() || est_chiffre(&clair) {
                 return Ok(clair);
             }
             let cle = Memoire::cle(&self.destinataire, chemin, &clair);

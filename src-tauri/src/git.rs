@@ -595,7 +595,9 @@ pub enum Commit {
 /// Enregistre toutes les modifications dans un commit, sauf si un secret est détecté.
 pub fn committer(racine: &Path, message: &str) -> Resultat<Commit> {
     git_ok(racine, &["add", "-A"])?;
-    if git(racine, &["diff", "--cached", "--quiet"])?.ok {
+    // Sans conversion en clair : une note vide chiffrée par une ancienne version et la même note
+    // laissée vide se liraient pareil, et le remplacement ne serait jamais enregistré.
+    if git(racine, &["diff", "--cached", "--quiet", "--no-textconv"])?.ok {
         return Ok(Commit::Rien);
     }
     let trouvailles = secrets_indexes(racine)?;
@@ -841,6 +843,7 @@ fn configurer_filtre(racine: &Path) -> Resultat<()> {
 }
 
 /// Parmi ces objets (identifiant, chemin), les chemins dont le contenu n'est pas chiffré.
+/// Un fichier vide, que le filtre laisse vide, n'a rien de lisible.
 fn objets_en_clair(racine: &Path, objets: &[(String, String)]) -> Resultat<Vec<String>> {
     if objets.is_empty() {
         return Ok(Vec::new());
@@ -861,7 +864,7 @@ fn objets_en_clair(racine: &Path, objets: &[(String, String)]) -> Resultat<Vec<S
         if reste.len() < taille + 1 {
             return Err(illisible());
         }
-        if !chiffrement::est_chiffre(&reste[..taille]) {
+        if taille > 0 && !chiffrement::est_chiffre(&reste[..taille]) {
             en_clair.push(chemin.clone());
         }
         reste = &reste[taille + 1..];

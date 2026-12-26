@@ -39,6 +39,7 @@ fn texte(dossier: &Path, args: &[&str]) -> String {
 }
 
 /// Chemins des fichiers lisibles en clair dans tout ce que contient le dépôt, toutes versions comprises.
+/// Un fichier vide n'a rien de lisible.
 fn lisibles(depot: &Path) -> Vec<String> {
     let mut trouves = Vec::new();
     for ligne in texte(depot, &["rev-list", "--objects", "--all"]).lines() {
@@ -46,7 +47,8 @@ fn lisibles(depot: &Path) -> Vec<String> {
         if texte(depot, &["cat-file", "-t", objet]) != "blob" || chiffrement::EN_CLAIR.contains(&chemin) {
             continue;
         }
-        if !chiffrement::est_chiffre(&brut(depot, &["cat-file", "blob", objet])) {
+        let contenu = brut(depot, &["cat-file", "blob", objet]);
+        if !contenu.is_empty() && !chiffrement::est_chiffre(&contenu) {
             trouves.push(chemin.to_string());
         }
     }
@@ -256,6 +258,47 @@ fn deux_postes_modifient_des_notes_differentes_sans_conflit() {
     assert_eq!(git::synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
     assert_eq!(lire(&banc.b, "note.md"), "A change la note\n");
     assert_eq!(lire(&banc.b, "Projets/plan.md"), "B change le plan\n");
+}
+
+#[test]
+fn une_note_videe_ici_recoit_ce_que_l_autre_poste_y_ecrit() {
+    let (banc, _) = banc_chiffre();
+    git::cloner(banc.url(), &banc.b).unwrap();
+    fs::write(banc.a.join("note.md"), "").unwrap();
+    assert_eq!(git::synchroniser(&banc.a, "notes: A vide la note").unwrap().issue, Issue::AJour);
+    // Une note vide reste vide dans le dépôt : il n'y a rien à chiffrer.
+    assert!(brut(&banc.distant, &["cat-file", "blob", "main:note.md"]).is_empty());
+    assert_eq!(git::synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
+    assert_eq!(lire(&banc.b, "note.md"), "");
+
+    fs::write(banc.b.join("note.md"), "B la remplit\n").unwrap();
+    assert_eq!(git::synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
+    assert_eq!(git::synchroniser(&banc.a, "notes: A").unwrap().issue, Issue::AJour);
+    assert_eq!(lire(&banc.a, "note.md"), "B la remplit\n");
+    assert_eq!(lisibles(&banc.distant), Vec::<String>::new());
+}
+
+#[test]
+fn une_note_vide_chiffree_par_une_ancienne_version_ne_bloque_plus_la_recuperation() {
+    let (banc, destinataire) = banc_chiffre();
+    git::cloner(banc.url(), &banc.b).unwrap();
+    // Jusqu'à la 0.7.1, une note vide entrait chiffrée dans le dépôt. Git tient alors le fichier
+    // vide pour modifié, et refuse de le remplacer par la version reçue.
+    fs::write(banc.a.join("note.md"), "").unwrap();
+    let chiffre = banc.a.join(".git/vide-chiffre");
+    fs::write(&chiffre, chiffrement::chiffrer(b"", &destinataire).unwrap()).unwrap();
+    let objet = texte(&banc.a, &["hash-object", "-w", "--no-filters", ".git/vide-chiffre"]);
+    brut(&banc.a, &["update-index", "--cacheinfo", &format!("100644,{objet},note.md")]);
+    brut(&banc.a, &["-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "ancienne version"]);
+    brut(&banc.a, &["push", "-q", "origin", "main"]);
+
+    assert_eq!(git::synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
+    fs::write(banc.b.join("note.md"), "B la remplit\n").unwrap();
+    assert_eq!(git::synchroniser(&banc.b, "notes: B").unwrap().issue, Issue::AJour);
+
+    assert_eq!(git::synchroniser(&banc.a, "notes: A").unwrap().issue, Issue::AJour);
+    assert_eq!(lire(&banc.a, "note.md"), "B la remplit\n");
+    assert_eq!(lisibles(&banc.distant), Vec::<String>::new());
 }
 
 #[test]

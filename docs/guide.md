@@ -142,6 +142,7 @@ Ce qui reste visible sur le dépôt distant : les noms des fichiers et des dossi
 - age ne produit jamais deux fois le même chiffré. Pour qu'une note inchangée ne paraisse pas modifiée, Carnet retient dans `.git/carnet/chiffres` quel objet Git correspond à quel contenu (des empreintes seulement, aucun contenu).
 - Deux Mac qui modifient des passages différents d'une même note sont fusionnés ligne à ligne : un pilote de fusion déchiffre, fusionne et rechiffre. Les vrais conflits passent par le dialogue habituel.
 - Avant chaque envoi, Carnet vérifie que tout ce qui part est chiffré. Un commit fait à la main sans le filtre est refait chiffré ; à défaut, l'envoi est refusé.
+- Une note vide reste vide dans le dépôt : il n'y a rien à chiffrer, et sa taille la montrait déjà vide. Git tient pour modifié un fichier vide dont la version du dépôt ne l'est pas, et refuserait alors de récupérer ce qu'un autre Mac y a écrit. Les notes vides chiffrées par une version antérieure à la 0.7.2 sont remplacées à la synchronisation suivante.
 
 Limites :
 
