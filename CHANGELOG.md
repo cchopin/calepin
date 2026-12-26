@@ -2,6 +2,11 @@
 
 **Français** | [English](CHANGELOG.en.md)
 
+## 0.7.2 - 2026-12-26
+
+- Chiffrement : une note vide ne bloque plus la synchronisation quand un autre poste y écrit. Elle reste désormais vide dans le dépôt, où sa taille la montrait déjà vide ; les notes vides chiffrées par une version précédente sont remplacées à la synchronisation suivante. Installez cette version sur tous vos postes.
+- Export : un bloc repliable jamais fermé reste entièrement du texte, balises de son titre comprises.
+
 ## 0.7.1 - 2026-12-19
 
 - Nouvelles versions : Carnet accepte d'avance le futur nom de son dépôt, `cchopin/carnet`, pour continuer à se mettre à jour après le changement de nom.

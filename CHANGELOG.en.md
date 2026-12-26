@@ -2,6 +2,11 @@
 
 [Français](CHANGELOG.md) | **English**
 
+## 0.7.2 - 2026-12-26
+
+- Encryption: an empty note no longer blocks sync when another computer writes in it. It now stays empty in the repository, where its size already showed it was empty; empty notes encrypted by an earlier version are replaced at the next sync. Install this version on all your computers.
+- Export: a collapsible block that is never closed stays entirely text, including the tags of its title.
+
 ## 0.7.1 - 2026-12-19
 
 - New versions: Carnet accepts in advance the future name of its repository, `cchopin/carnet`, so that it keeps updating itself after the rename.
